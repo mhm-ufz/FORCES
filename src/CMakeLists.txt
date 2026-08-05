@@ -119,8 +119,7 @@ if (FORCES_WITH_OpenMP)
   # See: https://gitlab.kitware.com/cmake/cmake/-/work_items/21280
   if(CMAKE_Fortran_COMPILER_ID STREQUAL "NAG")
     # Do not use OpenMP::OpenMP_Fortran for NAG.
-    # Do not add -thread_safe here: FORCES intentionally uses saved/threadprivate
-    # RNG state in mo_xor4096, which NAG rejects in thread-safe procedures.
+    # Do not add -thread_safe here; OpenMP supplies the required thread semantics.
     add_library(project_openmp INTERFACE)
     target_compile_options(project_openmp INTERFACE "$<$<COMPILE_LANGUAGE:Fortran>:-openmp>")
     target_link_options(project_openmp INTERFACE "$<$<LINK_LANGUAGE:Fortran>:-openmp>")
