@@ -12,7 +12,7 @@ MODULE mo_mcmc
   use mo_forces_message, only: error_message, message, warn_message
 
   USE mo_kind, only : i4, i8, dp
-  USE mo_xor4096, only : xor4096, xor4096g, get_timeseed, n_save_state
+  USE mo_rng, only : get_timeseed, rng_state_size, rng_t
   USE mo_append, only : append
   USE mo_moment, only : stddev
   !$ USE omp_lib,    only: OMP_GET_NUM_THREADS
@@ -502,14 +502,17 @@ CONTAINS
     character(len = 1024) :: istmp_file           ! local copy of file for temporal results output
     logical :: irestart             ! if restart wanted
     character(len = 1024) :: isrestart_file       ! local copy of restart file name
+    character(len = 32) :: rng_algorithm
+    integer(i4) :: rng_state_version
 
     ! for random numbers
     INTEGER(I8), dimension(:, :), allocatable :: seeds                ! Seeds of random numbers: dim1=chains, dim2=3
     REAL(DP) :: RN1, RN2, RN3        ! Random numbers
-    integer(I8), dimension(:, :), allocatable :: save_state_1         ! optional argument for restarting RN stream 1:
-    integer(I8), dimension(:, :), allocatable :: save_state_2         ! optional argument for restarting RN stream 2:
-    integer(I8), dimension(:, :), allocatable :: save_state_3         ! optional argument for restarting RN stream 3:
-    !                                                                !     dim1=chains, dim2=n_save_state
+    integer(I8), dimension(:, :), allocatable :: save_state_1         ! RNG state for stream 1
+    integer(I8), dimension(:, :), allocatable :: save_state_2         ! RNG state for stream 2
+    integer(I8), dimension(:, :), allocatable :: save_state_3         ! RNG state for stream 3
+    !                                                                !     dim1=rng_state_size, dim2=chains
+    type(rng_t), dimension(:), allocatable :: rng_1, rng_2, rng_3
 
     ! Dummies
     REAL(DP), DIMENSION(:, :, :), ALLOCATABLE :: tmp
@@ -571,7 +574,7 @@ CONTAINS
             accratio_stddev, &
             accratio_n, vDotDot, B, W, converged, &
             n_threads, &
-            itmp_file, istmp_file
+            itmp_file, istmp_file, rng_algorithm, rng_state_version
 
     namelist /restartnml2/ &
             truepara, seeds, save_state_1, save_state_2, save_state_3, &
@@ -586,6 +589,8 @@ CONTAINS
     else
       irestart = .false.
     end if
+    rng_algorithm = 'xoshiro256**'
+    rng_state_version = 1_i4
 
     if (present(restart_file)) then
       isrestart_file = restart_file
@@ -697,9 +702,10 @@ CONTAINS
       end if
 
       allocate(seeds(chains, 3))
-      allocate(save_state_1(chains, n_save_state))
-      allocate(save_state_2(chains, n_save_state))
-      allocate(save_state_3(chains, n_save_state))
+      allocate(save_state_1(rng_state_size, chains))
+      allocate(save_state_2(rng_state_size, chains))
+      allocate(save_state_3(rng_state_size, chains))
+      allocate(rng_1(chains), rng_2(chains), rng_3(chains))
       allocate(Ipos(chains), Ineg(chains), accRatio(chains))
       allocate(vDotJ(chains), s2(chains))
       allocate(sqrtR(size(para)))
@@ -715,16 +721,20 @@ CONTAINS
         seeds(1, :) = (/ seed_in, seed_in + 1000_i8, seed_in + 2000_i8 /)
       else
         ! Seeds depend on actual time
-        call get_timeseed(seeds(1, :))
+        call get_timeseed(seeds(1, 1))
+        seeds(1, 2 : 3) = [seeds(1, 1) + 1000_i8, seeds(1, 1) + 2000_i8]
       end if
       do chain = 2, chains
         seeds(chain, :) = seeds(chain - 1_i4, :) + 3000_i8
       end do
 
       do chain = 1, chains
-        call xor4096(seeds(chain, 1), RN1, save_state = save_state_1(chain, :))
-        call xor4096(seeds(chain, 2), RN2, save_state = save_state_2(chain, :))
-        call xor4096g(seeds(chain, 3), RN3, save_state = save_state_3(chain, :))
+        call rng_1(chain)%initialize(seeds(chain, 1))
+        call rng_2(chain)%initialize(seeds(chain, 2))
+        call rng_3(chain)%initialize(seeds(chain, 3))
+        call rng_1(chain)%uniform(RN1)
+        call rng_2(chain)%uniform(RN2)
+        call rng_3(chain)%normal(RN3)
       end do
       seeds = 0_i8
 
@@ -804,8 +814,8 @@ CONTAINS
             paranew = paraold
             ! using RN from chain #1
             call GenerateNewParameterset_dp(ParaSelectMode, paraold, truepara, rangePar, stepsize, &
-                    save_state_2(1, :), &
-                    save_state_3(1, :), &
+                    rng_2(1), &
+                    rng_3(1), &
                     paranew, ChangePara)
 
             ! (B) new likelihood
@@ -846,7 +856,7 @@ CONTAINS
 
             else
 
-              call xor4096(seeds(1, 1), RN1, save_state = save_state_1(1, :))
+              call rng_1(1)%uniform(RN1)
               oddsSwitch2 = .false.
               if (loglike) then
                 if (oddsRatio .lt. -700.0_dp) oddsRatio = -700.0_dp     ! to avoid underflow
@@ -969,6 +979,12 @@ CONTAINS
       dummy_initial_paraset_mcmc = -9999.0_dp
       dummy_initial_paraset_mcmc(1 : size(para, 1)) = initial_paraset_mcmc
 
+      do chain = 1, chains
+        call rng_1(chain)%get_state(save_state_1(:, chain))
+        call rng_2(chain)%get_state(save_state_2(:, chain))
+        call rng_3(chain)%get_state(save_state_3(:, chain))
+      end do
+
       ! write restart
       open(999, file = isrestart_file, status = 'unknown', action = 'write', delim = 'QUOTE')
       write(999, restartnml1)
@@ -978,9 +994,14 @@ CONTAINS
     else ! --> here starts the restart case
 
       ! read 1st namelist with allocated/scalar variables
+      rng_algorithm = ''
+      rng_state_version = 0_i4
       open(999, file = isrestart_file, status = 'old', action = 'read', delim = 'QUOTE')
       read(999, nml = restartnml1)
       close(999)
+      if (trim(rng_algorithm) /= 'xoshiro256**' .or. rng_state_version /= 1_i4) then
+        call error_message('MCMC restart uses an unsupported RNG state; expected xoshiro256** state version 1.')
+      end if
 
       ! transfer all array-like variables in namelist to fixed-size dummy-arrays
       maskpara = dummy_maskpara(1 : size(para, 1))
@@ -991,9 +1012,10 @@ CONTAINS
       ! allocate global arrays
       allocate(truepara(count(maskpara)))
       allocate(seeds(chains, 3))
-      allocate(save_state_1(chains, n_save_state))
-      allocate(save_state_2(chains, n_save_state))
-      allocate(save_state_3(chains, n_save_state))
+      allocate(save_state_1(rng_state_size, chains))
+      allocate(save_state_2(rng_state_size, chains))
+      allocate(save_state_3(rng_state_size, chains))
+      allocate(rng_1(chains), rng_2(chains), rng_3(chains))
       allocate(Ipos(chains), Ineg(chains), accRatio(chains))
       allocate(vDotJ(chains), s2(chains))
       allocate(sqrtR(size(para)))
@@ -1028,6 +1050,11 @@ CONTAINS
       read(999, restartnml1)
       read(999, restartnml2)
       close(999)
+      do chain = 1, chains
+        call rng_1(chain)%set_state(save_state_1(:, chain))
+        call rng_2(chain)%set_state(save_state_2(:, chain))
+        call rng_3(chain)%set_state(save_state_3(:, chain))
+      end do
 
       ! transfer all array-like variables in namelist to fixed-size dummy-arrays
       maskpara = dummy_maskpara(1 : size(para, 1))
@@ -1067,8 +1094,8 @@ CONTAINS
           paranew = paraold
 
           call GenerateNewParameterset_dp(ParaSelectMode, paraold, truepara, rangePar, stepsize, &
-                  save_state_2(chain, :), &
-                  save_state_3(chain, :), &
+                  rng_2(chain), &
+                  rng_3(chain), &
                   paranew, ChangePara)
 
           ! (B) new likelihood
@@ -1116,7 +1143,7 @@ CONTAINS
 
           else
 
-            call xor4096(seeds(chain, 1), RN1, save_state = save_state_1(chain, :))
+            call rng_1(chain)%uniform(RN1)
             oddsSwitch2 = .false.
             if (loglike) then
               if (rn1 .lt. exp(oddsRatio)) oddsSwitch2 = .true.
@@ -1259,6 +1286,12 @@ CONTAINS
       dummy_initial_paraset_mcmc = -9999.0_dp
       dummy_initial_paraset_mcmc(1 : size(para, 1)) = initial_paraset_mcmc
 
+      do chain = 1, chains
+        call rng_1(chain)%get_state(save_state_1(:, chain))
+        call rng_2(chain)%get_state(save_state_2(:, chain))
+        call rng_3(chain)%get_state(save_state_3(:, chain))
+      end do
+
       ! write restart
       open(999, file = isrestart_file, status = 'unknown', action = 'write', delim = 'QUOTE')
       write(999, restartnml1)
@@ -1351,10 +1384,7 @@ CONTAINS
     ! for random numbers
     INTEGER(I8), dimension(:, :), allocatable :: seeds             ! Seeds of random numbers: dim1=chains, dim2=3
     REAL(DP) :: RN1, RN2, RN3     ! Random numbers
-    integer(I8), dimension(:, :), allocatable :: save_state_1      ! optional argument for restarting RN stream 1:
-    integer(I8), dimension(:, :), allocatable :: save_state_2      ! optional argument for restarting RN stream 2:
-    integer(I8), dimension(:, :), allocatable :: save_state_3      ! optional argument for restarting RN stream 3:
-    !                                                              !     dim1=chains, dim2=n_save_state
+    type(rng_t), dimension(:), allocatable :: rng_1, rng_2, rng_3
 
     ! Dummies
     REAL(DP), DIMENSION(:, :, :), ALLOCATABLE :: tmp
@@ -1502,9 +1532,7 @@ CONTAINS
     end if
 
     allocate(seeds(chains, 3))
-    allocate(save_state_1(chains, n_save_state))
-    allocate(save_state_2(chains, n_save_state))
-    allocate(save_state_3(chains, n_save_state))
+    allocate(rng_1(chains), rng_2(chains), rng_3(chains))
     allocate(Ipos(chains), Ineg(chains), accRatio(chains))
     allocate(vDotJ(chains), s2(chains))
     allocate(sqrtR(size(para)))
@@ -1513,16 +1541,20 @@ CONTAINS
       seeds(1, :) = (/ seed_in, seed_in + 1000_i8, seed_in + 2000_i8 /)
     else
       ! Seeds depend on actual time
-      call get_timeseed(seeds(1, :))
+      call get_timeseed(seeds(1, 1))
+      seeds(1, 2 : 3) = [seeds(1, 1) + 1000_i8, seeds(1, 1) + 2000_i8]
     end if
     do chain = 2, chains
       seeds(chain, :) = seeds(chain - 1_i4, :) + 3000_i8
     end do
 
     do chain = 1, chains
-      call xor4096(seeds(chain, 1), RN1, save_state = save_state_1(chain, :))
-      call xor4096(seeds(chain, 2), RN2, save_state = save_state_2(chain, :))
-      call xor4096g(seeds(chain, 3), RN3, save_state = save_state_3(chain, :))
+      call rng_1(chain)%initialize(seeds(chain, 1))
+      call rng_2(chain)%initialize(seeds(chain, 2))
+      call rng_3(chain)%initialize(seeds(chain, 3))
+      call rng_1(chain)%uniform(RN1)
+      call rng_2(chain)%uniform(RN2)
+      call rng_3(chain)%normal(RN3)
     end do
     seeds = 0_i8
 
@@ -1620,8 +1652,8 @@ CONTAINS
             paranew = paraold
             ! using RN from chain #1
             call GenerateNewParameterset_dp(ParaSelectMode, paraold, truepara, rangePar, stepsize, &
-                    save_state_2(1, :), &
-                    save_state_3(1, :), &
+                    rng_2(1), &
+                    rng_3(1), &
                     paranew, ChangePara)
 
             ! (B) new likelihood
@@ -1667,7 +1699,7 @@ CONTAINS
 
             else
 
-              call xor4096(seeds(1, 1), RN1, save_state = save_state_1(1, :))
+              call rng_1(1)%uniform(RN1)
               oddsSwitch2 = .false.
               if (loglike) then
                 if (oddsRatio .lt. -700.0_dp) oddsRatio = -700.0_dp     ! to avoid underflow
@@ -1824,8 +1856,8 @@ CONTAINS
           paranew = paraold
 
           call GenerateNewParameterset_dp(ParaSelectMode, paraold, truepara, rangePar, stepsize, &
-                  save_state_2(chain, :), &
-                  save_state_3(chain, :), &
+                  rng_2(chain), &
+                  rng_3(chain), &
                   paranew, ChangePara)
 
           ! (B) new likelihood
@@ -1871,7 +1903,7 @@ CONTAINS
 
           else
 
-            call xor4096(seeds(chain, 1), RN1, save_state = save_state_1(chain, :))
+            call rng_1(chain)%uniform(RN1)
             oddsSwitch2 = .false.
             if (loglike) then
               if (rn1 .lt. exp(oddsRatio)) oddsSwitch2 = .true.
@@ -2209,15 +2241,15 @@ CONTAINS
 #endif
 
   recursive subroutine GenerateNewParameterset_dp(ParaSelectMode, paraold, truepara, rangePar, stepsize, &
-          save_state_2, save_state_3, paranew, ChangePara)
+          rng_2, rng_3, paranew, ChangePara)
 
     integer(i4), intent(in) :: ParaSelectMode
     real(dp), dimension(:), intent(in) :: paraold
     integer(i4), dimension(:), intent(in) :: truepara
     real(dp), dimension(:, :), intent(in) :: rangePar
     real(dp), dimension(:), intent(in) :: stepsize
-    integer(I8), dimension(n_save_state), intent(inout) :: save_state_2  ! optional argument for restarting RN stream 2
-    integer(I8), dimension(n_save_state), intent(inout) :: save_state_3  ! optional argument for restarting RN stream 3
+    type(rng_t), intent(inout) :: rng_2
+    type(rng_t), intent(inout) :: rng_3
     real(dp), dimension(size(paraold)), intent(out) :: paranew
     logical, dimension(size(paraold)), intent(out) :: ChangePara
 
@@ -2232,30 +2264,30 @@ CONTAINS
     select case(ParaSelectMode)
     case(1_i4) ! change half of the parameters
       do i = 1, size(truepara)
-        call xor4096(0_i8, RN2, save_state = save_state_2)
+        call rng_2%uniform(RN2)
         if (RN2 > 0.5_dp) then
           iPar = truepara(i)
           inbound = .false.
-          call xor4096(0_i8, RN3, save_state = save_state_3)
+          call rng_3%uniform(RN3)
           paranew(iPar) = parGenNorm_dp(paraold(iPar), stepsize(iPar), rangePar(iPar, 1), rangePar(iPar, 2), RN3, inbound)
           ChangePara(iPar) = .True.
         end if
       end do
       ! if no parameter was selected, recall and change one
       if (count(ChangePara) .eq. 0_i4) then
-        call xor4096(0_i8, RN2, save_state = save_state_2)
+        call rng_2%uniform(RN2)
         iPar = truepara(int((RN2 * real(size(truepara), dp)) + 1.0_dp, i4))
         inbound = .false.
-        call xor4096(0_i8, RN3, save_state = save_state_3)
+        call rng_3%uniform(RN3)
         paranew(iPar) = parGenNorm_dp(paraold(iPar), stepsize(iPar), rangePar(iPar, 1), rangePar(iPar, 2), RN3, inbound)
         ChangePara(iPar) = .True.
       end if
 
     case(2_i4)     ! change only one
-      call xor4096(0_i8, RN2, save_state = save_state_2)
+      call rng_2%uniform(RN2)
       iPar = truepara(int((RN2 * real(size(truepara), dp)) + 1.0_dp, i4))
       inbound = .false.
-      call xor4096g(0_i8, RN3, save_state = save_state_3)
+      call rng_3%normal(RN3)
       paranew(iPar) = parGenNorm_dp(paraold(iPar), stepsize(iPar), rangePar(iPar, 1), rangePar(iPar, 2), RN3, inbound)
       ! write(*,*) 'p_old(',iPar,') = ',paraold(iPar)
       ! write(*,*) 'p_new(',iPar,') = ',paranew(iPar)
@@ -2266,7 +2298,7 @@ CONTAINS
         iPar = truepara(i)
         inbound = .false.
         do while(.not. inbound)
-          call xor4096g(0_i8, RN2, save_state = save_state_3)
+          call rng_3%normal(RN2)
           paranew(iPar) = parGenNorm_dp(paraold(iPar), stepsize(iPar), rangePar(iPar, 1), rangePar(iPar, 2), RN3, inbound)
         end do
         ChangePara(iPar) = .True.

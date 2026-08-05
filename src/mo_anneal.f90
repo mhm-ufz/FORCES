@@ -31,7 +31,7 @@
 !!     using optional arguments
 !!   - undef_funcval instead of anneal_valid function
 !! - Juliane Mai, Feb 2013
-!!   - xor4096 optionals combined in save_state
+!!   - legacy RNG optionals combined in save_state
 !! - Arya Prasetya, Dec 2021
 !!   - doxygen documentation anneal and get_temperature
 !> \author Juliane Mai
@@ -44,7 +44,7 @@ MODULE mo_anneal
 
   USE mo_kind, ONLY : i4, i8, dp
   USE mo_utils, ONLY : le, ge
-  USE mo_xor4096, ONLY : get_timeseed, xor4096, xor4096g, n_save_state
+  USE mo_rng, ONLY : get_timeseed, rng_t
   USE mo_optimizee, ONLY : optimizee
 
   IMPLICIT NONE
@@ -406,9 +406,9 @@ CONTAINS
 
     ! for random numbers
     real(dp) :: RN1, RN2, RN3     ! Random numbers
-    integer(I8), dimension(n_save_state) :: save_state_1      ! optional arguments for restarting RN stream 1
-    integer(I8), dimension(n_save_state) :: save_state_2      ! optional arguments for restarting RN stream 2
-    integer(I8), dimension(n_save_state) :: save_state_3      ! optional arguments for restarting RN stream 3
+    type(rng_t) :: rng_1    ! random stream 1
+    type(rng_t) :: rng_2    ! random stream 2
+    type(rng_t) :: rng_3    ! random stream 3
     ! for dds parameter selection
     logical, dimension(size(para, 1)) :: neighborhood      ! selected parameter in neighborhood
     real(dp) :: pertubationR      ! neighborhood pertubation size parameter
@@ -507,7 +507,8 @@ CONTAINS
       seeds_in = seeds
     else
       ! Seeds depend on actual time
-      call get_timeseed(seeds_in)
+      call get_timeseed(seeds_in(1))
+      seeds_in(2 : 3) = [seeds_in(1) + 1000_i8, seeds_in(1) + 2000_i8]
     end if
 
     if (present(printflag)) then
@@ -618,10 +619,12 @@ CONTAINS
       weightUni(i) = weightUni(i) + weightUni(i - 1)
     end do
 
-    call xor4096 (seeds_in(1), RN1, save_state = save_state_1)
-    call xor4096 (seeds_in(2), RN2, save_state = save_state_2)
-    call xor4096g(seeds_in(3), RN3, save_state = save_state_3)
-    seeds_in = 0_i8
+    call rng_1%initialize(seeds_in(1))
+    call rng_2%initialize(seeds_in(2))
+    call rng_3%initialize(seeds_in(3))
+    call rng_1%uniform(RN1)
+    call rng_2%uniform(RN2)
+    call rng_3%normal(RN3)
 
     ! Start Simulated Annealing routine
     gamma(:)%dmult = 1.0_dp
@@ -690,7 +693,7 @@ CONTAINS
         select case(changeParaMode_inin)
         case(1_i4)  ! only one parameter is changed
           ! (1a) Change one parameter traditionally
-          call xor4096(seeds_in(2), RN2, save_state = save_state_2)
+          call rng_2%uniform(RN2)
           iPar = 1_i4
           !
           do while (weightGrad(iPar) .lt. RN2)
@@ -705,11 +708,11 @@ CONTAINS
           gamma(iPar)%min = iParRange(1)
           gamma(iPar)%max = iParRange(2)
           if (reflectionFlag_inin) then
-            call xor4096g(seeds_in(3), RN3, save_state = save_state_3)
+            call rng_3%normal(RN3)
             gamma(iPar)%new = parGen_dds_dp(gamma(iPar)%old, pertubationR, &
                     gamma(iPar)%min, gamma(iPar)%max, RN3)
           else
-            call xor4096(seeds_in(2), RN2, save_state = save_state_2)
+            call rng_2%uniform(RN2)
             gamma(iPar)%new = parGen_anneal_dp(gamma(iPar)%old, dR, &
                     gamma(iPar)%min, gamma(iPar)%max, RN2)
           end if
@@ -725,18 +728,18 @@ CONTAINS
             gamma(iPar)%min = iParRange(1)
             gamma(iPar)%max = iParRange(2)
             if (reflectionFlag_inin) then
-              call xor4096g(seeds_in(3), RN3, save_state = save_state_3)
+              call rng_3%normal(RN3)
               gamma(iPar)%new = parGen_dds_dp(gamma(iPar)%old, pertubationR, &
                       gamma(iPar)%min, gamma(iPar)%max, RN3)
             else
-              call xor4096(seeds_in(2), RN2, save_state = save_state_2)
+              call rng_2%uniform(RN2)
               gamma(iPar)%new = parGen_anneal_dp(gamma(iPar)%old, dR, &
                       gamma(iPar)%min, gamma(iPar)%max, RN2)
             end if
           end do
         case(3_i4)  ! parameter in neighborhood are changed
           ! Generate new neighborhood
-          call generate_neighborhood_weight_dp(truepara, weightGrad, save_state_1, &
+          call generate_neighborhood_weight_dp(truepara, weightGrad, rng_1, &
                   valid_steps, evaluation_limit, neighborhood)
           !
           ! change parameter in neighborhood
@@ -754,12 +757,12 @@ CONTAINS
               !
               if (reflectionFlag_inin) then
                 ! generate gaussian distributed new parameter value which is reflected if out of bound
-                call xor4096g(seeds_in(3), RN3, save_state = save_state_3)
+                call rng_3%normal(RN3)
                 gamma(iPar)%new = parGen_dds_dp(gamma(iPar)%old, pertubationR, &
                         gamma(iPar)%min, gamma(iPar)%max, RN3)
               else
                 ! generate new parameter value uniform distributed in range (no reflection)
-                call xor4096(seeds_in(2), RN2, save_state = save_state_2)
+                call rng_2%uniform(RN2)
                 gamma(iPar)%new = parGen_anneal_dp(gamma(iPar)%old, dR, &
                         gamma(iPar)%min, gamma(iPar)%max, RN2)
               end if
@@ -805,7 +808,7 @@ CONTAINS
                 pa = EXP(rho)
               end if
               !
-              call xor4096(seeds_in(1), RN1, save_state = save_state_1)
+              call rng_1%uniform(RN1)
               !
               if (pa > RN1) then
                 ! accept new state with certain probability
@@ -999,8 +1002,8 @@ CONTAINS
     ! for random numbers
     INTEGER(I8) :: seeds_in(2)
     real(dp) :: RN1, RN2     ! Random numbers
-    integer(I8), dimension(n_save_state) :: save_state_1      ! optional arguments for restarting RN stream 1
-    integer(I8), dimension(n_save_state) :: save_state_2      ! optional arguments for restarting RN stream 2
+    type(rng_t) :: rng_1    ! random stream 1
+    type(rng_t) :: rng_2    ! random stream 2
 
     ! for initial temperature estimate
     real(dp) :: acc_estim  ! estimate of acceptance probability
@@ -1043,7 +1046,8 @@ CONTAINS
       seeds_in = seeds
     else
       ! Seeds depend on actual time
-      call get_timeseed(seeds_in)
+      call get_timeseed(seeds_in(1))
+      seeds_in(2) = seeds_in(1) + 1000_i8
       write(diagnostic_text, *) 'temp: seeds(1)=', seeds_in(1)
       call message(trim(diagnostic_text))
     end if
@@ -1086,9 +1090,10 @@ CONTAINS
     ! Setting up the RNG
     ! (1) Seeds depend on actual time or on input seeds
     ! (2) Initialize the streams
-    call xor4096(seeds_in(1), RN1, save_state = save_state_1)
-    call xor4096(seeds_in(2), RN2, save_state = save_state_2)
-    seeds_in = 0_i8
+    call rng_1%initialize(seeds_in(1))
+    call rng_2%initialize(seeds_in(2))
+    call rng_1%uniform(RN1)
+    call rng_2%uniform(RN2)
     ! (3) Now ready for calling
 
     gamma(:)%dmult = 1.0_dp
@@ -1107,7 +1112,7 @@ CONTAINS
       dR = 1.0_DP
 
       ! (1a) Select parameter to be changed
-      call xor4096(seeds_in(1), RN1, save_state = save_state_1)
+      call rng_1%uniform(RN1)
       iPar = 1_i4
       do while (weight_in(iPar) .lt. RN1)
         iPar = iPar + 1_i4
@@ -1122,7 +1127,7 @@ CONTAINS
       end if
       gamma(iPar)%min = iParRange(1)
       gamma(iPar)%max = iParRange(2)
-      call xor4096(seeds_in(2), RN2, save_state = save_state_2)
+      call rng_2%uniform(RN2)
       gamma(iPar)%new = parGen_anneal_dp(gamma(iPar)%old, gamma(iPar)%dMult * dR, &
               gamma(iPar)%min, gamma(iPar)%max, RN2)
       !
@@ -1274,7 +1279,7 @@ CONTAINS
     dChange_dp = real(iDelta, dp) / real(ioszt, dp)
   end function  dChange_dp
 
-  subroutine generate_neighborhood_weight_dp(truepara, cum_weight, save_state_xor, iTotalCounter, &
+  subroutine generate_neighborhood_weight_dp(truepara, cum_weight, rng, iTotalCounter, &
           nITERmax, neighborhood)
     ! PURPOSE:
     !    generates a new neighborhood
@@ -1282,7 +1287,7 @@ CONTAINS
     !
     integer(i4), dimension(:), intent(in) :: truepara
     real(dp), dimension(:), intent(in) :: cum_weight
-    integer(i8), dimension(n_save_state), intent(inout) :: save_state_xor
+    type(rng_t), intent(inout) :: rng
     integer(i8), intent(in) :: iTotalCounter
     integer(i8), intent(in) :: nITERmax
     logical, dimension(size(cum_weight)), intent(out) :: neighborhood
@@ -1304,7 +1309,7 @@ CONTAINS
     ! How many parameters will be selected for neighborhood?
     size_neighbor = 0_i4
     do ipar = 1, size(truepara)
-      call xor4096(0_i8, rn, save_state = save_state_xor)
+      call rng%uniform(rn)
       if (rn < prob) then
         size_neighbor = size_neighbor + 1_i4
       end if
@@ -1315,7 +1320,7 @@ CONTAINS
     ! Which parameter will be used for neighborhood?
     do iSize = 1, size_neighbor
       ! (1) generate RN
-      call xor4096(0_i8, rn, save_state = save_state_xor)
+      call rng%uniform(rn)
       !
       ! (2) find location <iPar> in cummulative distribution function
       iPar = 1_i4

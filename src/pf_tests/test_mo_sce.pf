@@ -101,16 +101,16 @@ contains
 
     if (parallel) then
       ! compiled without OpenMP
-      @assertEqual(neval, 4455_i8)
-      @assertEqual(bestf, 0.0104439_dp, tolerance = t)
+      @assertEqual(neval, 4346_i8)
+      @assertEqual(bestf, 0.0139134571961113_dp, tolerance = t)
 
       ! compiled with OpenMP
       !$ write(*,*) 'mo_sce: It is not possible to check if sce runs properly with OpenMP.'
 
     else
       ! no matter if compiler with or without OpenMP
-      @assertEqual(neval, 4455_i8)
-      @assertEqual(bestf, 0.0104439_dp, tolerance = t)
+      @assertEqual(neval, 4346_i8)
+      @assertEqual(bestf, 0.0139134571961113_dp, tolerance = t)
     end if
 
     ! Check restart
@@ -138,14 +138,14 @@ contains
 
     if (parallel) then
       ! compiled without OpenMP
-      @assertEqual(neval, 4455_i8)
-      @assertEqual(bestf, 0.0104439_dp, tolerance = t)
+      @assertEqual(neval, 4346_i8)
+      @assertEqual(bestf, 0.0139134571961113_dp, tolerance = t)
       ! compiled with OpenMP
       !'mo_sce: It is not possible to check if sce runs properly with OpenMP.'
     else
       ! no matter if compiler with or without OpenMP
-      @assertEqual(neval, 4455_i8)
-      @assertEqual(bestf, 0.0104439_dp, tolerance = t)
+      @assertEqual(neval, 4346_i8)
+      @assertEqual(bestf, 0.0139134571961113_dp, tolerance = t)
     end if
 
     deallocate(pini, prange, opt, mask)
@@ -228,16 +228,16 @@ contains
 
     if (parallel) then
       ! compiled without OpenMP
-      @assertEqual(neval, 372_i8)
-      @assertEqual(bestf, 0.0308758_dp, tolerance = t)
+      @assertEqual(neval, 764_i8)
+      @assertEqual(bestf, 0.0732768151538321_dp, tolerance = t)
 
       ! compiled with OpenMP
       !$ write(*,*) 'mo_sce: It is not possible to check if sce runs properly with OpenMP.'
 
     else
       ! no matter if compiler with or without OpenMP
-      @assertEqual(neval, 372_i8)
-      @assertEqual(bestf, 0.0308758_dp, tolerance = t)
+      @assertEqual(neval, 764_i8)
+      @assertEqual(bestf, 0.0732768151538321_dp, tolerance = t)
     end if
 
     ! Check restart
@@ -265,14 +265,14 @@ contains
 
     if (parallel) then
       ! compiled without OpenMP
-      @assertEqual(neval, 372_i8)
-      @assertEqual(bestf, 0.0308758_dp, tolerance = t)
+      @assertEqual(neval, 764_i8)
+      @assertEqual(bestf, 0.0732768151538321_dp, tolerance = t)
       ! compiled with OpenMP
       !'mo_sce: It is not possible to check if sce runs properly with OpenMP.'
     else
       ! no matter if compiler with or without OpenMP
-      @assertEqual(neval, 372_i8)
-      @assertEqual(bestf, 0.0308758_dp, tolerance = t)
+      @assertEqual(neval, 764_i8)
+      @assertEqual(bestf, 0.0732768151538321_dp, tolerance = t)
     end if
 
     deallocate(pini, prange, opt, mask)

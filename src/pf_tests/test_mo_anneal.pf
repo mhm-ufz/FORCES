@@ -5,7 +5,7 @@ module test_mo_anneal
   use mo_anneal,  only: anneal            !, anneal_valid
   use mo_anneal,  only: GetTemperature    !, GetTemperature_valid
   use mo_cost,    only: range_dp, cost_dp
-  use mo_xor4096, only: get_timeseed
+  use mo_rng, only: get_timeseed
   use mo_optimizee, only: function_optimizee, optimizee
   use mo_message, only: error_message
 
@@ -171,7 +171,8 @@ module test_mo_anneal
       type(function_optimizee) :: objective
 
       ! time dependent seeds
-      call get_timeseed(seeds)
+      call get_timeseed(seeds(1))
+      seeds(2 : 3) = [seeds(1) + 1000_i8, seeds(1) + 2000_i8]
       print*, 'time dependent seeds would be: ', seeds
 
       runs = 4_i4

@@ -93,14 +93,14 @@ contains
     end do
 
     ! Does it run properly?
-    ! para # 1  =    0.9999637290554980 +/-   5.8265791202762377E-05
-    ! para # 2  =    2.0054443506614068 +/-   6.0238019468712668E-03
-    ! para # 3  =    2.8306538403277148 +/-   0.1384711293432960
+    ! para # 1  =    0.9999663615259560 +/-   6.9728944572497402E-05
+    ! para # 2  =    2.0050302503170925 +/-   7.3059605334823089E-03
+    ! para # 3  =    2.8437237349653888 +/-   0.1592791307295330
     write(*,*) ''
     write(*,*) '-----------------------------------'
-    @assertEqual(stddev(mcmc_paras(:,1)), 5.8265791202762377E-05_dp, tolerance = t)
-    @assertEqual(stddev(mcmc_paras(:,2)), 6.0238019468712668E-03_dp, tolerance = t)
-    @assertEqual(stddev(mcmc_paras(:,3)), 0.1384711293432960_dp, tolerance = t)
+    @assertEqual(stddev(mcmc_paras(:,1)), 6.9728944572497402E-05_dp, tolerance = t)
+    @assertEqual(stddev(mcmc_paras(:,2)), 7.3059605334823089E-03_dp, tolerance = t)
+    @assertEqual(stddev(mcmc_paras(:,3)), 0.1592791307295330_dp, tolerance = t)
 
   end subroutine test_mcmc
 
@@ -144,14 +144,14 @@ contains
     end do
 
     ! Does it run properly?
-    ! para # 1  =    0.9999637290554980 +/-   5.8265791202762377E-05
-    ! para # 2  =    2.0054443506614068 +/-   6.0238019468712668E-03
-    ! para # 3  =    2.8306538403277148 +/-   0.1384711293432960
+    ! para # 1  =    0.9999663615259560 +/-   6.9728944572497402E-05
+    ! para # 2  =    2.0050302503170925 +/-   7.3059605334823089E-03
+    ! para # 3  =    2.8437237349653888 +/-   0.1592791307295330
     write(*,*) ''
     write(*,*) '-----------------------------------'
-    @assertEqual(stddev(mcmc_paras(:,1)), 5.8265791202762377E-05_dp, tolerance = t)
-    @assertEqual(stddev(mcmc_paras(:,2)), 6.0238019468712668E-03_dp, tolerance = t)
-    @assertEqual(stddev(mcmc_paras(:,3)), 0.1384711293432960_dp, tolerance = t)
+    @assertEqual(stddev(mcmc_paras(:,1)), 6.9728944572497402E-05_dp, tolerance = t)
+    @assertEqual(stddev(mcmc_paras(:,2)), 7.3059605334823089E-03_dp, tolerance = t)
+    @assertEqual(stddev(mcmc_paras(:,3)), 0.1592791307295330_dp, tolerance = t)
     call cleanup_mcmc_chain_files('A_make_check_test_file', 5_i4)
     call cleanup_file('restart_make_check_test_file')
 
@@ -179,7 +179,7 @@ contains
 
     call mcmc(local_objective, para, range_par, local_mcmc_paras, local_burnin_paras, &
         restart=.false., restart_file='restart_stepsize_make_check_test_file', &
-        seed_in=62001519_i8, loglike_in=.true., iter_mcmc_in=4_i4, chains_in=2_i4, &
+        seed_in=62001519_i8, loglike_in=.true., iter_mcmc_in=100_i4, chains_in=2_i4, &
         stepsize_in=stepsize)
 
     @assertTrue(allocated(local_mcmc_paras))
@@ -189,7 +189,7 @@ contains
 
     call mcmc(local_objective, para, range_par, local_mcmc_paras, local_burnin_paras, &
         restart=.true., restart_file='restart_stepsize_make_check_test_file', &
-        seed_in=62001519_i8, loglike_in=.true., iter_mcmc_in=4_i4, chains_in=2_i4, &
+        seed_in=62001519_i8, loglike_in=.true., iter_mcmc_in=100_i4, chains_in=2_i4, &
         stepsize_in=stepsize)
 
     @assertTrue(allocated(local_mcmc_paras))
@@ -210,7 +210,10 @@ contains
     write(*,*) '---------------------------------------------------------------------------------------------'
     write(*,*) ' (B) "faked" likelihood (sigma is computed by obs vs model_dp) --> e.g. loglikelihood_stddev of mo_likelihood'
     write(*,*) '---------------------------------------------------------------------------------------------'
+    call setmeas()
     call cleanup_mcmc_chain_files('B_make_check_test_file', 5_i4)
+
+    parabest = (/ 0.9999815795293934_dp, 2.0035191695594499_dp, 2.8675479872139675_dp /)
 
     ! your best parameter set should have the largest likelihood
     ! sigma of errors is unknown --> initial guess e.g. 1.0_dp
@@ -259,14 +262,14 @@ contains
     end do
 
     ! Does it run properly?
-    ! para # 1  =    0.9999781778559107 +/-   6.3209436919767900E-05
-    ! para # 2  =    2.0038078713380076 +/-   6.6280930370445947E-03
-    ! para # 3  =    2.8654065450088502 +/-   0.1498533843248984
+    ! para # 1  =    0.9999892286109076 +/-   6.1013390255418042E-05
+    ! para # 2  =    2.0025821711635796 +/-   6.3990511944654683E-03
+    ! para # 3  =    2.8891400944725274 +/-   0.1456295885573743
     write(*,*) ''
     write(*,*) '-----------------------------------'
-    @assertEqual(stddev(mcmc_paras(:,1)), 6.3209436919767900E-05_dp, tolerance = t)
-    @assertEqual(stddev(mcmc_paras(:,2)), 6.6280930370445947E-03_dp, tolerance = t)
-    @assertEqual(stddev(mcmc_paras(:,3)), 0.1498533843248984_dp, tolerance = t)
+    @assertEqual(stddev(mcmc_paras(:,1)), 6.1013390255418042E-05_dp, tolerance = t)
+    @assertEqual(stddev(mcmc_paras(:,2)), 6.3990511944654683E-03_dp, tolerance = t)
+    @assertEqual(stddev(mcmc_paras(:,3)), 0.1456295885573743_dp, tolerance = t)
 
     !clean up
     deallocate(mcmc_paras)
