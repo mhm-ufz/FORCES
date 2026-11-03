@@ -1,0 +1,61 @@
+module test_mo_tdigest_restart
+  use funit
+  use mo_kind, only: i4, i8, dp
+  use mo_tdigest, only: tdigest_bank_t
+  use ieee_arithmetic, only: ieee_is_nan
+  implicit none
+
+  private
+  public :: test_bank_restart, test_empty_bank_restart
+
+contains
+
+  @test
+  subroutine test_bank_restart()
+    type(tdigest_bank_t) :: initial, restored
+    integer(i4) :: i
+
+    call initial%init(2_i4, compression=50.0_dp, pending_capacity=8_i4)
+    do i = 1_i4, 22_i4
+      call initial%add(1_i4, real(i, dp))
+    end do
+    call initial%add(2_i4, 4.0_dp, 3_i8)
+    @assertTrue(initial%pending_count(1_i4) > 0_i4)
+    call initial%to_restart("test_mo_tdigest_pending.nc")
+    call restored%from_restart("test_mo_tdigest_pending.nc")
+    @assertEqual(restored%size(1_i4), initial%size(1_i4))
+    @assertEqual(restored%size(2_i4), initial%size(2_i4))
+    @assertEqual(restored%pending_count(1_i4), initial%pending_count(1_i4))
+    @assertEqual(restored%centroid_count(1_i4), initial%centroid_count(1_i4))
+
+    do i = 23_i4, 50_i4
+      call initial%add(1_i4, real(i, dp))
+      call restored%add(1_i4, real(i, dp))
+    end do
+    @assertEqual(restored%quantile(1_i4, 0.25_dp), initial%quantile(1_i4, 0.25_dp), tolerance=1.0e-10_dp)
+    @assertEqual(restored%cdf(1_i4, 25.0_dp), initial%cdf(1_i4, 25.0_dp), tolerance=1.0e-10_dp)
+    @assertEqual(restored%min(2_i4), 4.0_dp)
+    @assertEqual(restored%max(2_i4), 4.0_dp)
+
+    call initial%compress()
+    call initial%to_restart("test_mo_tdigest_compressed.nc")
+    call restored%from_restart("test_mo_tdigest_compressed.nc")
+    @assertEqual(restored%pending_count(1_i4), 0_i4)
+    @assertEqual(restored%size(1_i4), initial%size(1_i4))
+    @assertEqual(restored%quantile(1_i4, 0.75_dp), initial%quantile(1_i4, 0.75_dp), tolerance=1.0e-10_dp)
+  end subroutine test_bank_restart
+
+  @test
+  subroutine test_empty_bank_restart()
+    type(tdigest_bank_t) :: initial, restored
+
+    call initial%init(3_i4)
+    call initial%to_restart("test_mo_tdigest_empty.nc")
+    call restored%from_restart("test_mo_tdigest_empty.nc")
+    @assertEqual(restored%count(), 3_i4)
+    @assertEqual(restored%size(1_i4), 0_i8)
+    @assertEqual(restored%allocated_slots(), 0_i8)
+    @assertTrue(ieee_is_nan(restored%quantile(1_i4, 0.5_dp)))
+  end subroutine test_empty_bank_restart
+
+end module test_mo_tdigest_restart

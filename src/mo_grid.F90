@@ -853,30 +853,38 @@ contains
 
   !> \brief initialize grid from a restart file
   !> \details initialize grid from a restart file with additional grid information (cell ids).
+  !!          An optional mask_var selects a gridded data variable whose fill value defines masked cells.
+  !!          This allows a field such as a cell-to-digest map to preserve the mask without a separate mask variable.
   !> \authors Sebastian Müller
   !> \date Feb 2026
-  subroutine grid_from_restart_file(this, path, prefix)
+  subroutine grid_from_restart_file(this, path, prefix, mask_var)
     use mo_netcdf, only : NcDataset
     implicit none
     class(grid_t), intent(inout) :: this
     character(*), intent(in) :: path !< NetCDF file path
     character(*), optional, intent(in) :: prefix !< prefix for variable and dimension names (default: "")
+    character(*), optional, intent(in) :: mask_var !< Full name of the mask-source variable; prefix is not added automatically.
     type(NcDataset) :: nc
     nc = NcDataset(path, "r")
-    call this%from_restart_dataset(nc, prefix)
+    call this%from_restart_dataset(nc, prefix, mask_var)
     call nc%close()
   end subroutine grid_from_restart_file
 
   !> \brief initialize grid from a restart dataset
   !> \details initialize grid from a restart dataset with additional grid information (cell ids).
+  !!          If mask_var is present, its fill value defines masked cells; other values, including zero,
+  !!          identify valid cells. The recovered shape and valid-cell counts must agree with the stored grid.
+  !!          A stored area variable must have the same mask. Without mask_var, the existing area, mask,
+  !!          or full-grid fallback is used. Cell areas are read when present and calculated otherwise.
   !> \authors Sebastian Müller
   !> \date Feb 2026
-  subroutine grid_from_restart_dataset(this, nc, prefix)
+  subroutine grid_from_restart_dataset(this, nc, prefix, mask_var)
     use mo_netcdf, only : NcDataset, NcVariable, NcDimension
     implicit none
     class(grid_t), intent(inout) :: this
     type(NcDataset), intent(in) :: nc !< NetCDF Dataset
     character(*), optional, intent(in) :: prefix !< prefix for variable and dimension names (default: "")
+    character(*), optional, intent(in) :: mask_var !< Full name of the mask-source variable; prefix is not added automatically.
     character(:), allocatable :: x_name, y_name, lon_name, lat_name, pre
     logical :: y_inc
     type(NcVariable) :: xvar, yvar, var
@@ -884,6 +892,7 @@ contains
     integer(i4) :: i, j
     integer(i8) :: k
     type(data_t) :: data
+    logical, allocatable :: area_mask(:,:)
 
     call this%destroy()
     pre = optval(prefix, "")
@@ -924,7 +933,26 @@ contains
     this%ncells = this%mask_cum_col_cnt(this%ny) + this%mask_col_cnt(this%ny)
 
     data%dtype = "f64"
-    if (nc%hasVariable(pre//"area")) then
+    if (present(mask_var)) then
+      if (.not.nc%hasVariable(mask_var)) &
+        call error_message("grid % from_restart_dataset: mask source not found: ", mask_var)
+      call mask_from_var(nc%getVariable(mask_var), this%mask)
+      if (size(this%mask, 1) /= this%nx .or. size(this%mask, 2) /= this%ny) &
+        call error_message("grid % from_restart_dataset: mask source has wrong shape: ", mask_var)
+      if (nc%hasVariable(pre//"area")) then
+        call mask_from_var(nc%getVariable(pre//"area"), area_mask, data)
+        if (any(shape(area_mask) /= shape(this%mask))) &
+          call error_message("grid % from_restart_dataset: area has wrong shape")
+        if (any(area_mask .neqv. this%mask)) &
+          call error_message("grid % from_restart_dataset: area and mask source disagree")
+      end if
+      if (count(this%mask, kind=i8) /= this%ncells) &
+        call error_message("grid % from_restart_dataset: mask source and cell counts disagree")
+      do j = 1_i4, this%ny
+        if (count(this%mask(:,j), kind=i8) /= this%mask_col_cnt(j)) &
+          call error_message("grid % from_restart_dataset: mask source and column counts disagree")
+      end do
+    else if (nc%hasVariable(pre//"area")) then
       call mask_from_var(nc%getVariable(pre//"area"), this%mask, data)
     else if (nc%hasVariable(pre//"mask")) then
       call mask_from_var(nc%getVariable(pre//"mask"), this%mask)

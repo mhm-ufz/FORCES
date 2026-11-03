@@ -1,0 +1,96 @@
+module test_mo_tdigest
+  use funit
+  use mo_kind, only: i4, i8, dp
+  use mo_tdigest, only: tdigest_bank_t
+  use ieee_arithmetic, only: ieee_is_nan
+  implicit none
+
+  private
+  public :: test_empty_and_small, test_weighted_merge, test_distribution, test_lazy_storage
+
+contains
+
+  @test
+  subroutine test_empty_and_small()
+    type(tdigest_bank_t) :: bank
+    real(dp) :: q
+
+    call bank%init(2_i4)
+    @assertEqual(bank%count(), 2_i4)
+    @assertEqual(bank%size(1_i4), 0_i8)
+    @assertTrue(ieee_is_nan(bank%cdf(1_i4, 1.0_dp)))
+    @assertTrue(ieee_is_nan(bank%quantile(1_i4, 0.5_dp)))
+
+    call bank%add(1_i4, 1.0_dp)
+    call bank%add(1_i4, 2.0_dp)
+    call bank%add(1_i4, 3.0_dp)
+    @assertEqual(bank%pending_count(1_i4), 3_i4)
+    @assertEqual(bank%size(1_i4), 3_i8)
+    @assertEqual(bank%min(1_i4), 1.0_dp)
+    @assertEqual(bank%max(1_i4), 3.0_dp)
+    q = bank%quantile(1_i4, 0.5_dp)
+    @assertEqual(q, 2.0_dp, tolerance=1.0e-10_dp)
+    @assertEqual(bank%cdf(1_i4, 2.0_dp), 0.5_dp, tolerance=1.0e-10_dp)
+    @assertEqual(bank%quantile(1_i4, 0.0_dp), 1.0_dp)
+    @assertEqual(bank%quantile(1_i4, 1.0_dp), 3.0_dp)
+    @assertEqual(bank%pending_count(1_i4), 0_i4)
+  end subroutine test_empty_and_small
+
+  @test
+  subroutine test_weighted_merge()
+    type(tdigest_bank_t) :: bank, other
+    integer(i4) :: i
+
+    call bank%init(1_i4, pending_capacity=4_i4)
+    do i = 1_i4, 12_i4
+      call bank%add(1_i4, 4.0_dp)
+    end do
+    @assertEqual(bank%size(1_i4), 12_i8)
+    @assertEqual(bank%cdf(1_i4, 4.0_dp), 0.5_dp, tolerance=1.0e-10_dp)
+    @assertEqual(bank%quantile(1_i4, 0.5_dp), 4.0_dp)
+
+    call other%init(1_i4)
+    call other%add(1_i4, 10.0_dp, 3_i8)
+    call bank%merge(1_i4, other, 1_i4)
+    @assertEqual(bank%size(1_i4), 15_i8)
+    @assertEqual(other%size(1_i4), 3_i8)
+    @assertEqual(bank%min(1_i4), 4.0_dp)
+    @assertEqual(bank%max(1_i4), 10.0_dp)
+    @assertEqual(bank%quantile(1_i4, 1.0_dp), 10.0_dp)
+  end subroutine test_weighted_merge
+
+  @test
+  subroutine test_distribution()
+    type(tdigest_bank_t) :: bank
+    integer(i4) :: i
+    real(dp) :: previous, current
+
+    call bank%init(1_i4, compression=50.0_dp, pending_capacity=16_i4)
+    do i = 1_i4, 1000_i4
+      call bank%add(1_i4, real(i, dp))
+    end do
+    @assertEqual(bank%size(1_i4), 1000_i8)
+    @assertEqual(bank%quantile(1_i4, 0.5_dp), 500.5_dp, tolerance=30.0_dp)
+    @assertEqual(bank%quantile(1_i4, 0.01_dp), 10.0_dp, tolerance=20.0_dp)
+    previous = bank%cdf(1_i4, 1.0_dp)
+    do i = 2_i4, 1000_i4
+      current = bank%cdf(1_i4, real(i, dp))
+      @assertTrue(current >= previous)
+      previous = current
+    end do
+    call bank%compress()
+    @assertTrue(bank%centroid_count(1_i4) < 1000_i4)
+  end subroutine test_distribution
+
+  @test
+  subroutine test_lazy_storage()
+    type(tdigest_bank_t) :: bank
+
+    call bank%init(100000_i4)
+    @assertEqual(bank%allocated_slots(), 0_i8)
+    call bank%add(1_i4, 2.0_dp)
+    @assertEqual(bank%allocated_slots(), 32_i8)
+    @assertEqual(bank%size(100000_i4), 0_i8)
+  end subroutine test_lazy_storage
+
+end module test_mo_tdigest

@@ -1,0 +1,57 @@
+module test_mo_tdigest_grid
+  use funit
+  use mo_kind, only: i4, i8, dp
+  use mo_grid, only: grid_t
+  use mo_tdigest_grid, only: tdigest_grid_t
+  use mo_netcdf, only: NcDataset
+  use ieee_arithmetic, only: ieee_is_nan
+  implicit none
+
+  private
+  public :: test_grouped_grid_restart
+
+contains
+
+  @test
+  subroutine test_grouped_grid_restart()
+    type(grid_t) :: grid
+    type(tdigest_grid_t) :: initial, restored
+    type(NcDataset) :: nc
+    logical :: mask(3,2)
+    real(dp) :: field(3,2)
+    real(dp), allocatable :: probability(:)
+    integer(i4) :: map(5)
+
+    mask = reshape([.true., .false., .true., .true., .true., .true.], [3,2])
+    map = [1_i4, 1_i4, 0_i4, 2_i4, 2_i4]
+    call grid%init(nx=3_i4, ny=2_i4, cellsize=1.0_dp, mask=mask)
+    call initial%init(grid, 2_i4, map)
+    field = reshape([1.0_dp, 999.0_dp, 3.0_dp, 5.0_dp, 7.0_dp, 9.0_dp], [3,2])
+    call initial%add_field(field)
+    @assertEqual(initial%bank%size(1_i4), 2_i8)
+    @assertEqual(initial%bank%size(2_i4), 2_i8)
+
+    call initial%to_restart("test_mo_tdigest_grid.nc", area=.false.)
+    nc = NcDataset("test_mo_tdigest_grid.nc", "r")
+    @assertTrue(nc%hasVariable("digest_id"))
+    @assertFalse(nc%hasVariable("mask"))
+    @assertFalse(nc%hasVariable("area"))
+    call nc%close()
+
+    call restored%from_restart("test_mo_tdigest_grid.nc")
+    @assertEqual(restored%grid%mask, mask)
+    @assertEqual(restored%grid%ncells, 5_i8)
+    @assertEqual(restored%cell_to_digest, map)
+    @assertEqual(restored%bank%size(1_i4), 2_i8)
+    @assertEqual(restored%bank%size(2_i4), 2_i8)
+    probability = restored%cdf_packed([1.0_dp, 3.0_dp, 5.0_dp, 7.0_dp, 9.0_dp])
+    @assertTrue(ieee_is_nan(probability(3)))
+    @assertTrue(probability(1) >= 0.0_dp .and. probability(1) <= 1.0_dp)
+
+    call initial%to_restart("test_mo_tdigest_grid_area.nc", prefix="sample_", area=.true.)
+    call restored%from_restart("test_mo_tdigest_grid_area.nc", prefix="sample_")
+    @assertEqual(restored%grid%mask, mask)
+    @assertEqual(restored%grid%cell_area, initial%grid%cell_area, tolerance=1.0e-10_dp)
+  end subroutine test_grouped_grid_restart
+
+end module test_mo_tdigest_grid
