@@ -156,6 +156,8 @@ module test_mo_anneal
       real(dp)                                :: cost_tol
 
       integer(i4)                             :: i, runs
+      ! Before budget accounting, each seeded run used 321,752 evaluations with nITERmax = 150,000.
+      integer(i4), parameter                  :: quality_budget = 325000_i4
       integer(i8), dimension(3)               :: seeds
       real(dp)                                :: Tstart, Tend
       real(dp), dimension(:,:), allocatable   :: history
@@ -220,7 +222,7 @@ module test_mo_anneal
               seeds=seeds,&
               LEN=250_i4, &
               nST=5_i4, &
-              nITERmax=150000_i4, &
+              nITERmax=quality_budget, &
               eps=0.00001_dp,&
               acc=0.1_dp,&
               DT=0.90_dp, &
