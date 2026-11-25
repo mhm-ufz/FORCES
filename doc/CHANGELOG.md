@@ -44,6 +44,14 @@ All notable changes to **FORCES** will be documented in this file.
   * Reverse maps must be obtained explicitly. `grid_t%gen_id_map` retains its
     separate source-to-target contract for coincident geometry and zero sentinel.
 
+### Fixes
+
+* Simulated annealing (`mo_anneal`, [#67](https://git.ufz.de/chs/forces/-/work_items/67))
+  counts all objective calls toward `nITERmax`. A chain that improves the best
+  cost at the budget boundary can extend the target once by 10%, rounded up.
+  The convergence check can stop the search early, and history reports the
+  evaluation count at the end of each chain, including a partial final chain.
+
 ## v0.11.3 - 2026-09
 - See the git [diff](https://git.ufz.de/chs/forces/-/compare/v0.11.2...v0.11.3) for details.
 

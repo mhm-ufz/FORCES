@@ -6,12 +6,139 @@ module test_mo_anneal
   use mo_anneal,  only: GetTemperature    !, GetTemperature_valid
   use mo_cost,    only: range_dp, cost_dp
   use mo_xor4096, only: get_timeseed
-  use mo_optimizee, only: function_optimizee
+  use mo_optimizee, only: function_optimizee, optimizee
   use mo_message, only: error_message
 
   implicit none
 
+  real(dp), parameter :: start(1) = [0.5_dp]
+  real(dp), parameter :: bounds(1, 2) = reshape([0.0_dp, 1.0_dp], [1, 2])
+  real(dp), parameter :: invalid_cost = -999.0_dp
+  integer(i8), parameter :: fixed_seeds(3) = [259_i8, 1259_i8, 2259_i8]
+
+  type, extends(optimizee) :: counting_objective
+    integer(i4) :: evaluations = 0_i4
+    real(dp) :: cost_change = 0.0_dp
+    logical :: invalid_proposals = .false.
   contains
+    procedure :: evaluate => counting_objective_evaluate
+  end type counting_objective
+
+  contains
+
+    function counting_objective_evaluate(self, parameters, sigma, stddev_new, likeli_new) result(value)
+      class(counting_objective), intent(inout) :: self
+      real(dp), intent(in) :: parameters(:) !< parameter set to evaluate
+      real(dp), optional, intent(in) :: sigma !< unused likelihood input
+      real(dp), optional, intent(out) :: stddev_new !< unused likelihood output
+      real(dp), optional, intent(out) :: likeli_new !< unused likelihood output
+      real(dp) :: value
+
+      self%evaluations = self%evaluations + 1_i4
+      if (self%evaluations > 3000_i4) call error_message('anneal regression exceeded the evaluation budget')
+      if (self%invalid_proposals .and. any(parameters /= start)) then
+        value = invalid_cost
+      else
+        value = 10.0_dp + self%cost_change * real(self%evaluations - 1_i4, dp)
+      end if
+    end function counting_objective_evaluate
+
+    subroutine unit_range(paraset, iPar, rangePar)
+      real(dp), intent(in) :: paraset(:) !< current parameter set
+      integer(i4), intent(in) :: iPar !< parameter index
+      real(dp), intent(out) :: rangePar(2) !< lower and upper bounds
+
+      rangePar = bounds(iPar, :)
+    end subroutine unit_range
+
+    @test
+    subroutine test_small_budget_with_improvement()
+      type(counting_objective) :: objective
+      real(dp) :: best(1)
+      real(dp), allocatable :: history(:, :)
+
+      objective%cost_change = -0.001_dp
+      best = anneal(objective, start, bounds, temp=0.01_dp, nITERmax=7_i4, seeds=fixed_seeds, history=history)
+      @assertEqual(8_i4, objective%evaluations)
+      @assertEqual(1, size(history, 1))
+      @assertEqual(7.0_dp, history(1, 1))
+
+      objective%evaluations = 0_i4
+      best = anneal(objective, start, prange_func=unit_range, nITERmax=7_i4, seeds=fixed_seeds, history=history)
+      @assertEqual(8_i4, objective%evaluations)
+      @assertEqual(1, size(history, 1))
+      @assertEqual(7.0_dp, history(1, 1))
+    end subroutine test_small_budget_with_improvement
+
+    @test
+    subroutine test_one_ten_percent_extension()
+      type(counting_objective) :: objective
+      real(dp) :: best(1)
+      real(dp), allocatable :: history(:, :)
+
+      objective%cost_change = -0.001_dp
+      best = anneal(objective, start, bounds, temp=0.01_dp, nITERmax=2000_i4, seeds=fixed_seeds, history=history)
+      @assertEqual(2200_i4, objective%evaluations)
+      @assertEqual(9, size(history, 1))
+      @assertEqual(2199.0_dp, history(9, 1))
+    end subroutine test_one_ten_percent_extension
+
+    @test
+    subroutine test_budget_without_improvement()
+      type(counting_objective) :: objective
+      real(dp) :: best(1)
+
+      ! At this temperature, uphill moves with these costs are accepted.
+      objective%cost_change = 0.01_dp
+      best = anneal(objective, start, bounds, temp=1.0e20_dp, nITERmax=7_i4, seeds=fixed_seeds)
+      @assertEqual(7_i4, objective%evaluations)
+      @assertEqual(start, best)
+    end subroutine test_budget_without_improvement
+
+    @test
+    subroutine test_budget_with_invalid_proposals()
+      type(counting_objective) :: objective
+      real(dp) :: best(1), costbest
+
+      objective%invalid_proposals = .true.
+      best = anneal(objective, start, bounds, temp=0.01_dp, nITERmax=7_i4, seeds=fixed_seeds, &
+        undef_funcval=invalid_cost, funcbest=costbest)
+      @assertEqual(7_i4, objective%evaluations)
+      @assertEqual(start, best)
+      @assertEqual(10.0_dp, costbest)
+
+      objective%evaluations = 0_i4
+      best = anneal(objective, start, bounds, nITERmax=7_i4, seeds=fixed_seeds, undef_funcval=invalid_cost, funcbest=costbest)
+      @assertEqual(7_i4, objective%evaluations)
+      @assertEqual(start, best)
+      @assertEqual(10.0_dp, costbest)
+    end subroutine test_budget_with_invalid_proposals
+
+    @test
+    subroutine test_one_evaluation_budget()
+      type(counting_objective) :: objective
+      real(dp) :: best(1), costbest
+      real(dp), allocatable :: history(:, :)
+
+      best = anneal(objective, start, bounds, nITERmax=1_i4, seeds=fixed_seeds, funcbest=costbest, history=history)
+      @assertEqual(1_i4, objective%evaluations)
+      @assertEqual(start, best)
+      @assertEqual(10.0_dp, costbest)
+      @assertEqual([0, 2], shape(history))
+    end subroutine test_one_evaluation_budget
+
+    @test
+    subroutine test_convergence_before_budget()
+      type(counting_objective) :: objective
+      real(dp) :: best(1)
+      real(dp), allocatable :: history(:, :)
+
+      best = anneal(objective, start, bounds, temp=0.01_dp, nITERmax=2000_i4, nST=1_i4, seeds=fixed_seeds, history=history)
+      @assertEqual(502_i4, objective%evaluations)
+      @assertEqual(2, size(history, 1))
+      @assertEqual(501.0_dp, history(2, 1))
+      @assertEqual(start, best)
+    end subroutine test_convergence_before_budget
 
     @test
     subroutine test_anneal_dp()
