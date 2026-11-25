@@ -151,6 +151,11 @@ module test_mo_anneal
       real(dp), dimension(size(para,1))       :: parabestAll
       real(dp)                                :: initialCost
       real(dp)                                :: finalCost
+      real(dp)                                :: referenceCost
+      real(dp)                                :: allowedGap
+      ! Coefficients used to generate the observations in cost_dp.
+      real(dp), parameter                     :: exact_fit(4) = [1.0_dp, 20.0_dp, 0.2_dp, 0.5_dp]
+      real(dp), parameter                     :: max_relative_gap = 0.005_dp
       real(dp)                                :: rangePar(2)
       real(dp)                                :: t = 1.0E-5_dp
       real(dp)                                :: cost_tol
@@ -254,6 +259,8 @@ module test_mo_anneal
       print*, '   parabest = ', parabestAll
 
       finalCost = objective%evaluate(parabestAll(:))
+      referenceCost = cost_dp(exact_fit)
+      allowedGap = max_relative_gap * (initialCost - referenceCost)
       cost_tol = 32.0_dp * epsilon(1.0_dp)
       within_range = .true.
       do i = 1, size(parabestAll, 1)
@@ -264,8 +271,8 @@ module test_mo_anneal
       end do
 
       @assertEqual(costbestAll, finalCost, tolerance=cost_tol, message='anneal reported cost should match returned parameters')
-      @assertTrue(costbestAll < initialCost, message='anneal should improve over the initial guess')
-      @assertTrue(costbestAll < 5.0E-2_dp, message='anneal should find a low-cost solution for fixed seeds')
+      @assertEqual(0.0_dp, referenceCost, tolerance=1.0e-12_dp, message='the reference polynomial should fit the data')
+      @assertTrue(costbestAll - referenceCost <= allowedGap, message='anneal should close at least 99.5% of the gap')
       @assertTrue(within_range, message='anneal should keep the best parameters inside the feasible range')
 
     end subroutine test_anneal_dp
