@@ -100,18 +100,21 @@ MODULE mo_anneal
   !>        \param[in]  "interface, optional             :: prange_func"     Interface calculating the
   !!                                                                         feasible range for a parameter
   !!                                                                         at a certain point, if ranges are variable.
-  !>        \param[in]  "real(dp), optional              :: temp"            Initial temperature. \n
-  !!                                                                         DEFAULT: Get_Temperature.
+  !>        \param[in]  "real(dp), optional              :: temp"            Initial temperature. When absent, at most
+  !!                                                                         half the target evaluations are used to
+  !!                                                                         estimate it. The fallback is 1.0.
   !>        \param[in]  "real(dp), optional              :: DT"              Geometrical decreement of temperature. \n
   !!                                                                         0.7<DT<0.999. \n
   !!                                                                         DEFAULT: 0.9_dp.
-  !>        \param[in]  "integer(i4), optional           :: nITERmax"        Maximal number of iterations. \n
-  !!                                                                         Will be increased by 10% if stopping criteria of
-  !!                                                                         acceptance ratio or epsilon decreement of cost
-  !!                                                                         function is not fullfilled. \n
+  !>        \param[in]  "integer(i4), optional           :: nITERmax"        Target number of objective evaluations,
+  !!                                                                         including initialization, temperature
+  !!                                                                         sampling, invalid proposals and the final
+  !!                                                                         check. If the best cost improves in the chain
+  !!                                                                         that reaches the target, allow one extension
+  !!                                                                         of 10% of the target, rounded up. \n
   !!                                                                         DEFAULT: 1000_i4.
   !>        \param[in]  "integer(i4), optional           :: LEN"             Length of Markov Chain. \n
-  !!                                                                         DEFAULT: MAX(250_i4, size(para,1)).
+  !!                                                                         DEFAULT: MAX(250_i4, 20_i4 * size(para,1)).
   !>        \param[in]  "integer(i4), optional           :: nST"             Number of consecutive LEN steps. \n
   !!                                                                         DEFAULT: 5_i4.
   !>        \param[in]  "real(dp), optional              :: eps"             Stopping criteria of epsilon decreement of
@@ -158,11 +161,12 @@ MODULE mo_anneal
   !!                                                                         DEFAULT: .false. (minimization)
   !>        \param[in]  "real(dp), optional              :: undef_funcval"   objective function value defining invalid
   !!                                                                         model output, e.g. -999.0_dp \n
-  !>        \param[in]  "character(len=*) , optional     :: tmp_file"        file with temporal output
+  !>        \param[in]  "character(len=*) , optional     :: tmp_file"        progress file with evaluation counts
   !>        \param[out]  "real(dp), optional             :: funcbest"        minimized value of cost function
   !>        \param[out]  "real(dp), dimension(:,:), allocatable, optional   :: history"
-  !!                                                                         returns a vector of achieved objective
-  !!                                                                         after ith model evaluation
+  !!                                                                         contains one row per chain, including a
+  !!                                                                         partial last chain. Columns are the total
+  !!                                                                         evaluations so far and the best objective.
   !>        \retval "real(dp) :: parabest(size(para))"                       Parameter set minimizing the cost function.
 
   !>     \note
@@ -283,6 +287,15 @@ MODULE mo_anneal
 
   PRIVATE
 
+  abstract interface
+    subroutine parameter_range(paraset, iPar, rangePar)
+      import :: dp, i4
+      real(dp), intent(in) :: paraset(:) !< current parameter set
+      integer(i4), intent(in) :: iPar !< index of the parameter
+      real(dp), intent(out) :: rangePar(2) !< lower and upper bound of the parameter
+    end subroutine parameter_range
+  end interface
+
   INTERFACE Generate_Neighborhood_weight
     MODULE PROCEDURE Generate_Neighborhood_weight_dp
   END INTERFACE Generate_Neighborhood_weight
@@ -291,6 +304,7 @@ MODULE mo_anneal
 
 CONTAINS
 
+  !> \brief Run the annealing search within the objective evaluation budget.
   FUNCTION anneal_dp(objective, para, &   ! obligatory
           prange, prange_func, &   ! optional IN: exactly one of both
           temp, Dt, nITERmax, Len, nST, eps, acc, &   ! optional IN
@@ -303,27 +317,16 @@ CONTAINS
           result(parabest)
 
     IMPLICIT NONE
-    class(optimizee), intent(inout) :: objective
-
-    INTERFACE
-      SUBROUTINE prange_func(paraset, iPar, rangePar)
-        ! gives the range (min,max) of the parameter iPar at a certain parameter set paraset
-        use mo_kind
-        real(dp), dimension(:), INTENT(IN) :: paraset
-        integer(i4), INTENT(IN) :: iPar
-        real(dp), dimension(2), INTENT(OUT) :: rangePar
-      END SUBROUTINE prange_func
-    END INTERFACE
-    optional :: prange_func
-
+    class(optimizee), intent(inout) :: objective                         !< objective to optimize
+    procedure(parameter_range), optional :: prange_func                  !< parameter bounds at the current point
     real(dp), dimension(:), intent(in) :: para                         !< initial parameter
 
     real(dp), optional, dimension(size(para, 1), 2), intent(in) :: prange !< lower and upper limit per parameter
-    real(dp), optional, intent(in) :: temp                                !< starting temperature (DEFAULT: Get_Temperature)
+    real(dp), optional, intent(in) :: temp                                !< starting temperature (DEFAULT: estimated)
     real(dp), optional, intent(in) :: Dt                                  !< geometrical decreement, 0.7<DT<0.999 (DEFAULT: 0.9)
-    integer(i4), optional, intent(in) :: nITERmax                         !< maximal number of iterations (DEFAULT: 1000)
+    integer(i4), optional, intent(in) :: nITERmax                         !< target objective evaluations (DEFAULT: 1000)
     integer(i4), optional, intent(in) :: Len                              !< Length of Markov Chain,
-                                                                          !! DEFAULT: max(250, size(para,1))
+                                                                          !! DEFAULT: max(250_i4, 20_i4 * size(para,1))
     integer(i4), optional, intent(in) :: nST                              !< Number of consecutive LEN steps! (DEFAULT: 5)
     real(dp), optional, intent(in) :: eps                                 !< epsilon decreement of cost function (DEFAULT: 0.01)
     real(dp), optional, intent(in) :: acc                                 !< Acceptance Ratio, <0.1 stopping criteria
@@ -355,8 +358,7 @@ CONTAINS
     CHARACTER(LEN = *), optional, intent(in) :: tmp_file                  !< file for temporal output
     real(dp), optional, intent(out) :: funcbest                           !< minimized value of cost function
                                                                           !! (DEFAULT: not present)
-    real(dp), optional, dimension(:, :), allocatable, intent(out) :: history !< returns a vector of achieved objective!
-                                                                          !! after ith model evaluation (DEFAULT: not present)
+    real(dp), optional, dimension(:, :), allocatable, intent(out) :: history !< evaluation count and best cost per chain
     character(len=32000) :: diagnostic_text ! Local reusable diagnostic formatting buffer
 
     real(dp), dimension(size(para, 1)) :: parabest                     !< parameter set minimizing objective
@@ -365,8 +367,10 @@ CONTAINS
     integer(i4) :: iPar, par      ! counter for parameter
     real(dp), dimension(2) :: iParRange      ! parameter's range
     real(dp) :: T_in           ! Temperature
-    real(dp) :: DT_IN          ! Temperature decreement
-    integer(i4) :: nITERmax_in    ! maximal number of iterations
+    real(dp) :: DT_IN          ! configured temperature decrement
+    integer(i8) :: nITERmax_in    ! original evaluation target
+    integer(i8) :: evaluation_limit, extended_limit, evaluations, final_evaluations
+    integer(i4) :: temperature_limit
     integer(i4) :: LEN_IN         ! Length of Markov Chain
     integer(i4) :: nST_in         ! Number of consecutive LEN steps
     real(dp) :: eps_in         ! epsilon decreement of cost function
@@ -387,8 +391,8 @@ CONTAINS
     !                                                                ! .true. = depends on dR, .false. = constant 0.2
     real(dp) :: maxit_in             ! maximization = -1._dp, minimization = 1._dp
     real(dp) :: costbest             ! minimized value of cost function
-    real(dp), dimension(:, :), allocatable :: history_out          ! best cost function value after k iterations
-    real(dp), dimension(:, :), allocatable :: history_out_tmp      ! helper vector
+    real(dp), dimension(:, :), allocatable :: history_out          ! evaluation count and best cost per chain
+    integer(i8) :: history_rows
 
     type paramLim
       real(dp) :: min         ! minimum value
@@ -413,18 +417,13 @@ CONTAINS
     integer(i4) :: idummy, i
     real(dp) :: NormPhi
     real(dp) :: ac_ratio, pa
-    integer(i4), dimension(:, :), allocatable :: iPos_iNeg_history      ! stores iPos and iNeg of nST last Markov Chains
     real(dp) :: fo, fn, df, fBest
     real(dp) :: rho, fInc, fbb, dr
-    real(dp) :: T0, DT0
     real(dp), parameter :: small = -700._DP
-    integer(i4) :: j, iter, kk
+    integer(i4) :: j, kk
     integer(i4) :: Ipos, Ineg
-    integer(i4) :: iConL, iConR, iConF
-    integer(i4) :: iTotalCounter          ! includes reheating for final conditions
-    integer(i4) :: iTotalCounterR         ! counter of interations in one reheating
-    logical :: iStop
-    logical :: ldummy
+    integer(i8) :: stagnant_chains, chains_without_acceptance
+    integer(i8) :: valid_steps            ! valid chain steps for the proposal schedule
 
     ! CHECKING OPTIONALS
 
@@ -448,13 +447,19 @@ CONTAINS
       if (nITERmax .lt. 1_I4) then
         call error_message('Input argument nITERmax must be greater 0')
       else
-        nITERmax_in = nITERmax
+        nITERmax_in = int(nITERmax, i8)
       end if
     else
-      nITERmax_in = 1000_i4
+      nITERmax_in = 1000_i8
     end if
+    evaluation_limit = nITERmax_in
+    extended_limit = nITERmax_in + (nITERmax_in + 9_i8) / 10_i8
+    ! Preserve the final best-point evaluation when there is room after initialization.
+    final_evaluations = min(1_i8, nITERmax_in - 1_i8)
 
     if (present(Len)) then
+      if (Len < 1_i4) &
+        call error_message('Input argument LEN must be greater than zero')
       if (Len .lt. Max(20_i4 * n, 250_i4)) then
         call warn_message('WARNING: Input argument LEN should be greater than Max(250,20*N), N=number of parameters')
         LEN_IN = Len
@@ -465,11 +470,11 @@ CONTAINS
       LEN_IN = Max(20_i4 * n, 250_i4)
     end if
 
-    idummy = nITERmax_in / LEN_IN + 1_i4
-    allocate(history_out(idummy, 2))
+    history_rows = 0_i8
+    if (present(history)) allocate(history_out((extended_limit - 1_i8) / LEN_IN + 1_i8, 2))
 
     if (present(nST)) then
-      if (nST .lt. 0_i4) then
+      if (nST < 1_i4) then
         call error_message('Input argument nST must be greater than 0')
       else
         nST_in = nST
@@ -477,9 +482,6 @@ CONTAINS
     else
       nST_in = 5_i4
     end if
-
-    allocate(iPos_iNeg_history(nST_in, 2))
-    iPos_iNeg_history = 0_i4
 
     if (present(eps)) then
       if (le(eps, 0.0_dp)) then
@@ -524,49 +526,26 @@ CONTAINS
       maskpara_in = .true.
     end if
 
+    maxit_in = 1.0_dp
     if (present(maxit)) then
-      ldummy = maxit
-      if (maxit) then
-        maxit_in = -1._dp
-      else
-        maxit_in = 1._dp
-      end if
-    else
-      ldummy = .false.
-      maxit_in = 1._dp
+      if (maxit) maxit_in = -1.0_dp
     end if
 
+    evaluations = 0_i8
     if (present(temp)) then
       if ((temp .lt. 0.0_dp)) then
-        call error_message('Input argument temp must be greater then zero')
+        call error_message('Input argument temp must be nonnegative')
       else
         T_in = temp
       end if
     else
-      if (present(prange_func)) then
-        if (present(undef_funcval)) then
-          T_in = GetTemperature(objective, para, 0.95_dp, prange_func = prange_func, &
-                  maskpara = maskpara_in, samplesize = 2_i4 * LEN_IN, &
-                  seeds = seeds_in(1 : 2), printflag = printflag_in, &
-                  maxit = ldummy, undef_funcval = undef_funcval)
-        else
-          T_in = GetTemperature(objective, para, 0.95_dp, prange_func = prange_func, &
-                  maskpara = maskpara_in, samplesize = 2_i4 * LEN_IN, &
-                  seeds = seeds_in(1 : 2), printflag = printflag_in, &
-                  maxit = ldummy)
-        end if
-      else
-        if (present(undef_funcval)) then
-          T_in = GetTemperature(objective, para, 0.95_dp, prange = prange, &
-                  maskpara = maskpara_in, samplesize = 2_i4 * LEN_IN, &
-                  seeds = seeds_in(1 : 2), printflag = printflag_in, &
-                  maxit = ldummy, undef_funcval = undef_funcval)
-        else
-          T_in = GetTemperature(objective, para, 0.95_dp, prange = prange, &
-                  maskpara = maskpara_in, samplesize = 2_i4 * LEN_IN, &
-                  seeds = seeds_in(1 : 2), printflag = printflag_in, &
-                  maxit = ldummy)
-        end if
+      ! Temperature estimation needs an initial evaluation and at least one proposal.
+      temperature_limit = int(min(2_i8 * LEN_IN + 1_i8, nITERmax_in / 2_i8), i4)
+      T_in = 1.0_dp
+      if (temperature_limit >= 2_i4) then
+        T_in = estimate_temperature(objective, para, 0.95_dp, evaluations, prange = prange, prange_func = prange_func, &
+                maskpara = maskpara_in, seeds = seeds_in(1 : 2), printflag = printflag_in, maxit = maxit, &
+                undef_funcval = undef_funcval, evaluation_limit = temperature_limit)
       end if
     end if
 
@@ -597,7 +576,7 @@ CONTAINS
       write(999, *) '# settings :: anneal specific'
       write(999, *) '# sa_tmp'
       write(999, *) T_in
-      write(999, *) '# iter   bestf   (bestx(j),j=1,nopt)'
+      write(999, *) '# evaluations   bestf   (bestx(j),j=1,nopt)'
       close(999)
     end if
 
@@ -649,36 +628,23 @@ CONTAINS
     gamma(:)%new = para(:)
     gamma(:)%old = para(:)
     gamma(:)%best = para(:)
-    NormPhi = -9999.9_dp
-    T0 = T_in
-    DT0 = DT_IN
 
     ! Generate and evaluate the initial solution state
-    fo = objective%evaluate(gamma(:)%old) * maxit_in
+    costbest = objective%evaluate(gamma(:)%old) * maxit_in
+    evaluations = evaluations + 1_i8
+    fo = costbest
     if (abs(fo) .lt. tiny(0.0_dp)) fo = 0.0000001_dp * maxit_in
 
     file_write : if (present(tmp_file)) then
       open(unit = 999, file = trim(adjustl(tmp_file)), action = 'write', position = 'append', recl = (n + 2) * 30)
-      if (.not. ldummy) then
-        write(999, *) '0', fo, gamma(:)%old
-      else
-        write(999, *) '0', -fo, gamma(:)%old
-      end if
+      write(999, *) evaluations, costbest * maxit_in, gamma(:)%old
       close(999)
     end if file_write
 
-    ! initialize counters /var for new SA
-    iConL = 0_i4
-    iConR = 1_i4
-    iConF = 0_i4
-    iTotalCounter = 0_i4
-    iTotalCounterR = 0_i4
-    fn = 0.0_DP
+    stagnant_chains = 0_i8
+    chains_without_acceptance = 0_i8
+    valid_steps = 0_i8
     ac_ratio = 1.0_DP
-    iStop = .TRUE.
-    iter = 0_i4
-    ! restoring initial T param.
-    DT_IN = DT0
     ! Storing the best solution so far
     NormPhi = fo * maxit_in
     fo = fo / NormPhi
@@ -688,34 +654,26 @@ CONTAINS
       write(diagnostic_text, '(A15,E15.7,A4,E15.7,A4)') ' start NSe   = ', fBest * maxit_in, '  ( ', fBest * normPhi &
         * maxit_in, ' )  '
       call message(trim(diagnostic_text))
-      write(diagnostic_text, '(I8, 2I5, 4E15.7)') 1_i4, 0_i4, 0_i4, 1._dp, T_in, fo * normPhi * maxit_in, fBest * normPhi * maxit_in
+      write(diagnostic_text, '(I12, 2I5, 4E15.7)') evaluations, 0_i4, 0_i4, 1.0_dp, T_in, &
+        fo * normPhi * maxit_in, fBest * normPhi * maxit_in
       call message(trim(diagnostic_text))
     end if
 
-    ! ****************** Stop Criterium  *******************
-    ! Repeat until the % reduction of nST consecutive Markov
-    ! chains (LEN) of the objective function (f) <= epsilon
-    ! ******************************************************
-    loopTest : do while (iStop)
-      iter = iter + 1_i4
+    ! Stop when the budget is exhausted or the chains have converged.
+    loopTest : do while (evaluations < evaluation_limit - final_evaluations)
       Ipos = 0_i4
       Ineg = 0_i4
       fbb = fBest
-      !LEN_IN = int( real(iter,dp)*sqrt(real(iter,dp)) / nITER + 1.5*real(N,dp),i4)
-      ! Repeat LEN times with feasible solution
-      j = 1
-      loopLEN : do while (j .le. LEN_IN)
+      ! A chain counts feasible steps, while the budget counts every proposal.
+      j = 0_i4
+      loopLEN : do while (j < LEN_IN .and. evaluations < evaluation_limit - final_evaluations)
 
-        iTotalCounterR = iTotalCounterR + 1_i4
-        iTotalCounter = iTotalCounter + 1_i4
+        valid_steps = valid_steps + 1_i8
 
         ! Generate a random subsequent state and evaluate its objective function
         ! (1) Generate new parameter set
-        dR = (1.0_DP - real(iTotalCounterR, dp) / real(nITERmax_in, dp))**2.0_DP
-        if (.not. (ge(dR, 0.05_DP)) .and. &
-                (iTotalCounterR <= int(real(nIterMax_in, dp) / 3._dp * 4_dp, i4))) then
-          dR = 0.05_DP
-        end if
+        dR = (1.0_DP - real(valid_steps, dp) / real(evaluation_limit, dp))**2.0_DP
+        if (.not. ge(dR, 0.05_dp)) dR = 0.05_dp
 
         if (pertubFlexFlag_inin) then
           pertubationR = max(dR / 5.0_dp, 0.05_dp)
@@ -779,7 +737,7 @@ CONTAINS
         case(3_i4)  ! parameter in neighborhood are changed
           ! Generate new neighborhood
           call generate_neighborhood_weight_dp(truepara, weightGrad, save_state_1, &
-                  iTotalCounter, nIterMax_in, neighborhood)
+                  valid_steps, evaluation_limit, neighborhood)
           !
           ! change parameter in neighborhood
           do iPar = 1, n
@@ -811,6 +769,7 @@ CONTAINS
 
         ! (2) Calculate new objective function value
         fn = objective%evaluate(gamma(:)%new) * maxit_in
+        evaluations = evaluations + 1_i8
         coststatus = .true.
         if (present(undef_funcval)) then
           if (abs(fn * maxit_in - undef_funcval) .lt. tiny(1.0_dp)) then
@@ -838,7 +797,7 @@ CONTAINS
               gamma(:)%best = gamma(:)%new
             end if
           else
-            if (df >  eps_in) then
+            if (df > eps_in .and. T_in > 0.0_dp) then
               rho = -df / T_in
               if (rho < small) then
                 pa = 0.0_DP
@@ -857,119 +816,78 @@ CONTAINS
               end if
             end if
           end if
-          j = j + 1
+          j = j + 1_i4
         else
           ! function value was not valid
-          iTotalCounterR = iTotalCounterR - 1_i4
-          iTotalCounter = iTotalCounter - 1_i4
+          valid_steps = valid_steps - 1_i8
         end if feasible !valid parameter set
+
+        ! Extend once if the chain that uses the last proposal improved the best cost.
+        if (evaluation_limit == nITERmax_in .and. evaluations == evaluation_limit - final_evaluations .and. &
+            fBest < fbb) then
+          evaluation_limit = extended_limit
+          if (printflag_in) then
+            write(diagnostic_text, *) 'Evaluation limit increased to ', evaluation_limit
+            call message(trim(diagnostic_text))
+          end if
+        end if
       end do loopLEN
 
       ! estimate acceptance ratio
-      ac_ratio = (real(Ipos, dp) + real(Ineg, dp)) / real(LEN_IN, dp)
-      if (modulo(iTotalCounter, LEN_IN * nST_in) / LEN_IN .gt. 0_i4) then
-        idummy = modulo(iTotalCounter, LEN_IN * nST_in) / LEN_IN
+      ac_ratio = (real(Ipos, dp) + real(Ineg, dp)) / real(max(j, 1_i4), dp)
+      if (Ipos == 0_i4 .and. Ineg == 0_i4) then
+        chains_without_acceptance = chains_without_acceptance + 1_i8
       else
-        idummy = nST_in
+        chains_without_acceptance = 0_i8
       end if
-      iPos_iNeg_history(idummy, :) = (/ iPos, iNeg /)
 
-      ! store current best in history vector
-      history_out(iTotalCounter / LEN_IN, 1) = real(iTotalCounter, dp)
-      history_out(iTotalCounter / LEN_IN, 2) = maxit_in * fBest * normPhi
+      if (present(history)) then
+        history_rows = history_rows + 1_i8
+        history_out(history_rows, 1) = real(evaluations, dp)
+        history_out(history_rows, 2) = maxit_in * fBest * normPhi
+      end if
 
       file_write2 : if (present(tmp_file)) then
         open(unit = 999, file = trim(adjustl(tmp_file)), action = 'write', position = 'append', recl = (n + 2) * 30)
-        write(999, *) iTotalCounter, maxit_in * fBest * normPhi, gamma(:)%best
+        write(999, *) evaluations, maxit_in * fBest * normPhi, gamma(:)%best
         close(999)
       end if file_write2
 
       if (printflag_in) then
-        write(diagnostic_text, '(I8, 2I5, E15.7, 3E15.7)') ITotalCounter, Ipos, Ineg, ac_ratio, T_in, fo * NormPhi * &
+        write(diagnostic_text, '(I12, 2I5, E15.7, 3E15.7)') evaluations, Ipos, Ineg, ac_ratio, T_in, fo * NormPhi * &
           maxit_in, fBest * NormPhi * maxit_in
         call message(trim(diagnostic_text))
       end if
 
-      ! Cooling schedule
-      if (fbb .gt. tiny(1.0_dp)) then
-        fInc = (fbb - fBest) / fbb
+      ! Reheating has historically been disabled. Apply the usual cooling schedule.
+      if (ac_ratio < 0.4_dp) then
+        T_in = T_in * 0.995_dp
       else
-        fInc = 1.0_dp
-      end if
-      if (fInc < 0.00000001_dp) then
-        iConF = iConF + 1_i4
-      else
-        iConF = 0_i4
-      end if
-
-      if ((ac_ratio < 0.15_dp) .and. (iConF > 5_i4) .and. (iConR <= -3_i4)) then     ! - iConR  no reheating
-        ! Re-heating
-        if (printflag_in) then
-          write(diagnostic_text, *) 'Re-heating: ', iConR
-          call message(trim(diagnostic_text))
-        end if
-        iConR = iConR + 1_i4
-        T_in = T0 / 2._DP
-        iter = 0_i4       ! for LEN
-        iTotalCounterR = 0_i4       ! for dR
-        ! start from current best
-        gamma(:)%old = gamma(:)%best
-      else
-        ! Update Temperature (geometrical decrement)
-        if (ac_ratio < 0.4_dp)  then
-          DT_IN = 0.995_dp
-        else
-          DT_IN = DT0
-        end if
         T_in = T_in * DT_IN
       end if
 
-      ! Stop Criteria: consecutive MC with marginal decrements and acceptance ratio
-      if (fInc < eps_in) then
-        iConL = iConL + 1_i4
+      ! Stop after consecutive chains with marginal improvement and low acceptance.
+      if (abs(fbb) > tiny(1.0_dp)) then
+        fInc = (fbb - fBest) / abs(fbb)
+      else if (fBest < fbb) then
+        fInc = 1.0_dp
       else
-        iConL = 0_i4
+        fInc = 0.0_dp
       end if
-      if ((iConL > nST_in) .and. (ac_ratio < acc_in) .and. (iConR > 2_i4) .and. &
-              (sum(iPos_iNeg_history(:, :)) .lt. 1_i4)) then
-        iStop = .FALSE.
+      if (fInc < eps_in) then
+        stagnant_chains = stagnant_chains + 1_i8
+      else
+        stagnant_chains = 0_i8
       end if
-      ! a way out maximum
-      if ((iTotalCounter > nITERmax_in) .and. & !(ac_ratio > acc_in) .and. &
-              (sum(iPos_iNeg_history(:, :)) .ge. 1_i4)) then
-
-        ! store achieved history so far
-        allocate(history_out_tmp(size(history_out, 1), size(history_out, 2)))
-        history_out_tmp = history_out
-        deallocate(history_out)
-
-        nITERmax_in = max(nITERmax_in + LEN_IN, int(real(nITERmax_in, dp) * 1.10_dp, i4))
-        if (printflag_in) then
-          write(diagnostic_text, *) 'nITERmax changed to =', nITERmax_in
-          call message(trim(diagnostic_text))
-        end if
-
-        ! increase lenght of history vecor
-        idummy = nITERmax_in / LEN_IN + 1_i4
-        allocate(history_out(idummy, 2))
-
-        do j = 1, size(history_out_tmp, 1)
-          history_out(j, :) = history_out_tmp(j, :)
-        end do
-
-        deallocate(history_out_tmp)
-
-      end if
-      ! STOP condition
-      if (iTotalCounter > nITERmax_in) then
-        iStop = .FALSE.
-      end if
+      if (stagnant_chains > nST_in .and. ac_ratio < acc_in .and. chains_without_acceptance >= nST_in) exit loopTest
 
     end do loopTest
 
-    ! calculate cost function again (only for check and return values)
     parabest = gamma(:)%best
-    costbest = objective%evaluate(parabest) * maxit_in
+    if (final_evaluations > 0_i8) then
+      costbest = objective%evaluate(parabest) * maxit_in
+      evaluations = evaluations + 1_i8
+    end if
     if (present (funcbest)) then
       funcbest = costbest * maxit_in
     end if
@@ -987,32 +905,49 @@ CONTAINS
 
       write(diagnostic_text, *) 'Final check:    ', (fo - fBest)
       call message(trim(diagnostic_text))
+      write(diagnostic_text, *) 'Total objective evaluations: ', evaluations
+      call message(trim(diagnostic_text))
     end if
 
-    if (present(history)) then
-      allocate(history(size(history_out, 1) - 1, size(history_out, 2)))
-      history(:, :) = history_out(1 : size(history_out, 1) - 1, :)
-    end if
-
-    deallocate(truepara)
-    deallocate(history_out)
+    if (present(history)) history = history_out(:history_rows, :)
 
     return
 
   END FUNCTION anneal_dp
 
-  real(dp) function GetTemperature_dp(objective, paraset, acc_goal, &    ! obligatory
-          prange, prange_func, &    ! optional IN: exactly one of both
-          samplesize, maskpara, seeds, printflag, &    ! optional IN
-          weight, maxit, undef_funcval                             &    ! optional IN
-          )
+  !> \brief Estimate temperature from the requested number of valid samples.
+  real(dp) function GetTemperature_dp(objective, paraset, acc_goal, prange, prange_func, &
+          samplesize, maskpara, seeds, printflag, weight, maxit, undef_funcval) result(temperature)
+    class(optimizee), intent(inout) :: objective !< objective to sample
+    real(dp), intent(in) :: paraset(:) !< valid starting point
+    real(dp), intent(in) :: acc_goal !< target acceptance ratio
+    real(dp), optional, intent(in) :: prange(size(paraset), 2) !< lower and upper bound per parameter
+    procedure(parameter_range), optional :: prange_func !< parameter bounds at the current point
+    integer(i4), optional, intent(in) :: samplesize !< number of valid proposals to sample
+    logical, optional, intent(in) :: maskpara(size(paraset)) !< active parameters
+    integer(i8), optional, intent(in) :: seeds(2) !< random number seeds
+    logical, optional, intent(in) :: printflag !< report temperature estimation
+    real(dp), optional, intent(in) :: weight(size(paraset)) !< parameter selection weights
+    logical, optional, intent(in) :: maxit !< maximize the objective
+    real(dp), optional, intent(in) :: undef_funcval !< objective value marking an invalid proposal
+    integer(i8) :: evaluations
+
+    temperature = estimate_temperature(objective, paraset, acc_goal, evaluations, prange, prange_func, &
+      samplesize, maskpara, seeds, printflag, weight, maxit, undef_funcval)
+  end function GetTemperature_dp
+
+  !> \brief Estimate the initial temperature with an optional evaluation budget.
+  real(dp) function estimate_temperature(objective, paraset, acc_goal, evaluations, prange, prange_func, &
+          samplesize, maskpara, seeds, printflag, weight, maxit, undef_funcval, evaluation_limit) result(temperature)
     use mo_kind, only : dp, i4, i8
     implicit none
 
-    class(optimizee), intent(inout) :: objective
+    class(optimizee), intent(inout) :: objective                               !< objective to sample
     real(dp), dimension(:), intent(in) :: paraset                               !< a valid parameter set of the model
     real(dp), intent(in) :: acc_goal                                            !< acceptance ratio to achieve
+    integer(i8), intent(out) :: evaluations                                    !< actual objective evaluations
     real(dp), optional, dimension(size(paraset, 1), 2), intent(in) :: prange    !< lower and upper limit per parameter
+    procedure(parameter_range), optional :: prange_func                       !< parameter bounds at the current point
     integer(i4), optional, intent(in) :: samplesize                             !< size of random set the acc_estimate is based on.
                                                                                 !! DEFAULT: Max(250, 20*Number paras)
     logical, optional, dimension(size(paraset, 1)), intent(in) :: maskpara      !< true if parameter will be optimized.
@@ -1030,24 +965,13 @@ CONTAINS
     real(dp), OPTIONAL, INTENT(IN) :: undef_funcval                             !< objective function value occuring if
                                                                                 !! parameter set leads to invalid model results,
                                                                                 !! e.g. -999.0_dp. DEFAULT: not present
+    integer(i4), optional, intent(in) :: evaluation_limit                      !< maximum calls, including the initial one
     character(len=32000) :: diagnostic_text ! Local reusable diagnostic formatting buffer
 
-    INTERFACE
-      SUBROUTINE prange_func(paraset, iPar, rangePar)
-        ! gives the range (min,max) of the parameter iPar at a certain parameter set paraset
-        use mo_kind
-        real(dp), dimension(:), INTENT(IN) :: paraset
-        integer(i4), INTENT(IN) :: iPar
-        real(dp), dimension(2), INTENT(OUT) :: rangePar
-      END SUBROUTINE prange_func
-    END INTERFACE
-    OPTIONAL :: prange_func
-    !
-    ! Local variables
-
     integer(i4) :: n
-    integer(i4) :: samplesize_in
-    integer(i4) :: idummy, i, j
+    integer(i4) :: samplesize_in, nsamples
+    integer(i4) :: i
+    integer(i8) :: max_evaluations
     integer(i4) :: iPar
     real(dp), dimension(2) :: iParRange
     real(dp) :: NormPhi
@@ -1056,7 +980,6 @@ CONTAINS
 
     logical :: coststatus     ! true if model output is valid
     logical, dimension(size(paraset, 1)) :: maskpara_in    ! true if parameter will be optimized
-    integer(i4), dimension(:), ALLOCATABLE :: truepara       ! indexes of parameters to be optimized
     logical :: printflag_in   ! if detailed estimation of temperature is printed
     real(dp), dimension(size(paraset, 1)) :: weight_in      ! CDF of parameter to chose for optimization
     real(dp) :: maxit_in       ! Maximization or minimization of function:
@@ -1092,15 +1015,16 @@ CONTAINS
     if (present(prange) .eqv. present(prange_func)) &
       call error_message('anneal: Either range or prange_func has to be given')
 
-    if (present(samplesize)) then
+    max_evaluations = huge(0_i8)
+    if (present(evaluation_limit)) then
+      max_evaluations = int(evaluation_limit, i8)
+      samplesize_in = evaluation_limit - 1_i4
+    else if (present(samplesize)) then
       if (samplesize .lt. Max(20_i4 * n, 250_i4)) then
-        !stop 'Input argument LEN must be greater than Max(250,20*N), N=number of parameters'
         call warn_message('WARNING (GetTemperature): ')
         call warn_message('Input argument samplesize should be greater than Max(250,20*N), N=number of parameters')
-        samplesize_in = samplesize
-      else
-        samplesize_in = samplesize
       end if
+      samplesize_in = samplesize
     else
       samplesize_in = Max(20_i4 * n, 250_i4)
     end if
@@ -1142,15 +1066,6 @@ CONTAINS
 
     allocate(Energy(samplesize_in, 2))
 
-    allocate (truepara(count(maskpara_in)))
-    idummy = 0_i4
-    do i = 1, N
-      if (maskpara_in(i)) then
-        idummy = idummy + 1_i4
-        truepara(idummy) = i
-      end if
-    end do
-
     weight_in = 0.0_dp
     if (present(weight)) then
       where (maskpara_in(:))
@@ -1179,16 +1094,14 @@ CONTAINS
     gamma(:)%dmult = 1.0_dp
     gamma(:)%new = paraset(:)
     gamma(:)%old = paraset(:)
-    gamma(:)%best = paraset(:)
-    NormPhi = -9999.9_dp
-
     fo = objective%evaluate(paraset) * maxit_in
+    evaluations = 1_i8
     if (abs(fo) .lt. tiny(0.0_dp)) fo = 0.0000001_dp * maxit_in
     NormPhi = fo
     fo = fo / NormPhi * maxit_in
 
-    j = 1
-    loopSamplesize : do while (j .le. samplesize_in)
+    nsamples = 0_i4
+    loopSamplesize : do while (nsamples < samplesize_in .and. evaluations < max_evaluations)
       ! Generate a random subsequent state and evaluate its objective function
       ! (1)  Generate new parameter set
       dR = 1.0_DP
@@ -1215,6 +1128,7 @@ CONTAINS
       !
       ! (2)  Calculate new objective function value and normalize it
       fn = objective%evaluate(gamma(:)%new) * maxit_in
+      evaluations = evaluations + 1_i8
       coststatus = .true.
       if (present(undef_funcval)) then
         if (abs(fn * maxit_in - undef_funcval) .lt. tiny(1.0_dp)) then
@@ -1228,37 +1142,41 @@ CONTAINS
         ! for adaption of optimal initial temperature
         ! Walid Ben-Ameur: "Comput. the Initial Temperature of Sim. Annealing"
         ! Comput. Opt. and App. 2004
-        Energy(j, 2) = fn     ! E_max_t
-        Energy(j, 1) = fo     ! E_min_t
-        j = j + 1
+        nsamples = nsamples + 1_i4
+        Energy(nsamples, 2) = fn     ! E_max_t
+        Energy(nsamples, 1) = fo     ! E_min_t
       end if feasible !valid parameter set
     end do loopSamplesize
 
-    ! estimation of the acceptance probability based on the random set ||<Samplesize>||
-    ! only if actual temperature (T) equals initial temperature (temp)
-    T = maxval(Energy)
+    temperature = 1.0_dp
+    if (nsamples == 0_i4) return
 
-    acc_estim = sum(exp(-(Energy(:, 2) / T))) / sum(exp(-(Energy(:, 1) / T)))
-    if (printflag_in) then
-      write(diagnostic_text, *) "acc_estimate = ", acc_estim, "    ( T = ", T, " )"
-      call message(trim(diagnostic_text))
-    end if
-    Do While ((acc_estim .lt. 1.0_dp) .and. (abs(acc_estim - acc_goal) .gt. 0.0001_dp))
-      T = T * (Log(acc_estim) / Log(acc_goal))**(0.5_dp) ! **(1.0/p)  with p=1.0
-      if (all(T .gt. Energy(:, 1) / 709._dp) .and. all(T .gt. Energy(:, 2) / 709._dp)) then
-        acc_estim = sum(exp(-(Energy(:, 2) / T))) / sum(exp(-(Energy(:, 1) / T)))
-        if (printflag_in) then
-          write(diagnostic_text, *) "acc_estimate = ", acc_estim, "    ( T = ", T, " )"
-          call message(trim(diagnostic_text))
-        end if
-      else
-        T = T / (Log(acc_estim) / Log(acc_goal))**(0.5_dp)
-        exit
+    associate(samples => Energy(:nsamples, :))
+      T = maxval(samples)
+      if (T <= 0.0_dp) return
+
+      acc_estim = sum(exp(-(samples(:, 2) / T))) / sum(exp(-(samples(:, 1) / T)))
+      if (printflag_in) then
+        write(diagnostic_text, *) "acc_estimate = ", acc_estim, "    ( T = ", T, " )"
+        call message(trim(diagnostic_text))
       end if
-    end do
-    GetTemperature_dp = T
+      do while ((acc_estim .lt. 1.0_dp) .and. (abs(acc_estim - acc_goal) .gt. 0.0001_dp))
+        T = T * (log(acc_estim) / log(acc_goal))**0.5_dp
+        if (all(T .gt. samples(:, 1) / 709._dp) .and. all(T .gt. samples(:, 2) / 709._dp)) then
+          acc_estim = sum(exp(-(samples(:, 2) / T))) / sum(exp(-(samples(:, 1) / T)))
+          if (printflag_in) then
+            write(diagnostic_text, *) "acc_estimate = ", acc_estim, "    ( T = ", T, " )"
+            call message(trim(diagnostic_text))
+          end if
+        else
+          T = T / (log(acc_estim) / log(acc_goal))**0.5_dp
+          exit
+        end if
+      end do
+      temperature = T
+    end associate
 
-  end function GetTemperature_dp
+  end function estimate_temperature
 
   !***************************************************
   !*               PRIVATE FUNCTIONS                 *
@@ -1365,8 +1283,8 @@ CONTAINS
     integer(i4), dimension(:), intent(in) :: truepara
     real(dp), dimension(:), intent(in) :: cum_weight
     integer(i8), dimension(n_save_state), intent(inout) :: save_state_xor
-    integer(i4), intent(in) :: iTotalCounter
-    integer(i4), intent(in) :: nITERmax
+    integer(i8), intent(in) :: iTotalCounter
+    integer(i8), intent(in) :: nITERmax
     logical, dimension(size(cum_weight)), intent(out) :: neighborhood
 
     ! local variables
