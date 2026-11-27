@@ -17,6 +17,17 @@ All notable changes to **FORCES** will be documented in this file.
   `rng_t%normal` after initializing a stream. SCE and MCMC checkpoints that
   contain XOR4096 state require the FORCES version that wrote them.
 
+* Multi-objective optimization:
+  * Added `mo_padds::padds`, the Pareto Archived Dynamically Dimensioned Search (PA-DDS) of
+    Asadzadeh & Tolson (2013), with behaviour aligned to OSTRICH `PADDS`. Selection metrics:
+    random, crowding distance, Monte-Carlo and exact hypervolume contribution (default).
+    Returns the non-dominated archive and a compromise solution; optional per-evaluation and
+    Pareto output files.
+  * Added `mo_padds::padds_hypervolume` (exact WFG hypervolume), `padds_nondominated` and
+    `padds_compromise` helpers.
+  * Added the abstract `mo_optimizee::multi_optimizee` type (vector of minimized objectives)
+    and the reference implementation `multi_function_optimizee`.
+
 * Scoped diagnostics and logging:
   * Added `mo_message::def_log_scope` and optional `scope=` arguments, with root
     defaults for applications and `[scope]` prefixes in plain output.

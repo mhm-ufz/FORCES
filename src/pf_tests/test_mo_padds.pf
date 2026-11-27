@@ -1,0 +1,116 @@
+module test_mo_padds
+
+  use funit
+  use mo_kind, only: i4, i8, dp
+  use mo_padds, only: padds, padds_hypervolume, padds_nondominated, padds_compromise, &
+                      padds_select_random, padds_select_crowding, padds_select_hvc_estimate, padds_select_hvc_exact
+  use mo_optimizee, only: multi_function_optimizee
+
+  implicit none
+
+contains
+
+  ! ZDT1 test problem (Zitzler et al. 2000), Pareto front f2 = 1 - sqrt(f1), HV(ref=(1,1)) = 2/3
+  subroutine zdt1(x, f)
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    real(dp) :: g
+    f(1) = x(1)
+    g = 1.0_dp + 9.0_dp * sum(x(2:)) / real(size(x) - 1, dp)
+    f(2) = g * (1.0_dp - sqrt(f(1) / g))
+  end subroutine zdt1
+
+  ! DTLZ2 test problem (Deb et al. 2002) with 3 objectives, Pareto front on the unit sphere
+  subroutine dtlz2(x, f)
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    real(dp) :: g, hpi
+    hpi = 2.0_dp * atan(1.0_dp)
+    g = sum((x(3:) - 0.5_dp)**2)
+    f(1) = (1.0_dp + g) * cos(x(1) * hpi) * cos(x(2) * hpi)
+    f(2) = (1.0_dp + g) * cos(x(1) * hpi) * sin(x(2) * hpi)
+    f(3) = (1.0_dp + g) * sin(x(1) * hpi)
+  end subroutine dtlz2
+
+  @test
+  subroutine test_padds_hypervolume()
+    real(dp), dimension(2, 3) :: p2
+    real(dp), dimension(3, 2) :: p3
+    real(dp), dimension(3, 3) :: p3d
+
+    ! staircase in 2D: 3 + 2 + 1
+    p2 = reshape([1.0_dp, 3.0_dp, 2.0_dp, 2.0_dp, 3.0_dp, 1.0_dp], [2, 3])
+    @assertEqual(6.0_dp, padds_hypervolume(p2, [4.0_dp, 4.0_dp]), tolerance=1.0e-12_dp)
+    ! two overlapping boxes in 3D: 2 + 2 - 1
+    p3 = reshape([0.0_dp, 1.0_dp, 1.0_dp, 1.0_dp, 0.0_dp, 1.0_dp], [3, 2])
+    @assertEqual(3.0_dp, padds_hypervolume(p3, [2.0_dp, 2.0_dp, 2.0_dp]), tolerance=1.0e-12_dp)
+    ! dominated and outside points do not contribute
+    p3d = reshape([0.0_dp, 1.0_dp, 1.0_dp, 1.0_dp, 1.0_dp, 1.5_dp, 3.0_dp, 0.0_dp, 0.0_dp], [3, 3])
+    @assertEqual(2.0_dp, padds_hypervolume(p3d, [2.0_dp, 2.0_dp, 2.0_dp]), tolerance=1.0e-12_dp)
+    @assertTrue(all(padds_nondominated(p3d) .eqv. [.true., .false., .true.]))
+    ! compromise of a symmetric front is the middle point
+    @assertEqual(2_i4, padds_compromise(p2))
+  end subroutine test_padds_hypervolume
+
+  @test
+  subroutine test_padds_zdt1()
+    type(multi_function_optimizee) :: objective
+    real(dp), dimension(10) :: pini, pc
+    real(dp), dimension(10, 2) :: prange
+    real(dp), dimension(2) :: fc
+    real(dp), dimension(:, :), allocatable :: px, pf, px2, pf2
+    integer(i4) :: metric
+
+    pini = 0.5_dp
+    prange(:, 1) = 0.0_dp
+    prange(:, 2) = 1.0_dp
+    objective%func_pointer => zdt1
+
+    do metric = padds_select_random, padds_select_hvc_exact
+      call padds(objective, 2_i4, pini, prange, maxiter=3000_i8, seed=1235876_i8, selection_metric=metric, &
+                 pareto_para=px, pareto_obj=pf, pcompromise=pc, fcompromise=fc)
+      @assertEqual(size(pf, 1), size(px, 1))
+      @assertTrue(all(padds_nondominated(transpose(pf))))
+      @assertTrue(all(px >= 0.0_dp) .and. all(px <= 1.0_dp))
+      ! optimum 2/3; PA-DDS reaches > 0.65 within 3000 evaluations
+      @assertGreaterThan(padds_hypervolume(transpose(pf), [1.0_dp, 1.0_dp]), 0.65_dp)
+      @assertLessThan(padds_hypervolume(transpose(pf), [1.0_dp, 1.0_dp]), 2.0_dp / 3.0_dp)
+    end do
+
+    ! reproducible with the same seed
+    call padds(objective, 2_i4, pini, prange, maxiter=500_i8, seed=42_i8, pareto_para=px, pareto_obj=pf)
+    call padds(objective, 2_i4, pini, prange, maxiter=500_i8, seed=42_i8, pareto_para=px2, pareto_obj=pf2)
+    @assertEqual(size(pf, 1), size(pf2, 1))
+    @assertTrue(all(pf == pf2))
+    @assertTrue(all(px == px2))
+
+    ! masked parameters stay at their initial value
+    pini(10) = 0.0_dp
+    call padds(objective, 2_i4, pini, prange, maxiter=500_i8, seed=7_i8, &
+               mask=[.true., .true., .true., .true., .true., .true., .true., .true., .true., .false.], &
+               pareto_para=px, pareto_obj=pf)
+    @assertTrue(all(px(:, 10) == 0.0_dp))
+  end subroutine test_padds_zdt1
+
+  @test
+  subroutine test_padds_dtlz2()
+    type(multi_function_optimizee) :: objective
+    real(dp), dimension(7) :: pini
+    real(dp), dimension(7, 2) :: prange
+    real(dp), dimension(:, :), allocatable :: pf
+    real(dp), parameter :: pi = 3.141592653589793238_dp
+
+    pini = 0.5_dp
+    prange(:, 1) = 0.0_dp
+    prange(:, 2) = 1.0_dp
+    objective%func_pointer => dtlz2
+
+    call padds(objective, 3_i4, pini, prange, maxiter=2000_i8, seed=11_i8, &
+               selection_metric=padds_select_hvc_exact, pareto_obj=pf)
+    @assertTrue(all(padds_nondominated(transpose(pf))))
+    ! optimum: 1.1**3 - pi/6 = 0.8074
+    @assertGreaterThan(padds_hypervolume(transpose(pf), [1.1_dp, 1.1_dp, 1.1_dp]), 0.72_dp)
+    @assertLessThan(padds_hypervolume(transpose(pf), [1.1_dp, 1.1_dp, 1.1_dp]), 1.331_dp - pi / 6.0_dp)
+  end subroutine test_padds_dtlz2
+
+end module test_mo_padds

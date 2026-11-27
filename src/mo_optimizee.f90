@@ -11,6 +11,10 @@
 !!          - \ref likelihood_optimizee : likelihood optimization using sigma, stddev and likeli
 !!          - \ref eval_optimizee : optimization using an eval/objective pair (\ref eval_interface, \ref objective_interface)
 !!
+!!          For multi-objective optimizers such as \ref mo_padds::padds, the abstract type
+!!          \ref multi_optimizee returns a vector of objective values (all to be minimized).
+!!          A reference implementation \ref multi_function_optimizee wraps a simple subroutine.
+!!
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_optimization
@@ -26,6 +30,8 @@ module mo_optimizee
   public :: function_optimizee
   public :: likelihood_optimizee
   public :: eval_optimizee
+  public :: multi_optimizee
+  public :: multi_function_optimizee
 
   private
 
@@ -93,7 +99,55 @@ module mo_optimizee
     procedure :: evaluate => evaluate_obj_eval
   end type eval_optimizee
 
+  !> \brief abstract type 'multi_optimizee' to be used by multi-objective optimizers
+  !> \details All objectives are minimized. The number of objectives is given to the optimizer.
+  type, abstract :: multi_optimizee
+  contains
+    !> \brief evaluate all objectives of the optimizee
+    procedure(evaluate_multi_interface), deferred :: evaluate_multi
+  end type multi_optimizee
+
+  !> \brief Abstract interface for the deferred multi-objective evaluation
+  abstract interface
+    subroutine evaluate_multi_interface(self, parameters, values)
+      use mo_kind, only : dp
+      import :: multi_optimizee
+      class(multi_optimizee), intent(inout) :: self
+      real(dp), intent(in), dimension(:)  :: parameters !< parameter set
+      real(dp), intent(out), dimension(:) :: values     !< objective values (all minimized)
+    end subroutine evaluate_multi_interface
+  end interface
+
+  !> \brief Multi-objective optimizee for a simple subroutine: call f(vec, values)
+  type, extends(multi_optimizee) :: multi_function_optimizee
+    procedure(multi_func_interface), pointer, nopass :: func_pointer => null()  !< Pointer to the subroutine
+  contains
+    procedure :: evaluate_multi => evaluate_multi_function
+  end type multi_function_optimizee
+
+  !> \brief Abstract interface for the multi-objective subroutine pointer
+  abstract interface
+    subroutine multi_func_interface(parameters, values)
+      use mo_kind, only : dp
+      real(dp), dimension(:), intent(in)  :: parameters !< parameter set
+      real(dp), dimension(:), intent(out) :: values     !< objective values (all minimized)
+    end subroutine multi_func_interface
+  end interface
+
 contains
+
+  !> \brief Implementation of the evaluate_multi procedure for a simple subroutine
+  subroutine evaluate_multi_function(self, parameters, values)
+    class(multi_function_optimizee), intent(inout) :: self
+    real(dp), dimension(:), intent(in)  :: parameters !< parameter set
+    real(dp), dimension(:), intent(out) :: values     !< objective values (all minimized)
+
+    ! Ensure the function pointer is set
+    if (.not. associated(self%func_pointer)) &
+      call error_message("Function pointer is not set in multi_function_optimizee!")
+
+    call self%func_pointer(parameters, values)
+  end subroutine evaluate_multi_function
 
   !> \brief Implementation of the evaluate procedure for a simple function
   function evaluate_function(self, parameters, sigma, stddev_new, likeli_new) result(value)
