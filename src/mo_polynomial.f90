@@ -1,5 +1,5 @@
 !> \file    mo_polynomial.f90
-!> \copydoc mo_polynomial
+!> \copybrief mo_polynomial
 
 !> \brief   Module to handle polynomials.
 !> \details This module provides routines to deal with polynomials like evaluation, root finding or derivation.

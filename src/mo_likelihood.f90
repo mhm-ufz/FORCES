@@ -1,5 +1,5 @@
 !> \file mo_likelihood.f90
-!> \copydoc mo_likelihood
+!> \copybrief mo_likelihood
 
 !>  \brief Added for testing purposes of test_mo_mcmc
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.

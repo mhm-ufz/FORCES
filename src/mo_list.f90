@@ -1,5 +1,5 @@
-!> \file    mo_list.F90
-!> \copydoc mo_list
+!> \file    mo_list.f90
+!> \copybrief mo_list
 
 !> \brief   Module providing a linked list.
 !> \details A simple logging framework derived from flist (https://github.com/jacobwilliams/flist).

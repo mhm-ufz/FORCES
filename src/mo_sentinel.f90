@@ -1,5 +1,5 @@
 !> \file    mo_sentinel.f90
-!> \copydoc mo_sentinel
+!> \copybrief mo_sentinel
 
 !> \brief   Module to handle sentinels.
 !> \details This module provides standard sentinels for all used types as well as set, get and check routines.

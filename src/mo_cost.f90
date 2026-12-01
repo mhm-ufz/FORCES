@@ -1,5 +1,5 @@
 !> \file mo_cost.f90
-!> \copydoc mo_cost
+!> \copybrief mo_cost
 
 !>  \brief Added for testing purposes of test_mo_anneal
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.

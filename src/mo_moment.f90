@@ -1,5 +1,5 @@
 !> \file    mo_moment.f90
-!> \copydoc mo_moment
+!> \copybrief mo_moment
 
 !> \brief   Statistical moments.
 !> \details This module contains routines for the masked calculation of

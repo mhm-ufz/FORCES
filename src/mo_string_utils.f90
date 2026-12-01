@@ -1,5 +1,5 @@
 !> \file mo_string_utils.f90
-!> \copydoc mo_string_utils
+!> \copybrief mo_string_utils
 
 !> \brief String utilities
 !> \details This module provides string conversion and checking utilities.

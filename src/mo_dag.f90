@@ -1,5 +1,5 @@
 !> \file    mo_dag.f90
-!> \copydoc mo_dag
+!> \copybrief mo_dag
 
 !> \brief   Module providing an implementation of an directed acyclic graph (DAG).
 !> \details A simple DAG implementation based on daglib (https://github.com/jacobwilliams/daglib).

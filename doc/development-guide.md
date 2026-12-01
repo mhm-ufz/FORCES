@@ -4,7 +4,7 @@ FORCES provides reusable Fortran modules for environmental applications, with C
 backends for operating system operations and NetCDF interoperability. Development
 centres on small public APIs, explicit data ownership, and portable builds. This
 guide explains where to extend the library and how to check a change. The root
-[repository instructions](../AGENTS.md) define the coding and workflow rules;
+[repository instructions](@ref repository_instructions) define the coding and workflow rules;
 the [user guide](user-guide.md) covers installation and build options, and the
 [documentation guide](documentation-guide.md) covers HTML/PDF generation and publishing.
 
@@ -50,8 +50,9 @@ public numeric arguments and results. Prefer existing abstractions and helpers
 for messages, strings, datasets, grids, and time axes.
 
 Follow a nearby module's header, preserving actual authorship and donor licenses.
-Its `\file` name must match the source filename and case; `\copydoc` must name the
-module. Add the appropriate `\ingroup` immediately before the module declaration.
+Its `\file` name must match the source filename and case. Use `\copybrief` for
+the file summary. Keep the full description and original notices in the module
+block. Add the appropriate `\ingroup` immediately before the module declaration.
 Document a procedure's meaning, units, optional defaults, shapes, and error
 contract, with argument descriptions beside their declarations. Explain who owns
 any persistent storage and when it becomes invalid.

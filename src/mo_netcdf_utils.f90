@@ -1,5 +1,5 @@
 !> \file    mo_netcdf_utils.f90
-!> \copydoc mo_netcdf_utils
+!> \copybrief mo_netcdf_utils
 
 !> \brief   Shared NetCDF helper routines.
 !> \details This module contains NetCDF-specific helpers that are shared by

@@ -1,5 +1,5 @@
 !> \file mo_optimizee.f90
-!> \copydoc mo_optimizee
+!> \copybrief mo_optimizee
 
 !> \brief Utility functions, such as interface definitions, for optimization routines.
 !> \details An abstract type \ref optimizee is provided to be used with the optimization functions

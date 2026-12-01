@@ -1,5 +1,5 @@
 !> \file mo_errormeasures.f90
-!> \copydoc mo_errormeasures
+!> \copybrief mo_errormeasures
 
 !> \brief Calculation of error measures.
 !> \details This module contains routines for the masked calculation of

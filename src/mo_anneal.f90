@@ -1,5 +1,5 @@
 !> \file mo_anneal.f90
-!> \copydoc mo_anneal
+!> \copybrief mo_anneal
 
 !> \brief Anneal optimization of cost function.
 !> \details Minimization of cost function and temperature finding of minima.

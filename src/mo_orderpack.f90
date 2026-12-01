@@ -1,5 +1,5 @@
 !> \file mo_orderpack.f90
-!> \copydoc mo_orderpack
+!> \copybrief mo_orderpack
 
 !> \brief Sort and ranking routines
 !> \details

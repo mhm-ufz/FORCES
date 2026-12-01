@@ -1,5 +1,5 @@
 !> \file mo_corr.f90
-!> \copydoc mo_corr
+!> \copybrief mo_corr
 
 !> \brief Provides autocorrelation function calculations.
 !> \author Sebastian Mueller

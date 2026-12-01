@@ -1,5 +1,5 @@
 !> \file    mo_points_regridder.f90
-!> \copydoc mo_points_regridder
+!> \copybrief mo_points_regridder
 
 !> \brief   Nearest-neighbor mapping for point sets.
 !> \details Provides nearest-neighbor mappings between structured grids and

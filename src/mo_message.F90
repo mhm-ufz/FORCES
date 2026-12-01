@@ -1,5 +1,5 @@
 !> \file mo_message.F90
-!> \copydoc mo_message
+!> \copybrief mo_message
 
 !> \brief Write out concatenated strings
 !> \details Write out several strings concatenated on standard out or a given unit, either advancing or not.

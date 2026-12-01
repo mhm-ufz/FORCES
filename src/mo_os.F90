@@ -1,5 +1,5 @@
-!> \file mo_os.f90
-!> \copydoc mo_os
+!> \file mo_os.F90
+!> \copybrief mo_os
 
 !> \brief Path and directory management.
 !> \details Path handling and existence checks for files and directories.

@@ -1,5 +1,5 @@
 !> \file mo_mad.f90
-!> \copydoc mo_mad
+!> \copybrief mo_mad
 
 !> \brief Median absolute deviation test.
 !> \details This module provides a median absolute deviation (MAD) test.

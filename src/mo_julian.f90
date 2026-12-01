@@ -1,5 +1,5 @@
 !> \file mo_julian.f90
-!> \copydoc mo_julian
+!> \copybrief mo_julian
 
 !> \brief Julian date conversion routines
 !> \details Julian date to and from day, month, year, and also from day, month, year, hour, minute, and second.

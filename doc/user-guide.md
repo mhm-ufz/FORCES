@@ -1,7 +1,7 @@
 # Using FORCES {#forces_usage}
 
 Install dependencies, configure the library and integrate it into a Fortran
-application. Start with the [README quick start](../README.md); extension and
+application. Start with the [README quick start](@ref index); extension and
 test workflows are in the [developer guide](development-guide.md).
 
 Commands for building this checkout assume the repository root as working
@@ -39,7 +39,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ```
 
-The [README quick start](../README.md) adds a small executable to this build.
+The [README quick start](@ref index) adds a small executable to this build.
 The integration examples below show how to link your own application.
 
 ## Build configuration

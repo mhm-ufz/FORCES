@@ -1,5 +1,5 @@
 !> \file mo_dds.F90
-!> \copydoc mo_dds
+!> \copybrief mo_dds
 
 !> \brief Dynamically Dimensioned Search (DDS)
 !> \details This module provides routines for Dynamically Dimensioned Search (DDS)

@@ -1,5 +1,5 @@
 !> \file mo_sce.F90
-!> \copydoc mo_sce
+!> \copybrief mo_sce
 
 !> \brief Shuffled Complex Evolution optimization algorithm.
 !> \details Optimization algorithm using Shuffled Complex Evolution strategy.

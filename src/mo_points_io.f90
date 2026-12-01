@@ -1,5 +1,5 @@
 !> \file    mo_points_io.f90
-!> \copydoc mo_points_io
+!> \copybrief mo_points_io
 
 !> \brief   NetCDF IO for data on unstructured point sets.
 !> \details This module writes and reads variables defined on a \ref points_t.

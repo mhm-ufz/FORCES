@@ -1,5 +1,5 @@
 !> \file mo_utils.f90
-!> \copydoc mo_utils
+!> \copybrief mo_utils
 
 !> \brief General utilities for the CHS library
 !> \details This module provides general utilities such as comparisons of two reals.

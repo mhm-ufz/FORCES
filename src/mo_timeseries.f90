@@ -1,5 +1,5 @@
 !> \file    mo_timeseries.f90
-!> \copydoc mo_timeseries
+!> \copybrief mo_timeseries
 
 !> \brief   Time-axis representation and resampling.
 !> \details This module provides a CF-compatible integer time-axis type and a

@@ -1,5 +1,5 @@
 !> \file mo_timer.f90
-!> \copydoc mo_timer
+!> \copybrief mo_timer
 
 !> \brief Timing routines
 !> \details This module uses F90 cpu time routines to allowing setting of

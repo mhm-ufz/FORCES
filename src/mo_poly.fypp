@@ -1,5 +1,5 @@
 !> \file    mo_poly.f90
-!> \copydoc mo_poly
+!> \copybrief mo_poly
 
 #:include "common.fypp"
 

@@ -1,5 +1,5 @@
 !> \file mo_spatial_index.f90
-!> \copydoc mo_spatial_index
+!> \copybrief mo_spatial_index
 
 !> \brief Exact KD-tree spatial index for Cartesian and spherical point sets.
 !> \details This module provides a transient nearest-neighbor index that can be

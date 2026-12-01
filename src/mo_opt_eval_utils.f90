@@ -1,5 +1,5 @@
 !> \file mo_opt_eval_utils.f90
-!> \copydoc mo_opt_eval_utils
+!> \copybrief mo_opt_eval_utils
 
 !> \brief Type definitions and interfaces for optimization routines based on eval functions.
 !> \author Maren Kaluza

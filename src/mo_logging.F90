@@ -1,6 +1,6 @@
 #include "logging.h"
 !> \file    mo_logging.F90
-!> \copydoc mo_logging
+!> \copybrief mo_logging
 
 !> \brief   Module providing a logging framework.
 !> \version 0.1

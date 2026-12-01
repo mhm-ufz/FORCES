@@ -1,5 +1,5 @@
 !> \file mo_nelmin.f90
-!> \copydoc mo_nelmin
+!> \copybrief mo_nelmin
 
 !> \brief Nelder-Mead algorithm
 !> \details This module provides NELMIN, which minimizes a function using the Nelder-Mead algorithm

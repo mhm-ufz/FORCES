@@ -1,5 +1,5 @@
 !> \file    mo_grid_helper.F90
-!> \copydoc mo_grid_helper
+!> \copybrief mo_grid_helper
 
 !> \brief   Stateless helpers for grid operations.
 !> \details This module contains reusable grid-related helpers that do not

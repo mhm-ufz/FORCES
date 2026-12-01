@@ -1,5 +1,5 @@
 !> \file    mo_points.F90
-!> \copydoc mo_points
+!> \copybrief mo_points
 
 !> \brief   Unstructured point-set handling.
 !> \details Provides \ref points_t for data locations that are not arranged on

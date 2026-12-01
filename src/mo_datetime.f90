@@ -1,5 +1,5 @@
 !> \file    mo_datetime.f90
-!> \copydoc mo_datetime
+!> \copybrief mo_datetime
 
 !> \brief   Types to deal with datetimes.
 !> \details This module provides four types to deal with date and time

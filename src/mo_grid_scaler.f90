@@ -1,5 +1,5 @@
 !> \file    mo_grid_scaler.f90
-!> \copydoc mo_grid_scaler
+!> \copybrief mo_grid_scaler
 
 !> \brief   Regridding utils.
 !> \details This module provides a scaler for rectangular grids with cellsizes that have an integer ratio.

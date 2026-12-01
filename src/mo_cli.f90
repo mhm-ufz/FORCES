@@ -1,5 +1,5 @@
 !> \file    mo_cli.f90
-!> \copydoc mo_cli
+!> \copybrief mo_cli
 
 !> \brief   Module to parse command line arguments.
 !> \version 0.1

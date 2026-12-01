@@ -1,5 +1,5 @@
 !> \file mo_nml.f90
-!> \copydoc mo_nml
+!> \copybrief mo_nml
 
 !> \brief Deal with namelist files.
 !> \details This module provides routines to open, close and position namelist files.

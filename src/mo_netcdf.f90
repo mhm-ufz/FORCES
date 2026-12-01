@@ -1,5 +1,5 @@
 !> \file mo_netcdf.f90
-!> \copydoc mo_netcdf
+!> \copybrief mo_netcdf
 
 
 

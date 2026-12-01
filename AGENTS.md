@@ -97,9 +97,9 @@ The [README](README.md) provides the quick start.
 
 ## Documentation and examples
 
-- Follow nearby file/module headers: exact filename and case, `\copydoc` target,
-  factual authorship, dates, copyright, and license. Preserve donor attribution;
-  do not invent authors or dates.
+- Use exact filenames and case in module file headers. Give the file page a
+  `\copybrief` from the module. Preserve factual authorship, dates, copyright,
+  license notices, and donor attribution in the module documentation.
 - Every production module declares one primary `\ingroup` immediately before
   its module declaration. Define topics and directory descriptions centrally in
   `doc/directories.dox`, using these exact IDs:

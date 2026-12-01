@@ -1,5 +1,5 @@
-!> \file    mo_grid.f90
-!> \copydoc mo_grid
+!> \file    mo_grid.F90
+!> \copybrief mo_grid
 
 !> \brief   Grid handling utils.
 !> \details This module provides routines deal with uniform grids based on ESRI grids, also know as ascii grids.

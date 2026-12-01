@@ -679,7 +679,7 @@
 #:enddef
 #!
 !> \file mo_grid_io.f90
-!> \copydoc mo_grid_io
+!> \copybrief mo_grid_io
 
 !> \brief Creates NetCDF input or output files for gridded 2D data.
 !> \details NetCDF is first initialized and later on variables are put to the NetCDF.

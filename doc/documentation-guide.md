@@ -42,6 +42,10 @@ file references and keeping the library sections, examples and API indices
 automatic. Add new standalone pages to the appropriate navigation group. Check
 both the mobile menu and desktop navigation tree after layout changes.
 
+API pages put the detailed description above the member lists. The layout
+lists the member declarations explicitly in these sections so Doxygen places
+them after the description when it merges the default layout.
+
 Give standalone Markdown pages an explicit ID on their first heading, such as
 `# Changelog {#changelog}`, to obtain a readable filename (`changelog.html`).
 The guides already use `forces_usage`, `forces_development` and
