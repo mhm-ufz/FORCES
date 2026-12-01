@@ -125,11 +125,15 @@ contains
   !!                                                               Euclidean distance to the ideal point in min-max
   !!                                                               normalized objective space
   !> \param[out] "real(dp), optional :: fcompromise(nobj)"         objective values of the compromise parameter set
+  !> \param[in]  "character(len=*), optional :: objective_names(nobj)" names of the objectives, written to the
+  !!                                                               headers of tmp_file and pareto_file
+  !> \param[out] "real(dp), allocatable, optional :: eval_obj(:,:)" objective values of all evaluations (maxiter, nobj)
 
   !> \authors Mehmet Cüneyd Demirel
   !> \date Nov 2026
   subroutine padds(objective, nobj, pini, prange, r, seed, maxiter, selection_metric, ninit, mask, &
-                   tmp_file, pareto_file, pareto_para, pareto_obj, pcompromise, fcompromise)
+                   tmp_file, pareto_file, pareto_para, pareto_obj, pcompromise, fcompromise, &
+                   objective_names, eval_obj)
 
     class(multi_optimizee), intent(inout) :: objective !< objectives to minimize
     integer(i4), intent(in) :: nobj !< number of objectives
@@ -147,6 +151,8 @@ contains
     real(dp), dimension(:, :), allocatable, optional, intent(out) :: pareto_obj !< Pareto objective values
     real(dp), dimension(:), optional, intent(out) :: pcompromise !< compromise parameter set
     real(dp), dimension(:), optional, intent(out) :: fcompromise !< objective values of compromise
+    character(len = *), dimension(:), optional, intent(in) :: objective_names !< names of the objectives
+    real(dp), dimension(:, :), allocatable, optional, intent(out) :: eval_obj !< objectives of all evaluations
 
     ! all evaluated solutions (archive of dominated and non-dominated solutions)
     real(dp), dimension(:, :), allocatable :: xall   ! (npara, maxiter)
@@ -195,6 +201,9 @@ contains
     if (present(fcompromise)) then
       if (size(fcompromise) /= nobj) call error_message('Error PADDS: size(fcompromise) /= nobj')
     end if
+    if (present(objective_names)) then
+      if (size(objective_names) /= nobj) call error_message('Error PADDS: size(objective_names) /= nobj')
+    end if
 
     maske = .true.
     if (present(mask)) then
@@ -242,6 +251,7 @@ contains
       write(unit_tmp, *) '# settings :: padds specific'
       write(unit_tmp, *) '# nobj   r   selection_metric   ninit'
       write(unit_tmp, *) nobj, ir, imetric, ininit
+      call write_objective_names(unit_tmp)
       write(unit_tmp, *) '# iter   nondominated   n_pareto   (f(k),k=1,nobj)   (x(j),j=1,npara)'
       close(unit_tmp)
     end if
@@ -365,6 +375,7 @@ contains
            recl = (npara + nobj + 2) * 30)
       write(unit_tmp, *) '# PADDS non-dominated solutions: n_pareto, nobj, npara, compromise index'
       write(unit_tmp, *) nnd, nobj, npara, padds_compromise(fall(:, nd(1 : nnd)))
+      call write_objective_names(unit_tmp)
       write(unit_tmp, *) '# eval   (f(k),k=1,nobj)   (x(j),j=1,npara)'
       do ii = 1, nnd
         write(unit_tmp, *) nd(ii), fall(:, nd(ii)), xall(:, nd(ii))
@@ -372,9 +383,27 @@ contains
       close(unit_tmp)
     end if
 
+    if (present(eval_obj)) then
+      allocate(eval_obj(neval, nobj))
+      eval_obj = transpose(fall(:, 1 : neval))
+    end if
+
     deallocate(xall, fall, zall, isnd, nd, truepara)
 
   contains
+
+    !> header lines naming the objectives: # f(k) = name
+    subroutine write_objective_names(u)
+      integer(i4), intent(in) :: u
+      integer(i4) :: o
+      character(len = 16) :: cnum
+
+      if (.not. present(objective_names)) return
+      do o = 1, nobj
+        write(cnum, '(i0)') o
+        write(u, '(a)') ' # f(' // trim(cnum) // ') = ' // trim(adjustl(objective_names(o)))
+      end do
+    end subroutine write_objective_names
 
     !> evaluate x, store it and update the archive (initial phase)
     subroutine evaluate_and_store(x, is_entered)

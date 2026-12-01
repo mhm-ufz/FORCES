@@ -84,6 +84,13 @@ contains
     @assertTrue(all(pf == pf2))
     @assertTrue(all(px == px2))
 
+    ! history of all evaluations and named objectives
+    call padds(objective, 2_i4, pini, prange, maxiter=300_i8, seed=42_i8, pareto_obj=pf, eval_obj=pf2, &
+               objective_names=[character(len=16) :: 'x(1)', 'g*(1-sqrt(f1/g))'])
+    @assertEqual(300, size(pf2, 1))
+    @assertEqual(2, size(pf2, 2))
+    @assertLessThanOrEqual(minval(pf2(:, 1)), minval(pf(:, 1)))
+
     ! masked parameters stay at their initial value
     pini(10) = 0.0_dp
     call padds(objective, 2_i4, pini, prange, maxiter=500_i8, seed=7_i8, &
