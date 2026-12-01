@@ -1,12 +1,72 @@
 module test_mo_rng
 
   use funit
+  use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
   use mo_kind, only : i4, i8, dp
-  use mo_rng, only : rng_state_size, rng_t
+  use mo_rng, only : get_timeseed, rng_state_size, rng_t
 
   implicit none
 
 contains
+
+  @test
+  subroutine test_default_and_zero_state()
+
+    type(rng_t) :: default_rng, restored, seeded
+    integer(i8) :: invalid_state(rng_state_size)
+    real(dp) :: default_value, restored_value, seeded_value
+
+    invalid_state = 0_i8
+    invalid_state(5) = 1_i8
+    call restored%set_state(invalid_state)
+    call seeded%initialize(1_i8)
+
+    call default_rng%normal(default_value)
+    call restored%normal(restored_value)
+    call seeded%normal(seeded_value)
+    @assertTrue(ieee_is_finite(default_value))
+    @assertEqual(seeded_value, default_value)
+    @assertEqual(seeded_value, restored_value)
+
+  end subroutine test_default_and_zero_state
+
+  @test
+  subroutine test_stream_offsets()
+
+    type(rng_t) :: base, offset, reference
+    integer(i8) :: seed
+    integer(i8) :: base_state(rng_state_size), offset_state(rng_state_size), reference_state(rng_state_size)
+
+    seed = huge(1_i8)
+    call base%initialize(seed)
+    call offset%initialize(seed, stream_id = 1_i8)
+    call reference%initialize(-seed - 1_i8)
+    call base%get_state(base_state)
+    call offset%get_state(offset_state)
+    call reference%get_state(reference_state)
+    @assertTrue(any(base_state(1 : 4) /= offset_state(1 : 4)))
+    @assertEqual(reference_state, offset_state)
+
+  end subroutine test_stream_offsets
+
+  @test
+  subroutine test_get_timeseed()
+
+    integer(i4) :: seed_i4, seeds_i4(2)
+    integer(i8) :: seed_i8, seeds_i8(2)
+
+    call get_timeseed(seed_i4)
+    call get_timeseed(seed_i8)
+    call get_timeseed(seeds_i4)
+    call get_timeseed(seeds_i8)
+    call get_timeseed(seeds_i4(:0))
+    call get_timeseed(seeds_i8(:0))
+    @assertTrue(seed_i4 >= 0_i4 .and. seed_i4 < 86400000_i4)
+    @assertTrue(seed_i8 > 0_i8)
+    @assertEqual(1000_i4, seeds_i4(2) - seeds_i4(1))
+    @assertEqual(1000_i8, seeds_i8(2) - seeds_i8(1))
+
+  end subroutine test_get_timeseed
 
   @test
   subroutine test_seed_expansion_reference()

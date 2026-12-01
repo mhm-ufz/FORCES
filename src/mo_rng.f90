@@ -8,6 +8,7 @@
 !> \date Aug 2026
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
+!> \ingroup f_statistics
 module mo_rng
 
   use mo_kind, only : i4, i8, dp
@@ -32,11 +33,17 @@ module mo_rng
   integer(i8), parameter :: splitmix_multiplier_1 = -4658895280553007687_i8
   integer(i8), parameter :: splitmix_multiplier_2 = -7723592293110705685_i8
   real(dp), parameter :: two_to_minus_53 = 1.0_dp / 9007199254740992.0_dp
+  ! SplitMix64 expansion of seed 1 with an empty Gaussian cache.
+  integer(i8), parameter :: default_state(rng_state_size) = [ &
+      -7995527694508729151_i8, -4689498862643123097_i8, &
+      -534904783426661026_i8, 8196980753821780235_i8, 0_i8, 0_i8]
 
-  !> One explicit, independently restartable random-number stream.
+  !> \class rng_t
+  !> \brief One explicit, independently restartable random-number stream.
+  !> \details A default-constructed stream starts at seed 1.
   type, public :: rng_t
     private
-    integer(i8) :: state(rng_state_size) = 0_i8
+    integer(i8) :: state(rng_state_size) = default_state
   contains
     procedure, public :: initialize => rng_initialize
     procedure, public :: uniform => rng_uniform
@@ -47,12 +54,29 @@ module mo_rng
 
   public :: get_timeseed
 
+  !> \brief Seed a scalar or vector of 32- or 64-bit integers from the clock.
+  interface get_timeseed
+    module procedure get_timeseed_i4, get_timeseed_i8, get_timeseed_i4_vector, get_timeseed_i8_vector
+  end interface get_timeseed
+
 contains
 
-  !> Generate a scalar integer(i8) seed from the current date and time.
-  subroutine get_timeseed(seed)
+  !> \brief Generate a scalar 32-bit seed from the current time of day.
+  subroutine get_timeseed_i4(seed)
 
-    integer(i8), intent(out) :: seed
+    integer(i4), intent(out) :: seed !< Milliseconds since local midnight
+
+    integer(i4) :: values(8)
+
+    call date_and_time(values = values)
+    seed = ((values(5) * 60_i4 + values(6)) * 60_i4 + values(7)) * 1000_i4 + values(8)
+
+  end subroutine get_timeseed_i4
+
+  !> \brief Generate a scalar 64-bit seed from the current date and time.
+  subroutine get_timeseed_i8(seed)
+
+    integer(i8), intent(out) :: seed !< Seed derived from the local calendar and clock
 
     integer(i4) :: values(8)
 
@@ -65,18 +89,54 @@ contains
             int(values(7), i8) * 1000_i8 + &
             int(values(8), i8)
 
-  end subroutine get_timeseed
+  end subroutine get_timeseed_i8
 
-  !> Initialize one xoshiro256** stream from a 64-bit seed.
-  pure subroutine rng_initialize(this, seed)
+  !> \brief Generate 32-bit seeds spaced by 1000 from a clock-derived seed.
+  subroutine get_timeseed_i4_vector(seed)
+
+    integer(i4), intent(out) :: seed(:) !< Seeds to fill, possibly empty
+
+    integer(i8), parameter :: max_seed = int(huge(0_i4), i8)
+    integer(i8) :: next_seed
+    integer(i4) :: i
+
+    if (size(seed) == 0) return
+    call get_timeseed_i4(seed(1))
+    do i = 2, size(seed)
+      next_seed = int(seed(i - 1), i8) + 1000_i8
+      if (next_seed > max_seed) next_seed = next_seed - 2_i8 * (max_seed + 1_i8)
+      seed(i) = int(next_seed, i4)
+    end do
+
+  end subroutine get_timeseed_i4_vector
+
+  !> \brief Generate 64-bit seeds spaced by 1000 from a clock-derived seed.
+  subroutine get_timeseed_i8_vector(seed)
+
+    integer(i8), intent(out) :: seed(:) !< Seeds to fill, possibly empty
+
+    integer(i4) :: i
+
+    if (size(seed) == 0) return
+    call get_timeseed_i8(seed(1))
+    do i = 2, size(seed)
+      seed(i) = seed(i - 1) + 1000_i8
+    end do
+
+  end subroutine get_timeseed_i8_vector
+
+  !> \brief Initialize one xoshiro256** stream from a 64-bit seed.
+  pure subroutine rng_initialize(this, seed, stream_id)
 
     class(rng_t), intent(inout) :: this
-    integer(i8), intent(in) :: seed
+    integer(i8), intent(in) :: seed !< Base seed
+    integer(i8), optional, intent(in) :: stream_id !< Offset modulo 2**64, distinct for each stream sharing the seed
 
     integer(i8) :: splitmix_state
     integer(i4) :: i
 
     splitmix_state = seed
+    if (present(stream_id)) splitmix_state = add_modulo_2_64(seed, stream_id)
     do i = 1_i4, 4_i4
       call splitmix64_next(splitmix_state, this%state(i))
     end do
@@ -88,11 +148,11 @@ contains
 
   end subroutine rng_initialize
 
-  !> Return one uniform random number in [0, 1).
+  !> \brief Return one uniform random number in [0, 1).
   pure subroutine rng_uniform(this, value)
 
     class(rng_t), intent(inout) :: this
-    real(dp), intent(out) :: value
+    real(dp), intent(out) :: value !< Uniform draw
 
     integer(i8) :: raw
 
@@ -101,11 +161,11 @@ contains
 
   end subroutine rng_uniform
 
-  !> Return one standard-normal random number using the trig-free Marsaglia polar method.
+  !> \brief Return one standard-normal draw using the Marsaglia polar method.
   pure subroutine rng_normal(this, value)
 
     class(rng_t), intent(inout) :: this
-    real(dp), intent(out) :: value
+    real(dp), intent(out) :: value !< Standard-normal draw
 
     real(dp) :: factor, radius_squared, x1, x2
 
@@ -131,23 +191,28 @@ contains
 
   end subroutine rng_normal
 
-  !> Export the stable six-word representation used in restart files.
+  !> \brief Export the stable six-word representation used in restart files.
   pure subroutine rng_get_state(this, state)
 
     class(rng_t), intent(in) :: this
-    integer(i8), intent(out) :: state(rng_state_size)
+    integer(i8), intent(out) :: state(rng_state_size) !< Generator state and Gaussian cache
 
     state = this%state
 
   end subroutine rng_get_state
 
-  !> Restore a stream from its stable six-word representation.
+  !> \brief Restore a stream from its stable six-word representation.
+  !> \details An all-zero generator state resets the stream to seed 1.
   pure subroutine rng_set_state(this, state)
 
     class(rng_t), intent(inout) :: this
-    integer(i8), intent(in) :: state(rng_state_size)
+    integer(i8), intent(in) :: state(rng_state_size) !< Generator state and Gaussian cache
 
-    this%state = state
+    if (all(state(1 : 4) == 0_i8)) then
+      this%state = default_state
+    else
+      this%state = state
+    end if
 
   end subroutine rng_set_state
 
