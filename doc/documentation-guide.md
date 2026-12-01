@@ -78,6 +78,12 @@ generic into an expandable list. Each overload retains its Doxygen detail link.
 Use `\callgraph` or `\callergraph` on individual routines that benefit from a
 graph.
 
+## Export cross-references
+
+The Read the Docs Doxygen configuration generates `html/forces.tag`. Each
+published version serves `forces.tag` beside its `index.html`. Consumers pair
+the tag with the HTML from that same version in their `TAGFILES` setting.
+
 ## GitLab publishing
 
 GitLab builds the checked-out commit once for HTML and LaTeX. PDF generation uses
