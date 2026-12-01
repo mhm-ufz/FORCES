@@ -71,6 +71,7 @@ module mo_padds
   public :: padds_hypervolume  ! exact hypervolume of a point set (minimization)
   public :: padds_nondominated ! mask of non-dominated points of a point set (minimization)
   public :: padds_compromise   ! index of the compromise solution of a front
+  public :: padds_reference_point ! hypervolume reference point of a front
 
   integer(i4), parameter, public :: padds_select_random = 0_i4        !< selection metric: random
   integer(i4), parameter, public :: padds_select_crowding = 1_i4      !< selection metric: crowding distance
@@ -554,31 +555,14 @@ contains
       end do
     end subroutine calc_z_crowding
 
-    !> hypervolume reference point: nadir point of the archive shifted by ref_shift times the objective range
-    subroutine reference_point(ref, flow)
-      real(dp), dimension(nobj), intent(out) :: ref, flow
-      integer(i4) :: o
-      real(dp) :: fhigh
-
-      do o = 1, nobj
-        flow(o) = minval(fall(o, nd(1 : nnd)))
-        fhigh = maxval(fall(o, nd(1 : nnd)))
-        if (fhigh > flow(o)) then
-          ref(o) = fhigh + ref_shift * (fhigh - flow(o))
-        else
-          ref(o) = fhigh + ref_shift * max(abs(fhigh), 1.0_dp)
-        end if
-      end do
-    end subroutine reference_point
-
     !> Monte-Carlo estimate of the hypervolume contributions (Bader and Zitzler 2011):
     !> uniform samples in the box between the ideal and the reference point; a sample dominated by exactly
-    !> one archive member counts for this member.
+    !> one archive member counts for this member; the counts are the selection weights.
     subroutine calc_z_hvc_estimate()
       real(dp), dimension(nobj) :: ref, flow, sample
       integer(i4) :: m, d, o, ndom, jj
 
-      call reference_point(ref, flow)
+      call padds_reference_point(fall(:, nd(1 : nnd)), ref, flow)
       zall(nd(1 : nnd)) = 0.0_dp
       do d = 1, n_mc_samples
         do o = 1, nobj
@@ -596,7 +580,8 @@ contains
         end do
         if (ndom == 1_i4) zall(jj) = zall(jj) + 1.0_dp
       end do
-      zall(nd(1 : nnd)) = zall(nd(1 : nnd)) / real(n_mc_samples, dp) * product(ref - flow)
+      ! the sample counts are used directly as roulette weights (the common box volume is omitted,
+      ! it could underflow or overflow for finite objective values)
     end subroutine calc_z_hvc_estimate
 
     !> exact hypervolume contributions (exclusive hypervolume of each archive member)
@@ -607,7 +592,7 @@ contains
       integer(i4) :: m, k, ii
       real(dp) :: xright, yupper
 
-      call reference_point(ref, flow)
+      call padds_reference_point(fall(:, nd(1 : nnd)), ref, flow)
       allocate(pts(nobj, nnd))
       pts = fall(:, nd(1 : nnd))
 
@@ -802,6 +787,33 @@ contains
       end if
     end do
   end function padds_compromise
+
+  ! ------------------------------------------------------------------
+
+  !> \brief Hypervolume reference point of a front (minimization)
+  !> \details Nadir point shifted by 10% of the objective ranges (cf. Ishibuchi et al. 2018); for a zero
+  !! range by 10% of max(|nadir|, 1). Each coordinate is strictly above the maximum of the points, also if
+  !! the shift is below the floating-point resolution (e.g. adjacent minimum and maximum), so that extreme
+  !! points have a positive hypervolume contribution.
+  subroutine padds_reference_point(points, ref, ideal)
+    real(dp), dimension(:, :), intent(in) :: points !< points (nobj, npoints), npoints >= 1
+    real(dp), dimension(size(points, 1)), intent(out) :: ref !< reference point (nobj)
+    real(dp), dimension(size(points, 1)), intent(out), optional :: ideal !< ideal point: minimum per objective (nobj)
+    integer(i4) :: o
+    real(dp) :: flow, fhigh
+
+    do o = 1, size(points, 1)
+      flow = minval(points(o, :))
+      fhigh = maxval(points(o, :))
+      if (fhigh > flow) then
+        ref(o) = fhigh + ref_shift * (fhigh - flow)
+      else
+        ref(o) = fhigh + ref_shift * max(abs(fhigh), 1.0_dp)
+      end if
+      if (.not. (ref(o) > fhigh)) ref(o) = nearest(fhigh, 1.0_dp)
+      if (present(ideal)) ideal(o) = flow
+    end do
+  end subroutine padds_reference_point
 
   ! ------------------------------------------------------------------
 

@@ -2,7 +2,7 @@ module test_mo_padds
 
   use funit
   use mo_kind, only: i4, i8, dp
-  use mo_padds, only: padds, padds_hypervolume, padds_nondominated, padds_compromise, &
+  use mo_padds, only: padds, padds_hypervolume, padds_nondominated, padds_compromise, padds_reference_point, &
                       padds_select_random, padds_select_crowding, padds_select_hvc_estimate, padds_select_hvc_exact
   use mo_optimizee, only: multi_function_optimizee
 
@@ -86,6 +86,8 @@ contains
     real(dp), dimension(2, 3) :: p2
     real(dp), dimension(3, 2) :: p3
     real(dp), dimension(3, 3) :: p3d
+    real(dp), dimension(2, 2) :: pa
+    real(dp), dimension(2) :: ref
 
     ! staircase in 2D: 3 + 2 + 1
     p2 = reshape([1.0_dp, 3.0_dp, 2.0_dp, 2.0_dp, 3.0_dp, 1.0_dp], [2, 3])
@@ -99,6 +101,14 @@ contains
     @assertTrue(all(padds_nondominated(p3d) .eqv. [.true., .false., .true.]))
     ! compromise of a symmetric front is the middle point
     @assertEqual(2_i4, padds_compromise(p2))
+    ! reference point strictly above the maximum, also for adjacent representable values
+    pa(:, 1) = [1.0_dp, nearest(1.0_dp, 2.0_dp)]
+    pa(:, 2) = [nearest(1.0_dp, 2.0_dp), 1.0_dp]
+    call padds_reference_point(pa, ref)
+    @assertTrue(all(ref > maxval(pa, dim=2)))
+    ! both extreme points have a positive exclusive hypervolume contribution
+    @assertGreaterThan(padds_hypervolume(pa, ref) - padds_hypervolume(pa(:, 2:2), ref), 0.0_dp)
+    @assertGreaterThan(padds_hypervolume(pa, ref) - padds_hypervolume(pa(:, 1:1), ref), 0.0_dp)
   end subroutine test_padds_hypervolume
 
   @test
