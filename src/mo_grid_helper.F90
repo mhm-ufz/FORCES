@@ -72,7 +72,6 @@ module mo_grid_helper
     module procedure arrays_match_2d_dp, arrays_match_2d_lgt
   end interface arrays_match_2d
 
-  !> \class   data_t
   !> \brief   2D data container for different data types.
   type :: data_t
     character(:), allocatable :: dtype       !< selector for data type ('f32', 'f64', 'i8', 'i16', 'i32', 'i64')
@@ -84,6 +83,7 @@ module mo_grid_helper
     integer(i8), allocatable :: data_i8(:,:) !< data in 8-byte integers
   contains
     procedure, public :: deallocate => data_deallocate
+    !> \brief Transfer ownership of an allocated 2D array into the matching kind-specific component.
     generic, public :: move => data_move_sp, data_move_dp, data_move_i1, data_move_i2, data_move_i4, data_move_i8
     procedure, private :: data_move_sp, data_move_dp, data_move_i1, data_move_i2, data_move_i4, data_move_i8
   end type data_t

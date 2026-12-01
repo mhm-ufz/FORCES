@@ -225,13 +225,16 @@ MODULE mo_spatialsimilarity
 
 CONTAINS
 
+  !> \brief Compute neighbour-dominance agreement between two single-precision fields.
+  !! Returns zero and sets valid to false when no included cell has an included neighbour.
   FUNCTION NNDV_sp(mat1, mat2, mask, valid)
 
     IMPLICIT NONE
 
-    REAL(sp), DIMENSION(:, :), INTENT(IN) :: mat1, mat2
-    LOGICAL, DIMENSION(:, :), OPTIONAL, INTENT(IN) :: mask
-    LOGICAL, OPTIONAL, INTENT(OUT) :: valid
+    REAL(sp), DIMENSION(:, :), INTENT(IN) :: mat1 !< First spatial field.
+    REAL(sp), DIMENSION(:, :), INTENT(IN) :: mat2 !< Second field, with the same shape as mat1.
+    LOGICAL, DIMENSION(:, :), OPTIONAL, INTENT(IN) :: mask !< Optional mask of included cells, with the same shape as both fields.
+    LOGICAL, OPTIONAL, INTENT(OUT) :: valid !< True if at least one included cell has an included neighbour.
     REAL(sp) :: NNDV_sp
 
     INTEGER(i4) :: iCo, iRo
@@ -311,13 +314,16 @@ CONTAINS
     !
   END FUNCTION NNDV_sp
 
+  !> \brief Compute neighbour-dominance agreement between two double-precision fields.
+  !! Returns zero and sets valid to false when no included cell has an included neighbour.
   FUNCTION NNDV_dp(mat1, mat2, mask, valid)
 
     IMPLICIT NONE
 
-    REAL(dp), DIMENSION(:, :), INTENT(IN) :: mat1, mat2
-    LOGICAL, DIMENSION(:, :), OPTIONAL, INTENT(IN) :: mask
-    LOGICAL, OPTIONAL, INTENT(OUT) :: valid
+    REAL(dp), DIMENSION(:, :), INTENT(IN) :: mat1 !< First spatial field.
+    REAL(dp), DIMENSION(:, :), INTENT(IN) :: mat2 !< Second field, with the same shape as mat1.
+    LOGICAL, DIMENSION(:, :), OPTIONAL, INTENT(IN) :: mask !< Optional mask of included cells, with the same shape as both fields.
+    LOGICAL, OPTIONAL, INTENT(OUT) :: valid !< True if at least one included cell has an included neighbour.
     REAL(dp) :: NNDV_dp
 
     INTEGER(i4) :: iCo, iRo
@@ -399,13 +405,16 @@ CONTAINS
 
   ! ----------------------------------------------------------------------------------------------------------------
 
+  !> \brief Compute local pattern agreement between two single-precision fields.
+  !! Returns zero and sets valid to false when no included cell has an included neighbour.
   FUNCTION PD_sp(mat1, mat2, mask, valid)
 
     IMPLICIT NONE
 
-    REAL(sp), DIMENSION(:, :), INTENT(IN) :: mat1, mat2
-    LOGICAL, DIMENSION(:, :), OPTIONAL, INTENT(IN) :: mask
-    LOGICAL, OPTIONAL, INTENT(OUT) :: valid
+    REAL(sp), DIMENSION(:, :), INTENT(IN) :: mat1 !< First spatial field.
+    REAL(sp), DIMENSION(:, :), INTENT(IN) :: mat2 !< Second field, with the same shape as mat1.
+    LOGICAL, DIMENSION(:, :), OPTIONAL, INTENT(IN) :: mask !< Optional mask of included cells, with the same shape as both fields.
+    LOGICAL, OPTIONAL, INTENT(OUT) :: valid !< True if at least one included cell has an included neighbour.
     REAL(sp) :: PD_sp
 
     INTEGER(i4) :: iCo, iRo
@@ -490,13 +499,16 @@ CONTAINS
     !
   END FUNCTION PD_sp
 
+  !> \brief Compute local pattern agreement between two double-precision fields.
+  !! Returns zero and sets valid to false when no included cell has an included neighbour.
   FUNCTION PD_dp(mat1, mat2, mask, valid)
 
     IMPLICIT NONE
 
-    REAL(dp), DIMENSION(:, :), INTENT(IN) :: mat1, mat2
-    LOGICAL, DIMENSION(:, :), OPTIONAL, INTENT(IN) :: mask
-    LOGICAL, OPTIONAL, INTENT(OUT) :: valid
+    REAL(dp), DIMENSION(:, :), INTENT(IN) :: mat1 !< First spatial field.
+    REAL(dp), DIMENSION(:, :), INTENT(IN) :: mat2 !< Second field, with the same shape as mat1.
+    LOGICAL, DIMENSION(:, :), OPTIONAL, INTENT(IN) :: mask !< Optional mask of included cells, with the same shape as both fields.
+    LOGICAL, OPTIONAL, INTENT(OUT) :: valid !< True if at least one included cell has an included neighbour.
     REAL(dp) :: PD_dp
 
     INTEGER(i4) :: iCo, iRo

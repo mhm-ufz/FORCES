@@ -57,7 +57,6 @@ module mo_timeseries
   integer(i4), public, parameter :: ts_linear = 2_i4 !< linear interpolation
   !!@}
 
-  !> \class time_t
   !> \brief CF-compatible integer time axis.
   !> \details The axis stores integer time values and optional bounds together
   !!          with their reference time and unit delta. Public methods expose
@@ -91,32 +90,46 @@ module mo_timeseries
     procedure, private :: bound_seconds => time_bound_seconds
   end type time_t
 
-  !> \class resampler_t
   !> \brief Reusable resampler between two time axes.
   !> \details The resampler owns source/target time-axis metadata and
   !!          precomputed integer-time mappings. Values stay caller-owned and
   !!          are supplied to \ref execute or \ref execute_series.
   type, public :: resampler_t
+    !> \name Time axes and settings
+    !! @{
+
     type(time_t) :: source                         !< source time axis
     type(time_t) :: target                         !< target time axis
     integer(i4) :: support = ts_interval           !< \ref ts_instant or \ref ts_interval
     integer(i4) :: method = ts_mean                !< interval method
     integer(i4) :: interpolation = ts_nearest      !< instant interpolation method
     integer(i4) :: omp_min = 1024_i4               !< minimum target steps for 1D OpenMP execution
+    !> @}
+
+    !> \name Coordinates in common seconds
+    !! @{
+
     integer(i8), allocatable :: source_values(:)   !< source timestamps in common seconds
     integer(i8), allocatable :: target_values(:)   !< target timestamps in common seconds
     integer(i8), allocatable :: source_bounds(:, :) !< source bounds in common seconds
     integer(i8), allocatable :: target_bounds(:, :) !< target bounds in common seconds
+    !> @}
+
+    !> \name Precomputed mappings
+    !! @{
+
     integer(i4), allocatable :: left(:)            !< source index for instant interpolation
     real(dp), allocatable :: weight(:)             !< linear instant interpolation weight
     integer(i4), allocatable :: first(:)           !< first overlapping source interval per target
     integer(i4), allocatable :: last(:)            !< last overlapping source interval per target
+    !> @}
   contains
     procedure, public :: init => resampler_init
     procedure, public :: destroy => resampler_destroy
     procedure, private :: resampler_execute_1d
     procedure, private :: resampler_execute_2d
     procedure, public :: execute_series => resampler_execute_series
+    !> \brief Resample one series or a matrix of series along the configured time axes.
     generic, public :: execute => resampler_execute_1d, resampler_execute_2d
     procedure, private :: precompute_instant
     procedure, private :: precompute_interval
@@ -133,13 +146,14 @@ module mo_timeseries
 contains
 
   !> \brief Initialize a contiguous time axis from datetimes.
+  !! \private
   subroutine time_init(self, timeframe_start, timeframe_end, timestep, delta, timestamp, ref_time)
     class(time_t), intent(inout) :: self
     type(datetime), intent(in) :: timeframe_start !< start of first interval
     type(datetime), intent(in) :: timeframe_end !< end of final interval
-    integer(i4), optional, intent(in) :: timestep !< time-step indicator or positive hourly step (default: \ref daily)
+    integer(i4), optional, intent(in) :: timestep !< time-step indicator or positive hourly step (default: \ref mo_datetime::daily "daily")
     character(*), optional, intent(in) :: delta !< explicit unit, for example "hours" or "days"
-    integer(i4), optional, intent(in) :: timestamp !< timestamp location selector (default: \ref end_timestamp)
+    integer(i4), optional, intent(in) :: timestamp !< timestamp location selector (default: \ref mo_datetime::end_timestamp "end_timestamp")
     type(datetime), optional, intent(in) :: ref_time !< reference time, defaults to timeframe_start
 
     character(:), allocatable :: units_delta
@@ -185,7 +199,7 @@ contains
     class(time_t), intent(inout) :: self
     type(datetime), intent(in) :: timeframe_start !< first possible timestamp
     type(datetime), intent(in) :: timeframe_end !< final frame edge
-    integer(i4), optional, intent(in) :: timestep !< time-step indicator or positive hourly step (default: \ref daily)
+    integer(i4), optional, intent(in) :: timestep !< time-step indicator or positive hourly step (default: \ref mo_datetime::daily "daily")
     character(*), optional, intent(in) :: delta !< explicit unit, for example "hours" or "days"
     type(datetime), optional, intent(in) :: ref_time !< reference time, defaults to timeframe_start
     logical, optional, intent(in) :: include_start !< include timeframe_start as timestamp (default: true)
@@ -240,7 +254,7 @@ contains
     integer(i4), intent(in) :: values(:) !< CF time coordinate values
     character(*), intent(in) :: units !< CF time units
     integer(i4), optional, intent(in) :: bounds(:, :) !< optional bounds with shape (2,n_times)
-    integer(i4), optional, intent(in) :: timestamp !< timestamp location if bounds are inferred (default: \ref end_timestamp)
+    integer(i4), optional, intent(in) :: timestamp !< timestamp location if bounds are inferred (default: \ref mo_datetime::end_timestamp "end_timestamp")
     logical, optional, intent(in) :: infer_bounds !< infer bounds when bounds are omitted (default: false)
 
     if (size(values) < 1_i4) &
@@ -360,7 +374,7 @@ contains
   !> \brief Derive a contiguous axis over the same time frame with a new resolution.
   type(time_t) function time_resampled(self, timestep, delta, timestamp, ref_time, timeframe_start, timeframe_end) result(out)
     class(time_t), intent(in) :: self
-    integer(i4), optional, intent(in) :: timestep !< target time-step indicator or positive hourly step (default: \ref daily)
+    integer(i4), optional, intent(in) :: timestep !< target time-step indicator or positive hourly step (default: \ref mo_datetime::daily "daily")
     character(*), optional, intent(in) :: delta !< explicit target unit
     integer(i4), optional, intent(in) :: timestamp !< target timestamp selector (default: current axis timestamp)
     type(datetime), optional, intent(in) :: ref_time !< target reference time (default: current axis reference time)

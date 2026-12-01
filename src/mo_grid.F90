@@ -71,7 +71,6 @@ module mo_grid
   real(dp), parameter :: nearest_cell_rtol = 1.0e-12_dp
   real(dp), parameter :: nearest_cell_atol = 1.0e-6_dp ! metres
 
-  !> \class   grid_t
   !> \brief   2D grid description with data in xy order.
   !> \details This type represents uniform grids with data in xy order with strictly increasing or decreasing y-axis.
   !!          ASCII grid files have the opposite behavior: yx order, with decreasing y-axis.
@@ -80,61 +79,90 @@ module mo_grid
   !! \par Examples
   !! - \ref 01_regridding.f90 : \copybrief 01_regridding.f90
   type, public :: grid_t
+    !> \name Grid geometry
+    !! @{
+
     integer(i4) :: coordsys = cartesian !< Coordinate system for x and y. 0 -> Cartesian (default), 1 -> Spherical
     integer(i4) :: y_direction = top_down !< y-axis direction (either top_down (0, default) or bottom_up (1))
-    ! general domain information
     integer(i4) :: nx = 0_i4        !< size of x-axis (number of cols in ascii grid file)
     integer(i4) :: ny = 0_i4        !< size of y-axis (number of rows in ascii grid file)
     integer(i8) :: ncells = 0_i8    !< number of cells in mask
     real(dp) :: xllcorner = 0.0_dp  !< x coordinate of the lowerleft corner
     real(dp) :: yllcorner = 0.0_dp  !< y coordinate of the lowerleft corner
     real(dp) :: cellsize = 0.0_dp   !< cellsize x = cellsize y
-    real(dp), dimension(:), allocatable :: cell_area           !< area of the cell in sqare m, size (ncells)
-    real(dp), dimension(:, :), allocatable :: lat              !< 2d longitude array (auxiliary coordinate for X axis), size (nx,ny)
-    real(dp), dimension(:, :), allocatable :: lon              !< 2d latitude  array (auxiliary coordinate for Y axis), size (nx,ny)
-    real(dp), dimension(:, :), allocatable :: lat_vertices     !< latitude coordinates or the grid nodes, size (nx+1,ny+1)
-    real(dp), dimension(:, :), allocatable :: lon_vertices     !< longitude coordinates or the grid nodes, size (nx+1,ny+1)
+    real(dp), dimension(:), allocatable :: cell_area           !< cell area in square metres, size (ncells)
+    !> @}
+
+    !> \name Auxiliary coordinates
+    !! @{
+
+    real(dp), dimension(:, :), allocatable :: lat              !< cell centre latitudes, size (nx,ny)
+    real(dp), dimension(:, :), allocatable :: lon              !< cell centre longitudes, size (nx,ny)
+    real(dp), dimension(:, :), allocatable :: lat_vertices     !< grid vertex latitudes, size (nx+1,ny+1)
+    real(dp), dimension(:, :), allocatable :: lon_vertices     !< grid vertex longitudes, size (nx+1,ny+1)
+    !> @}
+
+    !> \name Mask and packed indexing
+    !! @{
+
     integer(i4), dimension(:, :), allocatable :: cell_ij       !< matrix IDs (i,j) per cell in mask, size (ncells, 2)
     logical, dimension(:, :), allocatable :: mask              !< the mask for valid cells in the original grid, size (nx,ny)
     integer(i8), dimension(:), allocatable :: mask_col_cnt     !< number of valid cells per column in mask, size (ny)
     integer(i8), dimension(:), allocatable :: mask_cum_col_cnt !< cumulative number of valid cells prior to mask column, size (ny)
+    !> @}
   contains
+    !> \name Initialization and grid I/O
+    !! @{
+
     procedure, public :: init => grid_init
     procedure, public :: destroy => grid_destroy
     procedure, public :: from_ascii_file => grid_from_ascii_file
     procedure, public :: to_ascii_file => grid_to_ascii_file
 #ifdef FORCES_WITH_NETCDF
-    procedure, private :: from_nc_dataset => grid_from_nc_dataset, from_nc_file => grid_from_nc_file
+    !> \brief Initialize the grid from a reference variable in a NetCDF file or open dataset.
     generic, public :: from_netcdf => from_nc_dataset, from_nc_file
-    procedure, private :: aux_from_nc_dataset => grid_aux_from_nc_dataset, aux_from_nc_file => grid_aux_from_nc_file
+    !> \brief Read auxiliary latitude and longitude coordinates from a NetCDF file or open dataset.
     generic, public :: aux_from_netcdf => aux_from_nc_dataset, aux_from_nc_file
-    procedure, private :: to_nc_dataset => grid_to_nc_dataset, to_nc_file => grid_to_nc_file
+    !> \brief Write grid coordinates to a NetCDF file or open dataset.
     generic, public :: to_netcdf => to_nc_dataset, to_nc_file
-    procedure, private :: to_restart_dataset => grid_to_restart_dataset, to_restart_file => grid_to_restart_file
+    !> \brief Write grid geometry and mask to a restart file or open dataset.
     generic, public :: to_restart => to_restart_dataset, to_restart_file
-    procedure, private :: from_restart_dataset => grid_from_restart_dataset, from_restart_file => grid_from_restart_file
+    !> \brief Restore grid geometry and mask from a restart file or open dataset.
     generic, public :: from_restart => from_restart_dataset, from_restart_file
 #endif
+    !> @}
+
+    !> \name Extent, indexing, and spatial queries
+    !! @{
+
     procedure, public :: extent => grid_extent
     procedure, public :: total_area => grid_total_area
     procedure, public :: id_matrix => grid_id_matrix
     procedure, public :: gen_id_matrix => grid_gen_id_matrix
     procedure, public :: gen_id_map => grid_gen_id_map
     procedure, public :: cell_id => grid_cell_id
-    procedure, private :: closest_cell_id_scalar => grid_closest_cell_id_scalar
-    procedure, private :: closest_cell_id_batch => grid_closest_cell_id_batch
+    !> \brief Find the nearest active cell for one coordinate pair or a batch of pairs.
     generic, public :: closest_cell_id => closest_cell_id_scalar, closest_cell_id_batch
     procedure, public :: closest_cell_id_by_axes => grid_closest_cell_id_by_axes
     procedure, public :: build_spatial_index => grid_build_spatial_index
     procedure, public :: border_mask => grid_border_mask
     procedure, public :: connected_mask => grid_connected_mask
     procedure, public :: polygon_mask => grid_polygon_mask
+    !> @}
+
+    !> \name Coordinates and grid transformation
+    !! @{
+
     procedure, public :: copy_to => grid_copy_to
     procedure, public :: fill_ids => grid_fill_ids
     procedure, public :: in_cell => grid_in_cell
+    !> \brief Return the regular-grid x coordinate of a column centre.
     procedure, public :: x_center => grid_x_center
+    !> \brief Return the regular-grid y coordinate of a row centre.
     procedure, public :: y_center => grid_y_center
+    !> \brief Wrap a longitude to within 180 degrees of the grid midpoint.
     procedure, public :: normalize_longitude_near_domain => grid_normalize_longitude_near_domain
+    !> \brief Map a longitude to the grid's convention, preserving the upper seam of periodic grids.
     procedure, public :: map_longitude_for_domain => grid_map_longitude_for_domain
     procedure, public :: x_axis => grid_x_axis
     procedure, public :: y_axis => grid_y_axis
@@ -147,13 +175,16 @@ module mo_grid
     procedure, public :: estimate_aux_vertices => grid_estimate_aux_vertices
     procedure, public :: lat_bounds => grid_lat_bounds
     procedure, public :: lon_bounds => grid_lon_bounds
+    !> @}
+
+    !> \name Masks, area, and alignment
+    !! @{
+
     procedure, public :: has_mask => grid_has_mask
     procedure, public :: any_missing => grid_any_missing
     procedure, public :: is_matching => grid_is_matching
     procedure, public :: get_offset => grid_get_offset
     procedure, public :: mask_extent => grid_mask_extent
-    procedure, private :: mask_bounds => grid_mask_bounds
-    procedure, private :: derivation_offset => grid_derivation_offset
     procedure, public :: uncovered_mask => grid_uncovered_mask
     procedure, public :: unfilled_mask => grid_unfilled_mask
     procedure, public :: check_is_covered_by => grid_check_is_covered_by
@@ -165,6 +196,51 @@ module mo_grid
     procedure, public :: calculate_cell_ids => grid_calculate_cell_ids
     procedure, public :: calculate_cell_area => grid_calculate_cell_area
     procedure, public :: is_periodic => grid_is_periodic
+    !> @}
+
+    !> \name Grid derivation
+    !! @{
+
+    procedure, public :: derive_coarse_grid => grid_derive_coarse_grid
+    procedure, public :: derive_fine_grid => grid_derive_fine_grid
+    procedure, public :: gen_coarse_grid => grid_gen_coarse_grid
+    procedure, public :: gen_fine_grid => grid_gen_fine_grid
+    procedure, public :: derive_grid => grid_derive_grid
+    procedure, public :: gen_grid => grid_gen_grid
+    !> @}
+
+    !> \name Reading, packing, and unpacking values
+    !! Active cells are packed in Fortran array order, with x varying fastest.
+    !! The packing and unpacking operations support `real(sp)`, `real(dp)`,
+    !! `integer(i1)`, `integer(i2)`, `integer(i4)`, `integer(i8)`, and default `logical` data.
+    !! @{
+
+    !> \brief Read ASCII grid values into a double-precision or 32-bit integer array.
+    generic, public :: read_data => read_data_dp, read_data_i4
+    !> \brief Return active cells from a full `(nx, ny)` array as a packed vector.
+    generic, public :: pack =>        pack_data_sp, pack_data_dp, &
+                                      pack_data_i1, pack_data_i2, pack_data_i4, pack_data_i8, pack_data_lgt
+    !> \brief Return a full `(nx, ny)` array from a packed vector.
+    !! Inactive cells receive the kind-specific missing value or `.false.` for logical data.
+    generic, public :: unpack =>      unpack_data_sp, unpack_data_dp, &
+                                      unpack_data_i1, unpack_data_i2, unpack_data_i4, unpack_data_i8, unpack_data_lgt
+    !> \brief Pack active cells into a caller-provided vector of length `ncells`.
+    generic, public :: pack_into =>   pack_into_sp, pack_into_dp, &
+                                      pack_into_i1, pack_into_i2, pack_into_i4, pack_into_i8, pack_into_lgt
+    ! Doxygen 1.18 attributes calls in private module routines to this generic.
+    !> \brief Unpack active cells into a caller-provided `(nx, ny)` array.
+    !! Inactive cells receive the kind-specific missing value or `.false.` for logical data.
+    !! \hidecallgraph
+    !! \hiderefs
+    generic, public :: unpack_into => unpack_into_sp, unpack_into_dp, &
+                                      unpack_into_i1, unpack_into_i2, unpack_into_i4, unpack_into_i8, unpack_into_lgt
+    !> @}
+
+    ! Private bindings
+    procedure, private :: closest_cell_id_scalar => grid_closest_cell_id_scalar
+    procedure, private :: closest_cell_id_batch => grid_closest_cell_id_batch
+    procedure, private :: mask_bounds => grid_mask_bounds
+    procedure, private :: derivation_offset => grid_derivation_offset
     procedure, private :: closest_cell_id_aux_scalar => grid_closest_cell_id_aux_scalar
     procedure, private :: closest_cell_id_regular_scalar => grid_closest_cell_id_regular_scalar
     procedure, private :: closest_cell_id_aux_lonlat => grid_closest_cell_id_aux_lonlat
@@ -176,14 +252,7 @@ module mo_grid
     procedure, private :: row_lower_bound => grid_row_lower_bound
     procedure, private :: cartesian_cell_metric => grid_cartesian_cell_metric
     procedure, private :: spherical_cell_metric => grid_spherical_cell_metric
-    procedure, public :: derive_coarse_grid => grid_derive_coarse_grid
-    procedure, public :: derive_fine_grid => grid_derive_fine_grid
-    procedure, public :: gen_coarse_grid => grid_gen_coarse_grid
-    procedure, public :: gen_fine_grid => grid_gen_fine_grid
-    procedure, public :: derive_grid => grid_derive_grid
-    procedure, public :: gen_grid => grid_gen_grid
     procedure, private :: read_data_dp => grid_read_data_dp, read_data_i4 => grid_read_data_i4
-    generic, public :: read_data => read_data_dp, read_data_i4
     procedure, private :: check_shape => grid_check_shape
     procedure, private :: check_shape_packed => grid_check_shape_packed
     procedure, private :: pack_data_sp => grid_pack_data_sp, pack_data_dp => grid_pack_data_dp, &
@@ -202,14 +271,14 @@ module mo_grid
                           unpack_into_i1 => grid_unpack_into_i1, unpack_into_i2 => grid_unpack_into_i2, &
                           unpack_into_i4 => grid_unpack_into_i4, unpack_into_i8 => grid_unpack_into_i8, &
                           unpack_into_lgt => grid_unpack_into_lgt
-    generic, public :: pack =>        pack_data_sp, pack_data_dp, &
-                                      pack_data_i1, pack_data_i2, pack_data_i4, pack_data_i8, pack_data_lgt
-    generic, public :: unpack =>      unpack_data_sp, unpack_data_dp, &
-                                      unpack_data_i1, unpack_data_i2, unpack_data_i4, unpack_data_i8, unpack_data_lgt
-    generic, public :: pack_into =>   pack_into_sp, pack_into_dp, &
-                                      pack_into_i1, pack_into_i2, pack_into_i4, pack_into_i8, pack_into_lgt
-    generic, public :: unpack_into => unpack_into_sp, unpack_into_dp, &
-                                      unpack_into_i1, unpack_into_i2, unpack_into_i4, unpack_into_i8, unpack_into_lgt
+
+#ifdef FORCES_WITH_NETCDF
+    procedure, private :: from_nc_dataset => grid_from_nc_dataset, from_nc_file => grid_from_nc_file
+    procedure, private :: aux_from_nc_dataset => grid_aux_from_nc_dataset, aux_from_nc_file => grid_aux_from_nc_file
+    procedure, private :: to_nc_dataset => grid_to_nc_dataset, to_nc_file => grid_to_nc_file
+    procedure, private :: to_restart_dataset => grid_to_restart_dataset, to_restart_file => grid_to_restart_file
+    procedure, private :: from_restart_dataset => grid_from_restart_dataset, from_restart_file => grid_from_restart_file
+#endif
   end type grid_t
 
 contains
@@ -217,6 +286,7 @@ contains
   ! ------------------------------------------------------------------
 
   !> \brief Release grid data and reset its geometry.
+  !! \private
   subroutine grid_destroy(this)
     class(grid_t), intent(inout) :: this
 
@@ -2153,7 +2223,7 @@ contains
   pure real(dp) function grid_x_center(this, i) result(x_center)
     implicit none
     class(grid_t), intent(in) :: this
-    integer(i4), intent(in) :: i
+    integer(i4), intent(in) :: i !< One-based column index.
 
     x_center = (real(i, dp) - 0.5_dp) * this%cellsize + this%xllcorner
   end function grid_x_center
@@ -2161,7 +2231,7 @@ contains
   pure real(dp) function grid_y_center(this, j) result(y_center)
     implicit none
     class(grid_t), intent(in) :: this
-    integer(i4), intent(in) :: j
+    integer(i4), intent(in) :: j !< One-based row index in the grid's y orientation.
 
     select case (this%y_direction)
       case (bottom_up)
@@ -2176,7 +2246,7 @@ contains
   pure real(dp) function grid_normalize_longitude_near_domain(this, x_raw) result(x_norm)
     implicit none
     class(grid_t), intent(in) :: this
-    real(dp), intent(in) :: x_raw
+    real(dp), intent(in) :: x_raw !< Longitude in degrees, in any wrap convention.
 
     real(dp) :: x_center
 
@@ -2187,7 +2257,7 @@ contains
   pure real(dp) function grid_map_longitude_for_domain(this, x_raw) result(x_map)
     implicit none
     class(grid_t), intent(in) :: this
-    real(dp), intent(in) :: x_raw
+    real(dp), intent(in) :: x_raw !< Longitude in degrees. Positive turns from the lower seam map to the upper seam.
 
     real(dp) :: x_delta, x_upper
     integer(i8) :: nturn
@@ -2802,7 +2872,7 @@ contains
   !> \brief Coarse-grid lower-left displacement relative to this fine grid, in fine cells.
   function grid_get_offset(this, coarse_grid, tol) result(offset)
     class(grid_t), intent(in) :: this
-    type(grid_t), intent(in) :: coarse_grid
+    type(grid_t), intent(in) :: coarse_grid !< Grid whose lower-left offset is measured.
     real(dp), optional, intent(in) :: tol !< Alignment tolerance in fine cells and resolution-ratio tolerance.
     integer(i4) :: offset(2)
 
@@ -2965,9 +3035,9 @@ contains
   !> \date Mar 2024
   subroutine grid_check_is_covered_by(this, coarse_grid, tol, check_mask)
     class(grid_t), intent(in) :: this !< Fine grid whose active cells require coverage.
-    type(grid_t), intent(in) :: coarse_grid
-    real(dp), optional, intent(in) :: tol
-    logical, optional, intent(in) :: check_mask
+    type(grid_t), intent(in) :: coarse_grid !< Coarse grid that must cover the active fine cells.
+    real(dp), optional, intent(in) :: tol !< Alignment and resolution-ratio tolerance.
+    logical, optional, intent(in) :: check_mask !< Require covering coarse cells to be active (default true).
     integer(i4) :: factor, offset(2), ic, jc
     integer(i8) :: k
     logical :: check_mask_, outside_extent, outside_mask
@@ -3018,9 +3088,9 @@ contains
   !> \date Mar 2024
   subroutine grid_check_is_filled_by(this, fine_grid, tol, check_mask)
     class(grid_t), intent(in) :: this !< Coarse grid whose active cells require fine overlap.
-    type(grid_t), intent(in) :: fine_grid
-    real(dp), optional, intent(in) :: tol
-    logical, optional, intent(in) :: check_mask
+    type(grid_t), intent(in) :: fine_grid !< Fine grid that must overlap each active coarse cell.
+    real(dp), optional, intent(in) :: tol !< Alignment and resolution-ratio tolerance.
+    logical, optional, intent(in) :: check_mask !< Require at least one overlapping active fine cell (default true).
     integer(i4) :: factor, offset(2), i_lb, i_ub, j_lb, j_ub
     integer(i8) :: k
     logical :: check_mask_, outside_extent, outside_mask
@@ -3088,9 +3158,7 @@ contains
   ! ------------------------------------------------------------------
 
   !> \brief   calculate grid properties regarding cell ids
-  !> \details following tasks are performed:
-  !!          -  cell ids & numbering
-  !!          -  storage of cell cordinates (row and coloum id)
+  !> \details Assign packed cell IDs and store each active cell's x and y indices.
   !> \authors Rohini Kumar
   !> \date Jan 2013
   !> \changelog
@@ -3157,8 +3225,7 @@ contains
   ! ------------------------------------------------------------------
 
   !> \brief estimate cell area
-  !> \details following tasks are performed:
-  !!          - estimate cell area based on coordinate system
+  !> \details Calculate each active cell's area in the grid's coordinate system.
   !> \authors Rohini Kumar
   !> \date Jan 2013
   !> \changelog

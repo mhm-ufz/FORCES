@@ -31,7 +31,6 @@ module mo_spatial_index
   integer(i8), parameter :: build_task_min_n = 16384_i8
   integer(i4), parameter :: build_task_max_depth = 4_i4
 
-  !> \class spatial_index_t
   !> \brief Exact transient KD-tree index for nearest-neighbor queries.
   !> \details The index stores coordinates column-wise in the implicit KD-tree
   !! layout used during search. Cartesian indices keep the original point
@@ -57,6 +56,7 @@ module mo_spatial_index
 contains
 
   !> \brief Release all allocated storage and reset the index to Cartesian empty state.
+  !! \private
   subroutine spatial_index_clear(this)
     class(spatial_index_t), intent(inout) :: this
 

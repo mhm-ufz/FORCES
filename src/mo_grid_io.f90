@@ -50,7 +50,6 @@ module mo_grid_io
 
   private
 
-  !> \class scratch_t
   !> \brief Reusable full-grid output scratch buffers.
   type scratch_t
     real(sp), allocatable :: data_sp(:,:) !< reusable full-grid scratch for sp writes
@@ -61,7 +60,6 @@ module mo_grid_io
     integer(i8), allocatable :: data_i8(:,:) !< reusable full-grid scratch for i8 writes
   end type scratch_t
 
-  !> \class output_variable
   !> \brief netcdf output variable container for a 2D variable
   type, extends(var) :: output_variable
     type(NcVariable) :: nc                           !< nc variable which contains the variable
@@ -87,16 +85,17 @@ module mo_grid_io
     procedure, public :: init => out_var_init
     procedure, private :: out_var_update_sp, out_var_update_dp, out_var_update_i1, out_var_update_i2, out_var_update_i4,&
         & out_var_update_i8
+    !> \brief Copy packed cell values into this variable's output buffer.
     generic, public :: update => out_var_update_sp, out_var_update_dp, out_var_update_i1, out_var_update_i2, out_var_update_i4,&
         & out_var_update_i8
     procedure, private :: out_var_update_layered_sp, out_var_update_layered_dp, out_var_update_layered_i1,&
         & out_var_update_layered_i2, out_var_update_layered_i4, out_var_update_layered_i8
+    !> \brief Copy packed cell-by-layer values into this variable's output buffer.
     generic, public :: update_layered => out_var_update_layered_sp, out_var_update_layered_dp, out_var_update_layered_i1,&
         & out_var_update_layered_i2, out_var_update_layered_i4, out_var_update_layered_i8
     procedure, public :: write => out_var_write
   end type output_variable
 
-  !> \class input_variable
   !> \brief netcdf input variable container for a 2D variable
   type, extends(var) :: input_variable
     type(NcVariable) :: nc                     !< nc variable which contains the variable
@@ -109,73 +108,104 @@ module mo_grid_io
     procedure, private :: in_var_read_sp, in_var_read_dp, in_var_read_i1, in_var_read_i2, in_var_read_i4, in_var_read_i8
     procedure, private :: in_var_read_layered_sp, in_var_read_layered_dp, in_var_read_layered_i1, in_var_read_layered_i2,&
         & in_var_read_layered_i4, in_var_read_layered_i8
+    !> \brief Read an unpacked grid field into an existing array.
     generic, public :: read => in_var_read_sp, in_var_read_dp, in_var_read_i1, in_var_read_i2, in_var_read_i4, in_var_read_i8
+    !> \brief Read an unpacked layered grid field into an existing array.
     generic, public :: read_layered => in_var_read_layered_sp, in_var_read_layered_dp, in_var_read_layered_i1,&
         & in_var_read_layered_i2, in_var_read_layered_i4, in_var_read_layered_i8
     procedure, private :: in_var_read_chunk_sp, in_var_read_chunk_dp, in_var_read_chunk_i1, in_var_read_chunk_i2,&
         & in_var_read_chunk_i4, in_var_read_chunk_i8
     procedure, private :: in_var_read_chunk_layered_sp, in_var_read_chunk_layered_dp, in_var_read_chunk_layered_i1,&
         & in_var_read_chunk_layered_i2, in_var_read_chunk_layered_i4, in_var_read_chunk_layered_i8
+    !> \brief Read consecutive records of an unpacked grid field.
     generic, public :: read_chunk => in_var_read_chunk_sp, in_var_read_chunk_dp, in_var_read_chunk_i1, in_var_read_chunk_i2,&
         & in_var_read_chunk_i4, in_var_read_chunk_i8
+    !> \brief Read consecutive records of an unpacked layered grid field.
     generic, public :: read_chunk_layered => in_var_read_chunk_layered_sp, in_var_read_chunk_layered_dp,&
         & in_var_read_chunk_layered_i1, in_var_read_chunk_layered_i2, in_var_read_chunk_layered_i4, in_var_read_chunk_layered_i8
   end type input_variable
 
-  !> \class output_dataset
   !> \brief netcdf output dataset handler for gridded data
   !> \details Output dataset handler for static and temporal data.
   !! \par Examples
   !! - \ref 02_nc_output.f90 : \copybrief 02_nc_output.f90
   type output_dataset
+    !> \name Grid and dataset
+    !! @{
+
     type(grid_t), pointer :: grid => null()       !< horizontal grid the data is defined on
     character(:), allocatable :: path             !< path to the NetCDF file
     type(NcDataset) :: nc                         !< NcDataset to write
     type(output_variable), allocatable :: vars(:) !< store all created (dynamic) variables
     integer(i4) :: nvars                          !< number of variables
     logical :: static                             !< only static variables (without time dimension)
+    !> @}
+
+    !> \name Output time axis
+    !! @{
+
     integer(i4) :: counter = 0_i4                 !< count written time steps
     type(datetime) :: previous_time               !< previous time steps for bounds
     type(datetime) :: start_time                  !< start time for writeout time frame
     type(datetime) :: ref_time                    !< reference time for time units
     type(timedelta) :: delta                      !< time step in time units definition
     integer(i4) :: timestamp = end_timestamp      !< time stamp reference (0: begin, 1: center, 2: end of time interval)
+    !> @}
+
+    !> \name Storage settings and buffers
+    !! @{
+
     integer(i4) :: deflate_level = 6_i4           !< deflate level for compression
     integer(i4) :: cache_size = 0_i4              !< optional netcdf variable cache size in MB (0: netcdf default)
     logical :: static_contiguous = .false.        !< write static variables as contiguous (only when cache_size is set)
     type(scratch_t) :: scratch                    !< shared reusable full-grid output scratch buffers
+    !> @}
+
+    !> \name Vertical axis
+    !! @{
+
     logical :: has_layer = .false.                !< dataset includes vertical layers
     integer(i4) :: nlayers = 0_i4                 !< number of layers in dataset
     logical :: positive_up = .false.              !< indicates upwards as positive direction for layers
     real(dp), allocatable :: layer(:)             !< reference depth/height per layer
     real(dp), allocatable :: layer_vertices(:)    !< layer bounds
+    !> @}
   contains
     procedure, public :: init => output_init
     procedure, private :: define_z_axis => output_define_z_axis
     procedure, private :: output_update_sp, output_update_dp, output_update_i1, output_update_i2, output_update_i4,&
         & output_update_i8, output_update_id_sp, output_update_id_dp, output_update_id_i1, output_update_id_i2,&
         & output_update_id_i4, output_update_id_i8
+    !> \name Updating and writing values
+    !! @{
+
+    !> \brief Update a buffered grid variable selected by name or variable index.
     generic, public :: update => output_update_sp, output_update_dp, output_update_i1, output_update_i2, output_update_i4,&
         & output_update_i8, output_update_id_sp, output_update_id_dp, output_update_id_i1, output_update_id_i2,&
         & output_update_id_i4, output_update_id_i8
     procedure, private :: output_update_layered_sp, output_update_layered_dp, output_update_layered_i1, output_update_layered_i2,&
         & output_update_layered_i4, output_update_layered_i8, output_update_layered_id_sp, output_update_layered_id_dp,&
         & output_update_layered_id_i1, output_update_layered_id_i2, output_update_layered_id_i4, output_update_layered_id_i8
+    !> \brief Update a buffered layered grid variable selected by name or variable index.
     generic, public :: update_layered => output_update_layered_sp, output_update_layered_dp, output_update_layered_i1,&
         & output_update_layered_i2, output_update_layered_i4, output_update_layered_i8, output_update_layered_id_sp,&
         & output_update_layered_id_dp, output_update_layered_id_i1, output_update_layered_id_i2, output_update_layered_id_i4,&
         & output_update_layered_id_i8
     procedure, public :: write => output_write
     procedure, public :: write_static => output_write_static
+    !> @}
+
     procedure, public :: meta => output_meta
     procedure, public :: var_index => output_var_index
     procedure, public :: close => output_close
   end type output_dataset
 
-  !> \class input_dataset
   !> \brief netcdf input dataset handler for gridded data
   !> \details Input dataset handler for static and temporal data.
   type input_dataset
+    !> \name Grid and dataset
+    !! @{
+
     type(grid_t), pointer :: grid => null()       !< horizontal grid the data is defined on
     character(:), allocatable :: path             !< path to the NetCDF file
     type(NcDataset) :: nc                         !< NcDataset to write
@@ -183,6 +213,11 @@ module mo_grid_io
     integer(i4) :: nvars                          !< number of variables
     logical :: static                             !< only static variables (without time dimension)
     logical :: flip_y                             !< whether to flip arrays along y-direction
+    !> @}
+
+    !> \name Input time axis
+    !! @{
+
     type(datetime) :: start_time                  !< start time of time frame in the file
     type(datetime) :: ref_time                    !< reference time for time units
     type(timedelta) :: delta                      !< time step in time units definition
@@ -193,11 +228,17 @@ module mo_grid_io
     integer(i4), allocatable :: t_bounds(:)       !< time axis bound values
     character(:), allocatable :: time_units       !< CF time units string
     type(datetime), allocatable :: times(:)       !< times for ends of time spans
+    !> @}
+
+    !> \name Vertical axis
+    !! @{
+
     logical :: has_layer = .false.                !< dataset includes vertical layers
     integer(i4) :: nlayers = 0_i4                 !< number of layers in dataset
     logical :: positive_up = .false.              !< indicates upwards as positive direction for layers
     real(dp), allocatable :: layer(:)             !< reference depth/height per layer
     real(dp), allocatable :: layer_vertices(:)    !< layer bounds
+    !> @}
   contains
     procedure, public :: init => input_init
     procedure, private :: define_layers => input_define_layers
@@ -207,6 +248,10 @@ module mo_grid_io
         & input_read_matrix_i4, input_read_matrix_i8, input_read_pack_id_sp, input_read_pack_id_dp, input_read_pack_id_i1,&
         & input_read_pack_id_i2, input_read_pack_id_i4, input_read_pack_id_i8, input_read_matrix_id_sp, input_read_matrix_id_dp,&
         & input_read_matrix_id_i1, input_read_matrix_id_i2, input_read_matrix_id_i4, input_read_matrix_id_i8
+    !> \name Reading a single record
+    !! @{
+
+    !> \brief Read a grid field by name or index, as a packed vector or full grid.
     generic, public :: read => input_read_pack_sp, input_read_pack_dp, input_read_pack_i1, input_read_pack_i2, input_read_pack_i4,&
         & input_read_pack_i8, input_read_matrix_sp, input_read_matrix_dp, input_read_matrix_i1, input_read_matrix_i2,&
         & input_read_matrix_i4, input_read_matrix_i8, input_read_pack_id_sp, input_read_pack_id_dp, input_read_pack_id_i1,&
@@ -220,6 +265,7 @@ module mo_grid_io
         & input_read_pack_layered_id_i8, input_read_matrix_layered_id_sp, input_read_matrix_layered_id_dp,&
         & input_read_matrix_layered_id_i1, input_read_matrix_layered_id_i2, input_read_matrix_layered_id_i4,&
         & input_read_matrix_layered_id_i8
+    !> \brief Read a layered grid field by name or index, as packed columns or a full grid.
     generic, public :: read_layered => input_read_pack_layered_sp, input_read_pack_layered_dp, input_read_pack_layered_i1,&
         & input_read_pack_layered_i2, input_read_pack_layered_i4, input_read_pack_layered_i8, input_read_matrix_layered_sp,&
         & input_read_matrix_layered_dp, input_read_matrix_layered_i1, input_read_matrix_layered_i2, input_read_matrix_layered_i4,&
@@ -228,6 +274,8 @@ module mo_grid_io
         & input_read_pack_layered_id_i8, input_read_matrix_layered_id_sp, input_read_matrix_layered_id_dp,&
         & input_read_matrix_layered_id_i1, input_read_matrix_layered_id_i2, input_read_matrix_layered_id_i4,&
         & input_read_matrix_layered_id_i8
+    !> @}
+
     ! read_chunk
     procedure, private :: input_read_chunk_pack_sp, input_read_chunk_pack_dp, input_read_chunk_pack_i1, input_read_chunk_pack_i2,&
         & input_read_chunk_pack_i4, input_read_chunk_pack_i8, input_read_chunk_matrix_sp, input_read_chunk_matrix_dp,&
@@ -235,6 +283,10 @@ module mo_grid_io
         & input_read_chunk_pack_id_sp, input_read_chunk_pack_id_dp, input_read_chunk_pack_id_i1, input_read_chunk_pack_id_i2,&
         & input_read_chunk_pack_id_i4, input_read_chunk_pack_id_i8, input_read_chunk_matrix_id_sp, input_read_chunk_matrix_id_dp,&
         & input_read_chunk_matrix_id_i1, input_read_chunk_matrix_id_i2, input_read_chunk_matrix_id_i4, input_read_chunk_matrix_id_i8
+    !> \name Reading consecutive records
+    !! @{
+
+    !> \brief Read a grid field over a time interval and optionally return the selected timestamps.
     generic, public :: read_chunk => input_read_chunk_pack_sp, input_read_chunk_pack_dp, input_read_chunk_pack_i1,&
         & input_read_chunk_pack_i2, input_read_chunk_pack_i4, input_read_chunk_pack_i8, input_read_chunk_matrix_sp,&
         & input_read_chunk_matrix_dp, input_read_chunk_matrix_i1, input_read_chunk_matrix_i2, input_read_chunk_matrix_i4,&
@@ -250,6 +302,7 @@ module mo_grid_io
         & input_read_chunk_pack_layered_id_i2, input_read_chunk_pack_layered_id_i4, input_read_chunk_pack_layered_id_i8,&
         & input_read_chunk_matrix_layered_id_sp, input_read_chunk_matrix_layered_id_dp, input_read_chunk_matrix_layered_id_i1,&
         & input_read_chunk_matrix_layered_id_i2, input_read_chunk_matrix_layered_id_i4, input_read_chunk_matrix_layered_id_i8
+    !> \brief Read a layered grid field over a time interval and optionally return the selected timestamps.
     generic, public :: read_chunk_layered => input_read_chunk_pack_layered_sp, input_read_chunk_pack_layered_dp,&
         & input_read_chunk_pack_layered_i1, input_read_chunk_pack_layered_i2, input_read_chunk_pack_layered_i4,&
         & input_read_chunk_pack_layered_i8, input_read_chunk_matrix_layered_sp, input_read_chunk_matrix_layered_dp,&
@@ -268,6 +321,7 @@ module mo_grid_io
         & input_read_chunk_by_ids_pack_id_i2, input_read_chunk_by_ids_pack_id_i4, input_read_chunk_by_ids_pack_id_i8,&
         & input_read_chunk_by_ids_matrix_id_sp, input_read_chunk_by_ids_matrix_id_dp, input_read_chunk_by_ids_matrix_id_i1,&
         & input_read_chunk_by_ids_matrix_id_i2, input_read_chunk_by_ids_matrix_id_i4, input_read_chunk_by_ids_matrix_id_i8
+    !> \brief Read consecutive records by starting record index and record count.
     generic, public :: read_chunk_by_ids => input_read_chunk_by_ids_pack_sp, input_read_chunk_by_ids_pack_dp,&
         & input_read_chunk_by_ids_pack_i1, input_read_chunk_by_ids_pack_i2, input_read_chunk_by_ids_pack_i4,&
         & input_read_chunk_by_ids_pack_i8, input_read_chunk_by_ids_matrix_sp, input_read_chunk_by_ids_matrix_dp,&
@@ -289,6 +343,7 @@ module mo_grid_io
         & input_read_chunk_by_ids_matrix_layered_id_sp, input_read_chunk_by_ids_matrix_layered_id_dp,&
         & input_read_chunk_by_ids_matrix_layered_id_i1, input_read_chunk_by_ids_matrix_layered_id_i2,&
         & input_read_chunk_by_ids_matrix_layered_id_i4, input_read_chunk_by_ids_matrix_layered_id_i8
+    !> \brief Read consecutive layered records by starting record index and record count.
     generic, public :: read_chunk_by_ids_layered => input_read_chunk_by_ids_pack_layered_sp,&
         & input_read_chunk_by_ids_pack_layered_dp, input_read_chunk_by_ids_pack_layered_i1,&
         & input_read_chunk_by_ids_pack_layered_i2, input_read_chunk_by_ids_pack_layered_i4,&
@@ -302,6 +357,8 @@ module mo_grid_io
         & input_read_chunk_by_ids_matrix_layered_id_dp, input_read_chunk_by_ids_matrix_layered_id_i1,&
         & input_read_chunk_by_ids_matrix_layered_id_i2, input_read_chunk_by_ids_matrix_layered_id_i4,&
         & input_read_chunk_by_ids_matrix_layered_id_i8
+    !> @}
+
     ! others
     procedure, public :: var_index => input_var_index
     procedure, public :: time_index => input_time_index
