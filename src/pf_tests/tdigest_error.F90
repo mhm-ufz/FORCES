@@ -47,7 +47,7 @@ program tdigest_error
       call restore_invalid_checkpoint(trim(scenario))
     case ("endpoint_weights")
       call restore_invalid_checkpoint(trim(scenario))
-    case ("orientation", "mask", "packed_order", "dimension_order", "packed_offsets", "write_axes")
+    case ("orientation", "mask", "mask_extra_id", "packed_order", "dimension_order", "packed_offsets", "write_axes")
       call check_invalid_grid(trim(scenario))
 #endif
     case default
@@ -103,6 +103,7 @@ contains
     character(*), intent(in) :: test_case
     logical, parameter :: original_mask(2,2) = reshape([.true., .false., .true., .true.], [2,2])
     logical, parameter :: other_mask(2,2) = reshape([.false., .true., .true., .true.], [2,2])
+    logical, parameter :: mask_without_zero_id(2,2) = reshape([.true., .false., .false., .true.], [2,2])
     type(grid_t), target :: original_grid, other
     type(tdigest_grid_t) :: initial, restored
     type(NcDataset) :: nc
@@ -138,6 +139,8 @@ contains
         call other%init(nx=2_i4, ny=2_i4, cellsize=1.0_dp, y_direction=top_down, mask=original_mask)
       case ("mask")
         call other%init(nx=2_i4, ny=2_i4, cellsize=1.0_dp, y_direction=bottom_up, mask=other_mask)
+      case ("mask_extra_id")
+        call other%init(nx=2_i4, ny=2_i4, cellsize=1.0_dp, y_direction=bottom_up, mask=mask_without_zero_id)
       case ("packed_order")
         cell = other%cell_ij(1,:)
         other%cell_ij(1,:) = other%cell_ij(2,:)

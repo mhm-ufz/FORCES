@@ -96,6 +96,7 @@ if(PFUNIT_FOUND)
         "legacy|unsupported backend or schema"
         "orientation|restart grid orientation differs"
         "mask|digest map mask differs from grid"
+        "mask_extra_id|digest map mask differs from grid"
         "packed_order|invalid packed cell order"
         "dimension_order|wrong restart dimension order"
         "packed_offsets|invalid grid packed offsets"

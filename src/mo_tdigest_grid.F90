@@ -517,15 +517,49 @@ contains
     end if
     call check_grid_packing(grid)
     call check_grid_axes(nc, grid, dims(1), dims(2))
-    if (.not.allocated(map)) then
-      call var%getData(map)
-      if (any((map /= nodata_i4) .neqv. grid%mask)) call error_message("tdigest_grid: digest map mask differs from grid")
-    end if
     allocate(this%cell_to_digest(grid%ncells))
-    call grid%pack_into(map, this%cell_to_digest)
+    if (allocated(map)) then
+      call grid%pack_into(map, this%cell_to_digest)
+    else
+      call var%getData(map)
+      call pack_checked_digest_map(grid, map, this%cell_to_digest)
+    end if
     call read_tdigests(nc, this%digests, prefix="")
     call this%bind_grid(grid)
   end subroutine tdgrid_from_restart_dataset
+
+  !> \brief Pack the restart map while checking its fill pattern against the grid mask.
+  subroutine pack_checked_digest_map(grid, map, packed)
+    type(grid_t), intent(in) :: grid !< Grid with validated packing offsets.
+    integer(i4), intent(in) :: map(:,:) !< Restart digest IDs in grid order, with nodata_i4 marking masked cells.
+    integer(i4), intent(out) :: packed(:) !< Digest IDs in packed cell order, sized to grid%ncells.
+    integer(i4) :: i, j, id
+    integer(i8) :: k
+    logical :: mask_mismatch, skip_row
+
+    mask_mismatch = .false.
+    !$omp parallel do default(none) shared(grid, map, packed, mask_mismatch) private(i, id, k, skip_row) schedule(static)
+    do j = 1_i4, grid%ny
+      ! Skip the remaining rows once any worker finds a mismatch.
+      !$omp atomic read
+      skip_row = mask_mismatch
+      if (skip_row) cycle
+      k = grid%mask_cum_col_cnt(j)
+      do i = 1_i4, grid%nx
+        id = map(i,j)
+        if ((id /= nodata_i4) .neqv. grid%mask(i,j)) then
+          !$omp atomic write
+          mask_mismatch = .true.
+          exit
+        end if
+        if (id == nodata_i4) cycle
+        k = k + 1_i8
+        packed(k) = id
+      end do
+    end do
+    !$omp end parallel do
+    if (mask_mismatch) call error_message("tdigest_grid: digest map mask differs from grid")
+  end subroutine pack_checked_digest_map
 
   !> \brief Match the grid geometry and orientation to the supplied coordinate axes.
   subroutine check_grid_axes(nc, grid, xdim, ydim)
