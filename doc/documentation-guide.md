@@ -61,7 +61,9 @@ section anchors need updating.
 
 Documentation builds need a Fortran compiler for `doc/pre-proc.sh`, Graphviz, and
 Doxygen 1.18.0, pinned in `doc/rtd-environment.yml`. Export `FC` to select a compiler;
-the preprocessor otherwise uses `gfortran` when available. System TeX Live provides
+the preprocessor otherwise uses `gfortran` when available. The filter keeps
+source line numbers so API links point into the original Fortran listings.
+System TeX Live provides
 the PDF tools, including `makeindex`, and the `newunicodechar`, `xltabular`, and
 `tabularray` packages. The extra stylesheet `doc/forces_api_tables.sty` uses
 `longtable` for API parameter tables and `xltabular` for simple documentation tables
