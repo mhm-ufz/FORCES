@@ -44,13 +44,19 @@ module mo_tdigest
   !> \brief A single weighted distribution with explicitly prepared read-only queries.
   type :: tdigest_t
     private
-    type(centroid_t), allocatable :: centroids(:), pending(:), ranks(:)
-    integer(i4) :: n_centroids = 0_i4, n_pending = 0_i4, n_ranks = 0_i4
-    real(dp) :: compression = 100.0_dp
-    real(dp) :: total = 0.0_dp
-    real(dp) :: minimum = 0.0_dp, maximum = 0.0_dp
-    real(dp) :: min_weight = 0.0_dp, max_weight = 0.0_dp
-    logical :: prepared = .false.
+    type(centroid_t), allocatable :: centroids(:) !< Compressed centroids sorted by mean.
+    type(centroid_t), allocatable :: pending(:) !< Buffered observations awaiting compression.
+    type(centroid_t), allocatable :: ranks(:) !< Prepared query knots with values and normalized ranks.
+    integer(i4) :: n_centroids = 0_i4 !< Number of occupied entries in centroids.
+    integer(i4) :: n_pending = 0_i4 !< Number of occupied entries in pending.
+    integer(i4) :: n_ranks = 0_i4 !< Number of occupied entries in ranks.
+    real(dp) :: compression = 100.0_dp !< Compression parameter of the K1 scale function.
+    real(dp) :: total = 0.0_dp !< Total weight, including buffered observations.
+    real(dp) :: minimum = 0.0_dp !< Smallest observed value in a nonempty digest.
+    real(dp) :: maximum = 0.0_dp !< Largest observed value in a nonempty digest.
+    real(dp) :: min_weight = 0.0_dp !< Weight assigned to the minimum observed value.
+    real(dp) :: max_weight = 0.0_dp !< Weight assigned to the maximum observed value.
+    logical :: prepared = .false. !< Whether the prepared query knots are current.
   contains
     procedure, public :: init => tdigest_init
     procedure, public :: add => tdigest_add

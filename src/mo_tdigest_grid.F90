@@ -37,10 +37,10 @@ module mo_tdigest_grid
   !> \brief Owned digests and packed cell IDs associated with a caller-owned grid.
   type :: tdigest_grid_t
     private
-    type(grid_t), pointer :: grid => null()
-    type(tdigest_t), allocatable :: digests(:)
-    integer(i4), allocatable :: cell_to_digest(:)
-    logical :: one_to_one = .false.
+    type(grid_t), pointer :: grid => null() !< Caller-owned target with geometry and mask fixed while bound.
+    type(tdigest_t), allocatable :: digests(:) !< Owned digests indexed by one-based ID.
+    integer(i4), allocatable :: cell_to_digest(:) !< Digest IDs in packed cell order, with zero excluding a cell.
+    logical :: one_to_one = .false. !< Whether packed cells and digests correspond one-to-one in index order.
   contains
     procedure, public :: init => tdgrid_init
     procedure, public :: add_packed => tdgrid_add_packed
