@@ -336,7 +336,8 @@ contains
         ! failed evaluation: never enters the archive, select a new current solution
         flag = -1_i4
         entered = .false.
-      else if (dominion_status(fnew, fall(:, icur)) == 2_i4) then
+      else if (valid_objectives(fall(:, icur)) .and. (dominion_status(fnew, fall(:, icur)) == 2_i4)) then
+        ! (the comparison is skipped while the current solution is a failed evaluation, i.e. empty archive)
         ! current solution dominates the test solution: select a new one from the archive
         flag = -1_i4
         entered = .false.

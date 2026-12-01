@@ -53,6 +53,16 @@ contains
     if (n_calls <= 20) f = ieee_value(1.0_dp, ieee_quiet_nan)
   end subroutine zdt1_late
 
+  ! -Inf for the first evaluation of a run, then ZDT1
+  subroutine zdt1_neginf_first(x, f)
+    use, intrinsic :: ieee_arithmetic, only : ieee_value, ieee_negative_inf
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    n_calls = n_calls + 1
+    call zdt1(x, f)
+    if (n_calls == 1) f = ieee_value(1.0_dp, ieee_negative_inf)
+  end subroutine zdt1_neginf_first
+
   ! always fails
   subroutine all_nan(x, f)
     use, intrinsic :: ieee_arithmetic, only : ieee_value, ieee_quiet_nan
@@ -166,6 +176,13 @@ contains
     @assertTrue(size(pf, 1) > 0)
     @assertTrue(all(ieee_is_finite(pf)))
     @assertTrue(all(padds_nondominated(transpose(pf))))
+
+    ! failed initial evaluation [-Inf, -Inf] without random initial samples must not block finite results
+    n_calls = 0
+    objective%func_pointer => zdt1_neginf_first
+    call padds(objective, 2_i4, pini, prange, maxiter=100_i8, seed=3_i8, ninit=0_i8, pareto_obj=pf)
+    @assertTrue(size(pf, 1) > 0)
+    @assertTrue(all(ieee_is_finite(pf)))
 
     ! no finite result at all: empty front, compromise = pini
     objective%func_pointer => all_nan
