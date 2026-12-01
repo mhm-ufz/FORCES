@@ -5,6 +5,8 @@
 !> \details Prepare a digest after adding or merging samples. Prepared queries can share a digest
 !!          across threads. Updates and merges require an exclusive destination and a stable source.
 !!          The merging t-digest algorithm is adapted from the Apache-2.0 reference in info/t-digest.
+!! \par Example
+!! \ref 01_quantile_mapping.f90 "Weighted t-digests and grid quantile mapping"
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_statistics

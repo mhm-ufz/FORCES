@@ -9,6 +9,8 @@
 !!          Prepare the collection once after updates or merges before evaluating queries.
 !!          Store one digest collection per NetCDF checkpoint. Write the grid's default NetCDF axes first.
 !!          On read, optionally initialize the caller's grid from the axes and digest_id mask.
+!! \par Example
+!! \ref 01_quantile_mapping.f90 "Weighted t-digests and grid quantile mapping"
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_spatial
