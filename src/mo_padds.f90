@@ -212,6 +212,7 @@ contains
       maske = mask
     end if
     ntrue = count(maske)
+    if (ntrue == 0) call error_message('Error PADDS: no parameter to optimize (empty pini or mask)')
     allocate(truepara(ntrue))
     k = 0_i4
     do j = 1, npara
