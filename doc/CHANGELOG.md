@@ -10,6 +10,13 @@ All notable changes to **FORCES** will be documented in this file.
 
 * Removed the unused quad-precision kind exports `qp` and `qpc` from `mo_kind`.
 
+* DDS, MDDS, simulated annealing, MCMC and SCE now use explicit `rng_t`
+  streams from `mo_rng`. Fixed seeds produce new optimization trajectories.
+  Move `get_timeseed` imports from the removed `mo_xor4096` module to `mo_rng`.
+  Replace direct `xor4096` and `xor4096g` calls with `rng_t%uniform` and
+  `rng_t%normal` after initializing a stream. SCE and MCMC checkpoints that
+  contain XOR4096 state require the FORCES version that wrote them.
+
 * Scoped diagnostics and logging:
   * Added `mo_message::def_log_scope` and optional `scope=` arguments, with root
     defaults for applications and `[scope]` prefixes in plain output.
