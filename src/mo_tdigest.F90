@@ -38,7 +38,8 @@ module mo_tdigest
     real(dp) :: weight = 0.0_dp !< Sample weight or normalized rank at a query knot.
   end type centroid_t
 
-  type(centroid_t), parameter :: empty_stream(0) = [centroid_t ::]
+  ! Use scalar initialization for Intel Fortran 2020 compatibility.
+  type(centroid_t), parameter :: empty_stream(0) = centroid_t(0.0_dp, 0.0_dp)
 
   !> \class tdigest_t
   !> \brief A single weighted distribution with explicitly prepared read-only queries.
