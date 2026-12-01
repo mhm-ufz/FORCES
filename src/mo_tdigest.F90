@@ -1,886 +1,775 @@
-!> \file    mo_tdigest.F90
+!> \file mo_tdigest.F90
 !> \copydoc mo_tdigest
 
-!> \brief   Streaming quantile estimates for collections of t-digests.
-!> \details Each digest summarizes weighted samples as sorted centroids and a small buffer of pending samples.
-!!          Storage is allocated on first use and grows independently for each digest.
-!!          The merge rule uses the K_2 scale, stable sorting, alternating merge directions, and single-level compression.
-!!          The algorithm is adapted from the Apache-2.0 reference implementation in info/t-digest.
-!!
-!!          Digest IDs are one-based. Sample weights are positive integers; their sum is distinct from the number
-!!          of centroids or pending entries. Quantile and CDF queries merge pending samples before evaluating
-!!          the approximate distribution. Empty digests return quiet NaN for queries and extrema.
-!! \par Parallel Updates
-!!          Initialize the bank before entering a parallel region. Separate OpenMP workers may update or query
-!!          different digest IDs using separate scratch buffers. Access to the same digest must be serialized.
-!!          Do not increase the worker count beyond that available at initialization, use nested teams on one bank,
-!!          or run initialization, whole-bank compression, or restart I/O concurrently with updates.
-!! \par Restart Support
-!!          When FORCES_WITH_NETCDF is enabled, the bank can write and read NetCDF snapshots.
-!!          Snapshots preserve pending samples and merge state without forcing compression.
-!!          See bank_to_restart_dataset for the file layout and metadata.
-!! \par Example
-!! \code{.f90}
-!! use mo_kind, only: i4, i8, dp
-!! use mo_tdigest, only: tdigest_bank_t
-!! type(tdigest_bank_t) :: bank
-!! real(dp) :: median
-!! call bank%init(1_i4)
-!! call bank%add(1_i4, 2.0_dp, weight=3_i8)
-!! median = bank%quantile(1_i4, 0.5_dp)
-!! \endcode
+!> \brief Weighted streaming distributions using the merging t-digest and Crick's K_1 scale.
+!> \details Prepare a digest after adding or merging samples. Prepared queries can share a digest
+!!          across threads. Updates and merges require an exclusive destination and a stable source.
+!!          The merging t-digest algorithm is adapted from the Apache-2.0 reference in info/t-digest.
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
+!> \ingroup f_statistics
 module mo_tdigest
   use mo_kind, only: i4, i8, dp
-  use mo_message, only: error_message
+  use mo_forces_message, only: error_message
   use ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
-#ifdef _OPENMP
-  use omp_lib, only: omp_get_max_threads, omp_get_thread_num
-#endif
 #ifdef FORCES_WITH_NETCDF
   use mo_netcdf, only: NcDataset, NcDimension, NcVariable
 #endif
   implicit none
   private
 
-  public :: tdigest_bank_t
+  public :: tdigest_t
+#ifdef FORCES_WITH_NETCDF
+  public :: write_tdigests, read_tdigests
+  integer(i4), parameter :: checkpoint_version = 3_i4
+  character(16), parameter :: checkpoint_fields(6) = [character(16) :: "compression", "total_weight", &
+                                                       "min", "max", "min_weight", "max_weight"]
+#endif
 
-  !> \class   centroid_t
-  !> \brief   Weighted mean representing one sample or a group of samples.
-  !> \details Weights are stored as real(dp) for interpolation, but represent positive integer sample counts.
+  integer(i4), parameter :: buffer_capacity = 32_i4
+  real(dp), parameter :: pi = acos(-1.0_dp)
+
+  !> \class centroid_t
+  !> \brief An ordered centroid or a knot in the prepared rank curve.
   type :: centroid_t
-    real(dp) :: mean = 0.0_dp   !< Weighted mean of the represented samples.
-    real(dp) :: weight = 0.0_dp !< Sum of sample weights; zero only for unused storage.
+    real(dp) :: mean = 0.0_dp !< Sample value or grouped mean.
+    real(dp) :: weight = 0.0_dp !< Sample weight or normalized rank at a query knot.
   end type centroid_t
 
-  !> \class   digest_t
-  !> \brief   Private storage and continuation state for one digest.
-  !> \details Only the first n_merged and n_pending entries of the corresponding arrays are live.
-  !!          Unused capacity is not part of the distribution and is not written to a restart.
-  type :: digest_t
-    type(centroid_t), allocatable :: merged(:)  !< Centroids sorted by nondecreasing mean; capacity grows as needed.
-    type(centroid_t), allocatable :: pending(:) !< Unsorted input buffer of bank-wide pending_capacity, allocated on first use.
-    integer(i4) :: n_merged = 0_i4              !< Number of live merged centroids, excluding pending entries.
-    integer(i4) :: n_pending = 0_i4             !< Number of live pending entries, independent of their sample weights.
-    integer(i4) :: merge_count = 0_i4           !< Number of completed merge passes; parity selects the next merge direction.
-    integer(i8) :: total_weight = 0_i8          !< Sum of weights in merged centroids only.
-    integer(i8) :: unmerged_weight = 0_i8       !< Sum of weights in pending entries only.
-    real(dp) :: minimum = huge(0.0_dp)          !< Exact smallest input value; positive huge sentinel for an empty digest.
-    real(dp) :: maximum = -huge(0.0_dp)         !< Exact largest input value; negative huge sentinel for an empty digest.
-  end type digest_t
+  type(centroid_t), parameter :: empty_stream(0) = [centroid_t ::]
 
-  !> \class   workspace_t
-  !> \brief   Reusable merge scratch space belonging to one OpenMP worker.
-  !> \details Scratch arrays grow to the largest merge handled by the worker and are not serialized.
-  type :: workspace_t
-    type(centroid_t), allocatable :: work(:)      !< Combined live centroids and pending entries for the current merge.
-    type(centroid_t), allocatable :: sort_work(:) !< Stable-sort scratch and temporary storage for reversing merged output.
-  end type workspace_t
-
-  !> \class   tdigest_bank_t
-  !> \brief   Collection of independent t-digests addressed by one-based IDs.
-  !> \details Call init before adding samples. A bank shares compression and pending-buffer settings, while
-  !!          each digest allocates its centroid and pending arrays independently. Higher compression generally
-  !!          retains more centroids and improves accuracy. Counts and extrema can be inspected without merging;
-  !!          cdf and quantile flush pending samples and therefore modify the selected digest.
-  !! \note Sample weights must sum to at most 2**53 per digest so real(dp) centroid weights remain exact integers.
-  type :: tdigest_bank_t
+  !> \class tdigest_t
+  !> \brief A single weighted distribution with explicitly prepared read-only queries.
+  type :: tdigest_t
     private
-    type(digest_t), allocatable :: digest(:)      !< Independent states, shape (ndigest); absent before initialization.
-    type(workspace_t), allocatable :: workspace(:) !< One scratch state per worker available at initialization.
-    real(dp) :: compression = 100.0_dp           !< K_2 compression parameter, finite and at least 10 (default: 100).
-    integer(i4) :: pending_capacity = 32_i4       !< Maximum buffered entries per digest, at least 2 (default: 32).
+    type(centroid_t), allocatable :: centroids(:), pending(:), ranks(:)
+    integer(i4) :: n_centroids = 0_i4, n_pending = 0_i4, n_ranks = 0_i4
+    real(dp) :: compression = 100.0_dp
+    real(dp) :: total = 0.0_dp
+    real(dp) :: minimum = 0.0_dp, maximum = 0.0_dp
+    real(dp) :: min_weight = 0.0_dp, max_weight = 0.0_dp
+    logical :: prepared = .false.
   contains
-    procedure, public :: init => bank_init
-    procedure, public :: count => bank_count
-    procedure, public :: add => bank_add
-    procedure, public :: merge => bank_merge
-    procedure, public :: compress => bank_compress
-    procedure, public :: cdf => bank_cdf
-    procedure, public :: quantile => bank_quantile
-    procedure, public :: size => bank_size
-    procedure, public :: centroid_count => bank_centroid_count
-    procedure, public :: pending_count => bank_pending_count
-    procedure, public :: allocated_slots => bank_allocated_slots
-    procedure, public :: min => bank_min
-    procedure, public :: max => bank_max
-#ifdef FORCES_WITH_NETCDF
-    procedure, private :: to_restart_file => bank_to_restart_file
-    procedure, private :: to_restart_dataset => bank_to_restart_dataset
-    !> Write a snapshot to a file or open dataset.
-    generic, public :: to_restart => to_restart_file, to_restart_dataset
-    procedure, private :: from_restart_file => bank_from_restart_file
-    procedure, private :: from_restart_dataset => bank_from_restart_dataset
-    !> Replace state from a file or open dataset.
-    generic, public :: from_restart => from_restart_file, from_restart_dataset
-#endif
-  end type tdigest_bank_t
+    procedure, public :: init => tdigest_init
+    procedure, public :: add => tdigest_add
+    procedure, private :: update_uniform => tdigest_update_uniform
+    procedure, private :: update_weighted => tdigest_update_weighted
+    !> \brief Add an array of observations to the digest.
+    !! Set \c weight for a uniform weight (default 1), or supply \c weights with one entry per value.
+    generic, public :: update => update_uniform, update_weighted
+    procedure, public :: merge => tdigest_merge
+    procedure, public :: prepare_queries => tdigest_prepare_queries
+    procedure, public :: queries_prepared => tdigest_queries_prepared
+    procedure, public :: cdf => tdigest_cdf
+    procedure, public :: cdf_batch => tdigest_cdf_batch
+    procedure, public :: quantile => tdigest_quantile
+    procedure, public :: quantile_batch => tdigest_quantile_batch
+    procedure, public :: size => tdigest_size
+    procedure, public :: min => tdigest_min
+    procedure, public :: max => tdigest_max
+    procedure, private, non_overridable :: append_sample => tdigest_append_sample
+    procedure, private, non_overridable :: compress => tdigest_compress
+    procedure, private, non_overridable :: require_prepared => tdigest_require_prepared
+    procedure, private, non_overridable :: endpoint_ranks => tdigest_endpoint_ranks
+    procedure, private, non_overridable :: evaluate => tdigest_evaluate
+  end type tdigest_t
 
 contains
 
-  !> \brief Initialize a bank of empty digests, releasing any previous samples and scratch storage.
-  !> \details Digest buffers remain unallocated until needed. The number of worker workspaces is determined
-  !!          from omp_get_max_threads() at initialization, or is one when OpenMP is disabled.
-  subroutine bank_init(this, ndigest, compression, pending_capacity)
-    class(tdigest_bank_t), intent(inout) :: this !< Bank to initialize or reset.
-    integer(i4), intent(in) :: ndigest !< Positive number of independent digests.
-    real(dp), intent(in), optional :: compression !< Optional finite K_2 compression parameter, at least 10 (default: 100).
-    integer(i4), intent(in), optional :: pending_capacity !< Optional maximum pending entries per digest, at least 2 (default: 32).
-    integer(i4) :: nworkers
+  !> \brief Reset a digest and optionally select its compression.
+  subroutine tdigest_init(this, compression)
+    class(tdigest_t), intent(out) :: this
+    real(dp), optional, intent(in) :: compression !< Finite value of at least 10 (default: 100).
 
-    if (ndigest < 1_i4) call error_message("tdigest_bank % init: ndigest must be positive")
-    this%compression = 100.0_dp
-    this%pending_capacity = 32_i4
-    if (present(compression)) this%compression = compression
-    if (present(pending_capacity)) this%pending_capacity = pending_capacity
-    if (.not.ieee_is_finite(this%compression) .or. this%compression < 10.0_dp) &
-      call error_message("tdigest_bank % init: compression must be finite and at least 10")
-    if (this%pending_capacity < 2_i4) &
-      call error_message("tdigest_bank % init: pending capacity must be at least 2")
-    if (allocated(this%digest)) deallocate(this%digest)
-    if (allocated(this%workspace)) deallocate(this%workspace)
-    nworkers = 1_i4
-#ifdef _OPENMP
-    nworkers = omp_get_max_threads()
-#endif
-    allocate(this%digest(ndigest), this%workspace(nworkers))
-  end subroutine bank_init
+    if (.not.present(compression)) return
+    if (.not.ieee_is_finite(compression)) call error_message("tdigest: compression must be finite")
+    if (compression < 10.0_dp) call error_message("tdigest: compression must be at least 10")
+    this%compression = compression
+  end subroutine tdigest_init
 
-  !> \brief Return the number of digests in a bank.
-  !> \return Number of digests as integer(i4), or zero before initialization.
-  integer(i4) function bank_count(this)
-    class(tdigest_bank_t), intent(in) :: this !< Bank to inspect; initialization is not required.
-    bank_count = 0_i4
-    if (allocated(this%digest)) bank_count = size(this%digest)
-  end function bank_count
-
-  !> \brief Check bank initialization and a one-based digest ID.
-  !> \note Invalid state or IDs are reported through mo_message::error_message.
-  subroutine check_id(this, id)
-    class(tdigest_bank_t), intent(in) :: this !< Bank whose digest range is checked.
-    integer(i4), intent(in) :: id !< Digest ID in the range 1..count().
-    if (.not.allocated(this%digest)) call error_message("tdigest_bank: bank is not initialized")
-    if (id < 1_i4 .or. id > size(this%digest)) call error_message("tdigest_bank: digest id out of range")
-  end subroutine check_id
-
-  !> \brief Add one weighted sample to a selected digest.
-  !> \details A full pending buffer is merged before appending the new entry. Sample count and exact extrema
-  !!          are updated immediately, even if the new entry remains pending.
-  !> \note The resulting total sample weight must not exceed 2**53.
-  subroutine bank_add(this, id, x, weight)
-    class(tdigest_bank_t), intent(inout) :: this !< Initialized bank receiving the sample.
-    integer(i4), intent(in) :: id !< One-based destination digest ID.
+  !> \brief Add one weighted observation.
+  subroutine tdigest_add(this, x, weight)
+    class(tdigest_t), intent(inout) :: this
     real(dp), intent(in) :: x !< Finite sample value.
-    integer(i8), intent(in), optional :: weight !< Optional positive integer(i8) sample multiplicity (default: 1).
-    integer(i8) :: w
-    integer(i4) :: n
+    real(dp), optional, intent(in) :: weight !< Positive finite weight (default: 1).
 
-    call check_id(this, id)
-    w = 1_i8
+    if (.not.ieee_is_finite(x)) call error_message("tdigest: sample must be finite")
+    call this%append_sample(x, sample_weight(weight))
+  end subroutine tdigest_add
+
+  !> \brief Add a batch of observations in order with a uniform weight.
+  subroutine tdigest_update_uniform(this, values, weight)
+    class(tdigest_t), intent(inout) :: this
+    real(dp), intent(in) :: values(:) !< Finite sample values.
+    real(dp), optional, intent(in) :: weight !< Positive finite weight per observation (default: 1).
+    real(dp) :: w
+    integer(i8) :: i
+
+    w = sample_weight(weight)
+    do i = 1_i8, size(values, kind=i8)
+      if (.not.ieee_is_finite(values(i))) call error_message("tdigest: sample must be finite")
+      call this%append_sample(values(i), w)
+    end do
+  end subroutine tdigest_update_uniform
+
+  !> \brief Add a batch of observations in order with one weight per observation.
+  subroutine tdigest_update_weighted(this, values, weights)
+    class(tdigest_t), intent(inout) :: this
+    real(dp), intent(in) :: values(:) !< Finite sample values.
+    real(dp), intent(in) :: weights(:) !< Positive finite weights with the same length as values.
+    integer(i8) :: i
+
+    if (size(values, kind=i8) /= size(weights, kind=i8)) &
+      call error_message("tdigest: values and weights must have the same length")
+    do i = 1_i8, size(values, kind=i8)
+      if (.not.ieee_is_finite(values(i))) call error_message("tdigest: sample must be finite")
+      call this%append_sample(values(i), sample_weight(weights(i)))
+    end do
+  end subroutine tdigest_update_weighted
+
+  !> \brief Resolve and validate an optional sample weight.
+  real(dp) function sample_weight(weight) result(w)
+    real(dp), optional, intent(in) :: weight !< Sample weight supplied by the caller.
+
+    w = 1.0_dp
     if (present(weight)) w = weight
-    if (w < 1_i8) call error_message("tdigest_bank % add: weight must be positive")
-    if (.not.ieee_is_finite(x)) call error_message("tdigest_bank % add: value must be finite")
-    if (w > 9007199254740992_i8 - this%size(id)) &
-      call error_message("tdigest_bank % add: total weight exceeds exact real(dp) integer range")
+    if (.not.ieee_is_finite(w)) call error_message("tdigest: weight must be finite")
+    if (w <= 0.0_dp) call error_message("tdigest: weight must be positive")
+  end function sample_weight
 
-    if (this%digest(id)%n_pending == this%pending_capacity) call merge_new(this, id, .false.)
-    if (.not.allocated(this%digest(id)%pending)) allocate(this%digest(id)%pending(this%pending_capacity))
-    n = this%digest(id)%n_pending + 1_i4
-    this%digest(id)%pending(n)%mean = x
-    this%digest(id)%pending(n)%weight = real(w, dp)
-    this%digest(id)%n_pending = n
-    this%digest(id)%unmerged_weight = this%digest(id)%unmerged_weight + w
-    this%digest(id)%minimum = min(this%digest(id)%minimum, x)
-    this%digest(id)%maximum = max(this%digest(id)%maximum, x)
-  end subroutine bank_add
+  !> \brief Add two nonnegative weights, checking the representable total.
+  real(dp) function add_weight(left, right) result(total)
+    real(dp), intent(in) :: left, right !< Finite nonnegative weights.
 
-  !> \brief Merge the summarized samples of another bank's digest into a destination digest.
-  !> \details Source centroids and pending entries are added as weighted samples. The exact source extrema
-  !!          are retained, but centroid approximation makes the result dependent on merge and input order.
-  subroutine bank_merge(this, id, other, other_id)
-    class(tdigest_bank_t), intent(inout) :: this !< Initialized destination bank.
-    integer(i4), intent(in) :: id !< One-based destination digest ID.
-    integer(i4), intent(in) :: other_id !< One-based source digest ID in other.
-    type(tdigest_bank_t), intent(in) :: other !< Initialized source bank; must not alias this.
-    integer(i4) :: j
+    if (min(left, right) > huge(0.0_dp) - max(left, right)) call error_message("tdigest: total weight overflow")
+    total = left + right
+  end function add_weight
 
-    call check_id(this, id)
-    call check_id(other, other_id)
-    if (other%size(other_id) == 0_i8) return
-    do j = 1_i4, other%digest(other_id)%n_merged
-      call this%add(id, other%digest(other_id)%merged(j)%mean, &
-                    nint(other%digest(other_id)%merged(j)%weight, kind=i8))
-    end do
-    do j = 1_i4, other%digest(other_id)%n_pending
-      call this%add(id, other%digest(other_id)%pending(j)%mean, &
-                    nint(other%digest(other_id)%pending(j)%weight, kind=i8))
-    end do
-    this%digest(id)%minimum = min(this%digest(id)%minimum, other%digest(other_id)%minimum)
-    this%digest(id)%maximum = max(this%digest(id)%maximum, other%digest(other_id)%maximum)
-  end subroutine bank_merge
+  !> \brief Buffer a validated observation and update the exact extrema and their masses.
+  subroutine tdigest_append_sample(this, x, weight)
+    class(tdigest_t), intent(inout) :: this
+    real(dp), intent(in) :: x, weight !< Validated observation and multiplicity.
+    type(centroid_t), allocatable :: grown(:)
 
-  !> \brief Force a merge pass for one digest or all digests.
-  !> \details Pending samples are included. A nonempty digest is recompressed even when it has no pending
-  !!          entries, so repeated calls can change its approximation. Empty digests are left empty.
-  subroutine bank_compress(this, id)
-    class(tdigest_bank_t), intent(inout) :: this !< Initialized bank to compress.
-    integer(i4), intent(in), optional :: id !< Optional one-based digest ID; when absent, process all digests.
-    integer(i4) :: j
-
-    if (present(id)) then
-      call check_id(this, id)
-      call merge_new(this, id, .true.)
-    else
-      if (.not.allocated(this%digest)) call error_message("tdigest_bank % compress: bank is not initialized")
-      do j = 1_i4, size(this%digest)
-        call merge_new(this, j, .true.)
-      end do
+    if (this%n_pending == buffer_capacity) call this%compress(empty_stream)
+    if (.not.allocated(this%pending)) allocate(this%pending(4))
+    if (this%n_pending == size(this%pending)) then
+      allocate(grown(min(buffer_capacity, 2_i4*size(this%pending))))
+      grown(:this%n_pending) = this%pending(:this%n_pending)
+      call move_alloc(grown, this%pending)
     end if
-  end subroutine bank_compress
 
-  !> \brief Ensure sufficient merged-centroid capacity while preserving the live prefix.
-  !> \details Capacity grows geometrically with a minimum initial allocation of eight slots.
-  subroutine grow_merged(d, needed)
-    type(digest_t), intent(inout) :: d !< Digest whose merged storage may be reallocated.
-    integer(i4), intent(in) :: needed !< Minimum required number of centroid slots.
-    type(centroid_t), allocatable :: expanded(:)
-    integer(i4) :: capacity
+    this%total = add_weight(this%total, weight)
+    call include_endpoint(this%minimum, this%min_weight, x, weight, lower=.true.)
+    call include_endpoint(this%maximum, this%max_weight, x, weight, lower=.false.)
+    this%n_pending = this%n_pending + 1_i4
+    this%pending(this%n_pending) = centroid_t(x, weight)
+    this%prepared = .false.
+  end subroutine tdigest_append_sample
 
-    capacity = 0_i4
-    if (allocated(d%merged)) capacity = size(d%merged)
-    if (capacity >= needed) return
-    allocate(expanded(max(needed, max(8_i4, 2_i4*capacity))))
-    if (d%n_merged > 0_i4) expanded(1:d%n_merged) = d%merged(1:d%n_merged)
-    call move_alloc(expanded, d%merged)
-  end subroutine grow_merged
+  !> \brief Accumulate the exact observed endpoint and its weight.
+  subroutine include_endpoint(value, mass, incoming, weight, lower)
+    real(dp), intent(inout) :: value, mass !< Current endpoint and weight at that endpoint.
+    real(dp), intent(in) :: incoming, weight !< Incoming endpoint and its weight.
+    logical, intent(in) :: lower !< True for the minimum.
 
-  !> \brief Return the current worker's one-based scratch index.
-  !> \return OpenMP thread number plus one, or one when OpenMP is disabled.
-  integer(i4) function worker_id()
-    worker_id = 1_i4
-#ifdef _OPENMP
-    worker_id = omp_get_thread_num() + 1_i4
-#endif
-  end function worker_id
+    if (mass == 0.0_dp .or. (lower .and. incoming < value) .or. (.not.lower .and. incoming > value)) then
+      value = incoming
+      mass = weight
+    else if (incoming == value) then
+      mass = add_weight(mass, weight)
+    end if
+  end subroutine include_endpoint
 
-  !> \brief Ensure sufficient scratch capacity for one worker.
-  subroutine grow_work(this, worker, needed)
-    class(tdigest_bank_t), intent(inout) :: this !< Bank owning the scratch arrays; previous scratch contents may be discarded.
-    integer(i4), intent(in) :: worker !< One-based workspace index reserved at bank initialization.
-    integer(i4), intent(in) :: needed !< Minimum required length of both merge and sort scratch arrays.
-    integer(i4) :: capacity
+  !> \brief Merge a distinct source digest into this digest without modifying the source.
+  subroutine tdigest_merge(this, source)
+    class(tdigest_t), intent(inout) :: this
+    type(tdigest_t), intent(in) :: source !< Independent digest to merge.
+    type(centroid_t), allocatable :: sorted(:), incoming(:)
+    integer(i4) :: i, j, k, unused
 
-    if (worker > size(this%workspace)) &
-      call error_message("tdigest_bank: OpenMP worker count changed after initialization")
-    capacity = 0_i4
-    if (allocated(this%workspace(worker)%work)) capacity = size(this%workspace(worker)%work)
-    if (capacity >= needed) return
-    if (allocated(this%workspace(worker)%work)) &
-      deallocate(this%workspace(worker)%work, this%workspace(worker)%sort_work)
-    allocate(this%workspace(worker)%work(needed), this%workspace(worker)%sort_work(needed))
-  end subroutine grow_work
-
-  !> \brief Stably sort a centroid range by nondecreasing mean.
-  recursive subroutine stable_sort(values, scratch, first, last)
-    type(centroid_t), intent(inout) :: values(:) !< Centroids to sort; equal means retain their relative order.
-    type(centroid_t), intent(inout) :: scratch(:) !< Scratch covering the selected indices; overwritten during sorting.
-    integer(i4), intent(in) :: first !< Inclusive first index of the range.
-    integer(i4), intent(in) :: last !< Inclusive last index of the range; a range of at most one entry is unchanged.
-    integer(i4) :: middle, i, j, k
-
-    if (last <= first) return
-    middle = first + (last-first)/2_i4
-    call stable_sort(values, scratch, first, middle)
-    call stable_sort(values, scratch, middle+1_i4, last)
-    i = first
-    j = middle+1_i4
-    do k = first, last
-      if (i > middle) then
-        scratch(k) = values(j)
-        j = j+1_i4
-      else if (j > last) then
-        scratch(k) = values(i)
-        i = i+1_i4
-      else if (values(i)%mean <= values(j)%mean) then
-        scratch(k) = values(i)
-        i = i+1_i4
+    if (source%total == 0.0_dp) return
+    this%total = add_weight(this%total, source%total)
+    call include_endpoint(this%minimum, this%min_weight, source%minimum, source%min_weight, lower=.true.)
+    call include_endpoint(this%maximum, this%max_weight, source%maximum, source%max_weight, lower=.false.)
+    if (source%n_pending == 0_i4) then
+      call this%compress(source%centroids(:source%n_centroids))
+    else
+      sorted = source%pending(:source%n_pending)
+      call sort_pending(sorted)
+      if (source%n_centroids == 0_i4) then
+        call this%compress(sorted)
       else
-        scratch(k) = values(j)
-        j = j+1_i4
-      end if
-    end do
-    values(first:last) = scratch(first:last)
-  end subroutine stable_sort
-
-  !> \brief Evaluate the K_2 upper weight fraction q*(1-q)/normalizer.
-  !> \return Upper centroid weight fraction at q as real(dp).
-  real(dp) function k2_max(q, normalizer)
-    real(dp), intent(in) :: q !< Cumulative weight fraction in [0,1].
-    real(dp), intent(in) :: normalizer !< Positive K_2 normalization factor determined by compression and total weight.
-    k2_max = q*(1.0_dp-q)/normalizer
-  end function k2_max
-
-  !> \brief Merge buffered samples and existing centroids using the K_2 weight limit.
-  !> \details Stable sorting precedes an ascending or descending merge, alternating according to merge_count.
-  !!          Output centroids are stored in ascending order. A completed pass transfers pending weight to
-  !!          total_weight, clears the pending count and weight, and advances merge_count.
-  subroutine merge_new(this, id, force)
-    class(tdigest_bank_t), intent(inout) :: this !< Bank whose selected digest and current worker's scratch are modified.
-    integer(i4), intent(in) :: id !< Valid one-based digest ID.
-    logical, intent(in) :: force !< Whether to recompress a nonempty digest even when no pending samples exist.
-    integer(i4) :: n, j, ix, step, first, proposed_count, worker
-    real(dp) :: total, normalizer, z, accumulated, proposed, q0, q2
-    logical :: backwards, fits
-
-    associate(d => this%digest(id))
-      if (d%n_pending == 0_i4 .and. .not.force) return
-      n = d%n_merged + d%n_pending
-      if (n == 0_i4) return
-      worker = worker_id()
-      call grow_work(this, worker, n)
-      if (d%n_merged > 0_i4) this%workspace(worker)%work(1:d%n_merged) = d%merged(1:d%n_merged)
-      if (d%n_pending > 0_i4) this%workspace(worker)%work(d%n_merged+1_i4:n) = d%pending(1:d%n_pending)
-      call stable_sort(this%workspace(worker)%work, this%workspace(worker)%sort_work, 1_i4, n)
-      call grow_merged(d, n)
-      total = real(d%total_weight + d%unmerged_weight, dp)
-      z = max(1.0_dp, 4.0_dp*log(total/this%compression) + 24.0_dp)
-      normalizer = this%compression/z
-      backwards = mod(d%merge_count, 2_i4) == 1_i4
-      first = 1_i4
-      step = 1_i4
-      if (backwards) then
-        first = n
-        step = -1_i4
-      end if
-      d%n_merged = 1_i4
-      d%merged(1) = this%workspace(worker)%work(first)
-      accumulated = 0.0_dp
-      do j = 2_i4, n
-        ix = first + (j-1_i4)*step
-        proposed = d%merged(d%n_merged)%weight + this%workspace(worker)%work(ix)%weight
-        q0 = accumulated/total
-        q2 = (accumulated+proposed)/total
-        fits = proposed <= total*min(k2_max(q0, normalizer), k2_max(q2, normalizer))
-        if (j == 2_i4 .or. j == n) fits = .false.
-        if (fits) then
-          d%merged(d%n_merged)%mean = d%merged(d%n_merged)%mean + &
-              (this%workspace(worker)%work(ix)%mean-d%merged(d%n_merged)%mean)* &
-              this%workspace(worker)%work(ix)%weight/proposed
-          d%merged(d%n_merged)%weight = proposed
-        else
-          accumulated = accumulated + d%merged(d%n_merged)%weight
-          proposed_count = d%n_merged + 1_i4
-          d%n_merged = proposed_count
-          d%merged(proposed_count) = this%workspace(worker)%work(ix)
-        end if
-      end do
-      if (backwards) then
-        do j = 1_i4, d%n_merged/2_i4
-          this%workspace(worker)%sort_work(1) = d%merged(j)
-          d%merged(j) = d%merged(d%n_merged-j+1_i4)
-          d%merged(d%n_merged-j+1_i4) = this%workspace(worker)%sort_work(1)
+        allocate(incoming(source%n_centroids + source%n_pending))
+        i = 1_i4
+        j = 1_i4
+        unused = 1_i4
+        do k = 1_i4, size(incoming)
+          incoming(k) = take_first(source%centroids(:source%n_centroids), sorted, empty_stream, i, j, unused)
         end do
+        call this%compress(incoming)
       end if
-      d%total_weight = d%total_weight + d%unmerged_weight
-      d%unmerged_weight = 0_i8
-      d%n_pending = 0_i4
-      d%merge_count = d%merge_count + 1_i4
+    end if
+  end subroutine tdigest_merge
+
+  !> \brief Stably sort the short pending buffer by mean.
+  subroutine sort_pending(samples)
+    type(centroid_t), intent(inout) :: samples(:) !< Live pending entries.
+    type(centroid_t) :: sample
+    integer(i4) :: i, j
+
+    do i = 2_i4, size(samples)
+      sample = samples(i)
+      j = i
+      do while (j > 1_i4)
+        if (samples(j-1_i4)%mean <= sample%mean) exit
+        samples(j) = samples(j-1_i4)
+        j = j - 1_i4
+      end do
+      samples(j) = sample
+    end do
+  end subroutine sort_pending
+
+  !> \brief Advance the sorted stream with the smallest next mean, resolving ties by stream order.
+  function take_first(centroids, pending, incoming, i, j, k) result(sample)
+    type(centroid_t), intent(in) :: centroids(:), pending(:), incoming(:) !< Sorted input streams.
+    integer(i4), intent(inout) :: i, j, k !< Next index in each stream.
+    type(centroid_t) :: sample
+    integer(i4) :: stream
+
+    stream = 0_i4
+    if (i <= size(centroids)) then
+      sample = centroids(i)
+      stream = 1_i4
+    end if
+    if (j <= size(pending)) then
+      if (stream == 0_i4 .or. pending(j)%mean < sample%mean) then
+        sample = pending(j)
+        stream = 2_i4
+      end if
+    end if
+    if (k <= size(incoming)) then
+      if (stream == 0_i4 .or. incoming(k)%mean < sample%mean) then
+        sample = incoming(k)
+        stream = 3_i4
+      end if
+    end if
+    select case (stream)
+    case (1)
+      i = i + 1_i4
+    case (2)
+      j = j + 1_i4
+    case (3)
+      k = k + 1_i4
+    end select
+  end function take_first
+
+  !> \brief Compress sorted centroids, sorted pending observations and optional source entries in one pass.
+  subroutine tdigest_compress(this, incoming)
+    class(tdigest_t), intent(inout) :: this
+    type(centroid_t), intent(in) :: incoming(:) !< Sorted entries from a source digest.
+    type(centroid_t), allocatable :: output(:)
+    type(centroid_t) :: sample
+    integer(i4) :: i, j, k, n
+    integer(i8) :: capacity
+    real(dp) :: seen, next_weight, left, right, previous, weight
+
+    if (this%n_pending == 0_i4 .and. size(incoming) == 0_i4) return
+    if (.not.allocated(this%centroids)) allocate(this%centroids(0))
+    if (.not.allocated(this%pending)) allocate(this%pending(4))
+    call sort_pending(this%pending(:this%n_pending))
+    capacity = int(this%n_centroids,i8) + int(this%n_pending,i8) + size(incoming,kind=i8)
+    if (capacity >= int(huge(0_i4),i8)) call error_message("tdigest: too many entries in a compression pass")
+    allocate(output(capacity))
+    i = 1_i4
+    j = 1_i4
+    k = 1_i4
+    n = 1_i4
+    associate (centroids => this%centroids(:this%n_centroids), pending => this%pending(:this%n_pending))
+      output(n) = take_first(centroids, pending, incoming, i, j, k)
+      seen = output(n)%weight
+      left = 0.0_dp
+      previous = scale_k1(seen, this%total, this%compression)
+      do while (i <= size(centroids) .or. j <= size(pending) .or. k <= size(incoming))
+        sample = take_first(centroids, pending, incoming, i, j, k)
+        next_weight = add_weight(seen, sample%weight)
+        right = scale_k1(next_weight, this%total, this%compression)
+        if (right - left <= 1.0_dp) then
+          weight = add_weight(output(n)%weight, sample%weight)
+          output(n)%mean = interpolate(output(n)%mean, sample%mean, fraction_of(sample%weight, weight))
+          output(n)%weight = weight
+        else
+          left = previous
+          n = n + 1_i4
+          output(n) = sample
+        end if
+        seen = next_weight
+        previous = right
+      end do
     end associate
-  end subroutine merge_new
+    call move_alloc(output, this%centroids)
+    this%n_centroids = n
+    this%n_pending = 0_i4
+    this%prepared = .false.
+    ! Use the live stream as the canonical total at each flush.
+    this%total = centroid_total(this%centroids(:n))
+    if (this%minimum == this%maximum) then
+      this%min_weight = this%total
+      this%max_weight = this%total
+    end if
+  end subroutine tdigest_compress
 
-  !> \brief Return the total sample weight represented by a digest.
-  !> \return Sum of merged and pending sample weights as integer(i8), or zero for an empty digest.
-  integer(i8) function bank_size(this, id)
-    class(tdigest_bank_t), intent(in) :: this !< Initialized bank to inspect; no merge is triggered.
-    integer(i4), intent(in) :: id !< One-based digest ID.
-    call check_id(this, id)
-    bank_size = this%digest(id)%total_weight + this%digest(id)%unmerged_weight
-  end function bank_size
-
-  !> \brief Return the number of live merged centroids.
-  !> \return Number of merged centroid entries as integer(i4), excluding pending entries and unused capacity.
-  integer(i4) function bank_centroid_count(this, id)
-    class(tdigest_bank_t), intent(in) :: this !< Initialized bank to inspect; pending entries are not merged.
-    integer(i4), intent(in) :: id !< One-based digest ID.
-    call check_id(this, id)
-    bank_centroid_count = this%digest(id)%n_merged
-  end function bank_centroid_count
-
-  !> \brief Return the number of pending entries waiting to be merged.
-  !> \return Buffered entry count as integer(i4), which may differ from the sum of their sample weights.
-  integer(i4) function bank_pending_count(this, id)
-    class(tdigest_bank_t), intent(in) :: this !< Initialized bank to inspect; no merge is triggered.
-    integer(i4), intent(in) :: id !< One-based digest ID.
-    call check_id(this, id)
-    bank_pending_count = this%digest(id)%n_pending
-  end function bank_pending_count
-
-  !> \brief Return allocated centroid and pending capacity across the bank.
-  !> \return Total number of allocated centroid_t slots as integer(i8), including unused buffer capacity.
-  !> \note The count excludes worker scratch arrays, digest metadata, and allocation overhead; it is not a byte count.
-  integer(i8) function bank_allocated_slots(this)
-    class(tdigest_bank_t), intent(in) :: this !< Bank to inspect; initialization is not required.
+  !> \brief Sum live centroid weights in their stored order.
+  real(dp) function centroid_total(centroids) result(total)
+    type(centroid_t), intent(in) :: centroids(:) !< Centroids with positive finite weights.
     integer(i4) :: i
 
-    bank_allocated_slots = 0_i8
-    if (.not.allocated(this%digest)) return
-    do i = 1_i4, size(this%digest)
-      if (allocated(this%digest(i)%merged)) &
-        bank_allocated_slots = bank_allocated_slots + size(this%digest(i)%merged, kind=i8)
-      if (allocated(this%digest(i)%pending)) &
-        bank_allocated_slots = bank_allocated_slots + size(this%digest(i)%pending, kind=i8)
+    total = 0.0_dp
+    do i = 1_i4, size(centroids)
+      total = add_weight(total, centroids(i)%weight)
     end do
-  end function bank_allocated_slots
+  end function centroid_total
 
-  !> \brief Return the exact minimum sample value, including pending samples.
-  !> \return Minimum as real(dp), or quiet NaN if the selected digest is empty.
-  real(dp) function bank_min(this, id)
-    class(tdigest_bank_t), intent(in) :: this !< Initialized bank to inspect; no merge is triggered.
-    integer(i4), intent(in) :: id !< One-based digest ID.
-    call check_id(this, id)
-    bank_min = ieee_value(0.0_dp, ieee_quiet_nan)
-    if (this%size(id) > 0_i8) bank_min = this%digest(id)%minimum
-  end function bank_min
+  !> \brief Evaluate the Crick arcsine scale at a cumulative sample weight.
+  real(dp) function scale_k1(weight, total, compression) result(scaled)
+    real(dp), intent(in) :: weight, total, compression !< Cumulative weight, total weight and scale parameter.
+    real(dp) :: q
 
-  !> \brief Return the exact maximum sample value, including pending samples.
-  !> \return Maximum as real(dp), or quiet NaN if the selected digest is empty.
-  real(dp) function bank_max(this, id)
-    class(tdigest_bank_t), intent(in) :: this !< Initialized bank to inspect; no merge is triggered.
-    integer(i4), intent(in) :: id !< One-based digest ID.
-    call check_id(this, id)
-    bank_max = ieee_value(0.0_dp, ieee_quiet_nan)
-    if (this%size(id) > 0_i8) bank_max = this%digest(id)%maximum
-  end function bank_max
+    q = fraction_of(weight, total)
+    scaled = compression * ((asin(2.0_dp*q-1.0_dp)+0.5_dp*pi)/pi)
+  end function scale_k1
 
-  !> \brief Estimate cumulative probability at a finite sample value.
-  !> \details Pending entries are merged before evaluation. Values below the exact minimum return zero;
-  !!          values above the maximum return one. Equal centroid means receive half their combined weight,
-  !!          following the midpoint convention. A constant nonempty distribution returns 0.5 at its sole value.
-  !> \return Probability in [0,1] as real(dp), or quiet NaN for an empty digest.
-  real(dp) function bank_cdf(this, id, x) result(probability)
-    class(tdigest_bank_t), intent(inout) :: this !< Initialized bank; the selected digest may be merged and worker scratch may grow.
-    integer(i4), intent(in) :: id !< One-based digest ID.
-    real(dp), intent(in) :: x !< Finite value at which to evaluate the approximate CDF.
-    integer(i4) :: i, j, n
-    real(dp) :: total, lower_rank, upper_rank, left, right, equal_weight
+  !> \brief Return a normalized weight, saturating a rounded sum at one.
+  real(dp) function fraction_of(weight, total) result(q)
+    real(dp), intent(in) :: weight, total !< Nonnegative weight and positive total.
 
-    call check_id(this, id)
-    if (.not.ieee_is_finite(x)) call error_message("tdigest_bank % cdf: x must be finite")
-    call merge_new(this, id, .false.)
-    associate(d => this%digest(id))
-      probability = ieee_value(0.0_dp, ieee_quiet_nan)
-      n = d%n_merged
-      if (n == 0_i4) return
-      if (x < d%minimum) then
-        probability = 0.0_dp
-        return
+    if (weight >= total) then
+      q = 1.0_dp
+    else if (total > 1.0_dp) then
+      ! Ratios below the normal range are below the rank resolution of a digest.
+      if (weight < tiny(0.0_dp)*total) then
+        q = 0.0_dp
+      else
+        q = weight/total
       end if
-      if (x > d%maximum) then
-        probability = 1.0_dp
-        return
-      end if
-      if (d%minimum == d%maximum) then
-        probability = 0.5_dp
-        return
-      end if
-      if (n == 1_i4) then
-        probability = (x-d%minimum)/(d%maximum-d%minimum)
-        return
-      end if
-      total = real(d%total_weight, dp)
-      if (x < d%merged(1)%mean) then
-        probability = (0.5_dp + (x-d%minimum)/(d%merged(1)%mean-d%minimum) * &
-                       (0.5_dp*d%merged(1)%weight-0.5_dp))/total
-        return
-      end if
-      if (x > d%merged(n)%mean) then
-        probability = 1.0_dp - (0.5_dp + (d%maximum-x)/(d%maximum-d%merged(n)%mean) * &
-                       (0.5_dp*d%merged(n)%weight-0.5_dp))/total
-        return
-      end if
-      lower_rank = 0.0_dp
-      i = 1_i4
-      do while (i <= n)
-        if (x == d%merged(i)%mean) then
-          equal_weight = 0.0_dp
-          j = i
-          do while (j <= n)
-            if (d%merged(j)%mean /= x) exit
-            equal_weight = equal_weight + d%merged(j)%weight
-            j = j+1_i4
-          end do
-          probability = (lower_rank+0.5_dp*equal_weight)/total
+    else
+      if (weight < tiny(0.0_dp)) then
+        if (weight/tiny(0.0_dp) < total) then
+          q = 0.0_dp
           return
         end if
-        if (i < n) then
-          if (x < d%merged(i+1_i4)%mean) then
-            if (d%merged(i)%weight == 1.0_dp .and. d%merged(i+1_i4)%weight == 1.0_dp) then
-              probability = (lower_rank+1.0_dp)/total
-            else
-              left = lower_rank+0.5_dp*d%merged(i)%weight
-              right = lower_rank+d%merged(i)%weight+0.5_dp*d%merged(i+1_i4)%weight
-              probability = (left+(right-left)*(x-d%merged(i)%mean)/ &
-                             (d%merged(i+1_i4)%mean-d%merged(i)%mean))/total
-            end if
-            return
-          end if
-        end if
-        lower_rank = lower_rank+d%merged(i)%weight
-        i = i+1_i4
+      end if
+      q = weight/total
+    end if
+  end function fraction_of
+
+  !> \brief Interpolate between finite values without overflowing a difference across zero.
+  real(dp) function interpolate(a, b, fraction) result(x)
+    real(dp), intent(in) :: a, b, fraction !< Endpoints and interpolation fraction in [0,1].
+
+    if (fraction <= 0.0_dp) then
+      x = a
+    else if (fraction >= 1.0_dp) then
+      x = b
+    else if ((a < 0.0_dp) .neqv. (b < 0.0_dp)) then
+      x = a*(1.0_dp-fraction) + b*fraction
+    else
+      x = a + (b-a)*fraction
+    end if
+    x = min(max(x,min(a,b)),max(a,b))
+  end function interpolate
+
+  !> \brief Return the relative position of an interior value between two distinct ordered values.
+  real(dp) function position(x, a, b) result(fraction)
+    real(dp), intent(in) :: x, a, b !< Query value and lower and upper interpolation bounds.
+
+    if (b > huge(0.0_dp)+min(a,0.0_dp)) then
+      fraction = fraction_of(0.5_dp*x-0.5_dp*a, 0.5_dp*b-0.5_dp*a)
+    else
+      fraction = fraction_of(x-a, b-a)
+    end if
+  end function position
+
+  !> \brief Flush pending samples and build a shared interpolation index for CDF and quantile.
+  subroutine tdigest_prepare_queries(this)
+    class(tdigest_t), intent(inout) :: this
+    integer(i4) :: first, last, n
+    real(dp) :: mean, cumulative, group_weight, rank, lower, upper, endpoint_fraction
+
+    if (this%queries_prepared()) return
+    call this%compress(empty_stream)
+    this%n_ranks = 0_i4
+    this%prepared = .true.
+    if (this%minimum == this%maximum) return
+    ! Streaming endpoint sums and the centroid total round in different orders.
+    this%min_weight = min(this%min_weight, this%total)
+    this%max_weight = min(this%max_weight, this%total)
+    endpoint_fraction = fraction_of(this%min_weight,this%total) + fraction_of(this%max_weight,this%total)
+    if (endpoint_fraction > 1.0_dp + 4.0_dp*epsilon(endpoint_fraction)) then
+      this%min_weight = this%min_weight/endpoint_fraction
+      this%max_weight = this%max_weight/endpoint_fraction
+    end if
+    call this%endpoint_ranks(lower, upper)
+    if (lower == upper) return
+
+    n = this%n_centroids
+    if (allocated(this%ranks)) then
+      if (size(this%ranks) < n) deallocate(this%ranks)
+    end if
+    if (.not.allocated(this%ranks)) allocate(this%ranks(n))
+    first = 1_i4
+    cumulative = 0.0_dp
+    do while (first <= n)
+      mean = this%centroids(first)%mean
+      group_weight = this%centroids(first)%weight
+      last = first + 1_i4
+      do while (last <= n)
+        if (this%centroids(last)%mean /= mean) exit
+        group_weight = add_weight(group_weight, this%centroids(last)%weight)
+        last = last + 1_i4
       end do
-      probability = 1.0_dp
-    end associate
-  end function bank_cdf
+      rank = fraction_of(cumulative, this%total) + 0.5_dp*fraction_of(group_weight, this%total)
+      cumulative = add_weight(cumulative, group_weight)
+      first = last
+      if (mean <= this%minimum .or. mean >= this%maximum .or. rank <= lower .or. rank >= upper) cycle
+      this%n_ranks = this%n_ranks + 1_i4
+      this%ranks(this%n_ranks) = centroid_t(mean, rank)
+      lower = rank
+    end do
+  end subroutine tdigest_prepare_queries
 
-  !> \brief Estimate the sample value at a requested cumulative probability.
-  !> \details Pending entries are merged before evaluation. For a nonempty digest, q=0 and q=1 return the
-  !!          exact minimum and maximum, respectively; interior probabilities are interpolated from centroids.
-  !> \return Estimated value as real(dp), or quiet NaN for an empty digest.
-  real(dp) function bank_quantile(this, id, q) result(value)
-    class(tdigest_bank_t), intent(inout) :: this !< Initialized bank; the selected digest may be merged and worker scratch may grow.
-    integer(i4), intent(in) :: id !< One-based digest ID.
-    real(dp), intent(in) :: q !< Finite quantile probability in [0,1].
-    integer(i4) :: i, n
-    real(dp) :: target, rank_left, rank_right, total
+  !> \brief Return whether the digest is ready to query without modifying its state.
+  logical function tdigest_queries_prepared(this) result(ready)
+    class(tdigest_t), intent(in) :: this
+    ready = this%prepared .or. this%total == 0.0_dp
+  end function tdigest_queries_prepared
 
-    call check_id(this, id)
-    if (.not.ieee_is_finite(q) .or. q < 0.0_dp .or. q > 1.0_dp) &
-      call error_message("tdigest_bank % quantile: q must be in [0,1]")
-    call merge_new(this, id, .false.)
-    associate(d => this%digest(id))
+  !> \brief Require an explicitly prepared state for a nonempty digest.
+  subroutine tdigest_require_prepared(this)
+    class(tdigest_t), intent(in) :: this
+    if (.not.this%queries_prepared()) call error_message("tdigest: call prepare_queries before evaluating")
+  end subroutine tdigest_require_prepared
+
+  !> \brief Get the inner ranks of the endpoint jumps, accounting for real-weight rounding.
+  subroutine tdigest_endpoint_ranks(this, lower, upper)
+    class(tdigest_t), intent(in) :: this
+    real(dp), intent(out) :: lower, upper !< Ranks just above the minimum and just below the maximum.
+
+    lower = fraction_of(this%min_weight, this%total)
+    upper = max(lower, 1.0_dp-fraction_of(this%max_weight, this%total))
+  end subroutine tdigest_endpoint_ranks
+
+  !> \brief Return a midpoint CDF probability.
+  real(dp) function tdigest_cdf(this, x) result(probability)
+    class(tdigest_t), intent(in) :: this
+    real(dp), intent(in) :: x !< Finite query value.
+
+    call this%require_prepared()
+    if (.not.ieee_is_finite(x)) call error_message("tdigest: CDF query value must be finite")
+    probability = this%evaluate(x, inverse=.false.)
+  end function tdigest_cdf
+
+  !> \brief Fill CDF probabilities for arbitrary query values.
+  subroutine tdigest_cdf_batch(this, values, probabilities)
+    class(tdigest_t), intent(in) :: this
+    real(dp), intent(in) :: values(:) !< Finite query values.
+    real(dp), intent(out) :: probabilities(:) !< Output array in query order.
+    integer(i8) :: i
+
+    call this%require_prepared()
+    if (size(values, kind=i8) /= size(probabilities, kind=i8)) call error_message("tdigest: batch input and output lengths differ")
+    do i = 1_i8, size(values, kind=i8)
+      if (.not.ieee_is_finite(values(i))) call error_message("tdigest: CDF query value must be finite")
+      probabilities(i) = this%evaluate(values(i), inverse=.false.)
+    end do
+  end subroutine tdigest_cdf_batch
+
+  !> \brief Return a quantile, including exact extrema for probabilities within their endpoint masses.
+  real(dp) function tdigest_quantile(this, q) result(value)
+    class(tdigest_t), intent(in) :: this
+    real(dp), intent(in) :: q !< Probability in [0,1].
+
+    call this%require_prepared()
+    call check_probability(q)
+    value = this%evaluate(q, inverse=.true.)
+  end function tdigest_quantile
+
+  !> \brief Fill quantile values for arbitrary probabilities.
+  subroutine tdigest_quantile_batch(this, probabilities, values)
+    class(tdigest_t), intent(in) :: this
+    real(dp), intent(in) :: probabilities(:) !< Probabilities in [0,1].
+    real(dp), intent(out) :: values(:) !< Output array in query order.
+    integer(i8) :: i
+
+    call this%require_prepared()
+    if (size(values, kind=i8) /= size(probabilities, kind=i8)) call error_message("tdigest: batch input and output lengths differ")
+    do i = 1_i8, size(probabilities, kind=i8)
+      call check_probability(probabilities(i))
+      values(i) = this%evaluate(probabilities(i), inverse=.true.)
+    end do
+  end subroutine tdigest_quantile_batch
+
+  !> \brief Validate a finite quantile probability.
+  subroutine check_probability(q)
+    real(dp), intent(in) :: q !< Quantile probability.
+
+    if (.not.ieee_is_finite(q)) call error_message("tdigest: quantile probability must be finite")
+    if (q < 0.0_dp .or. q > 1.0_dp) call error_message("tdigest: quantile probability must be in [0,1]")
+  end subroutine check_probability
+
+  !> \brief Evaluate the piecewise-linear rank curve in either direction.
+  real(dp) function tdigest_evaluate(this, x, inverse) result(value)
+    class(tdigest_t), intent(in) :: this
+    real(dp), intent(in) :: x !< Value for CDF or probability for quantile.
+    logical, intent(in) :: inverse !< Search ranks and return sample values for quantiles.
+    real(dp) :: lower, upper
+    type(centroid_t) :: left, right
+    integer(i4) :: lo, hi, middle
+
+    if (this%total == 0.0_dp) then
       value = ieee_value(0.0_dp, ieee_quiet_nan)
-      n = d%n_merged
-      if (n == 0_i4) return
-      if (q == 0.0_dp) then
-        value = d%minimum
+      return
+    end if
+    call this%endpoint_ranks(lower, upper)
+    if (inverse) then
+      if (x == 0.0_dp .or. (x < 1.0_dp .and. x <= lower)) then
+        value = this%minimum
+        return
+      else if (x == 1.0_dp .or. x >= upper) then
+        value = this%maximum
         return
       end if
-      if (q == 1.0_dp) then
-        value = d%maximum
+    else
+      if (x < this%minimum) then
+        value = 0.0_dp
+        return
+      else if (x > this%maximum) then
+        value = 1.0_dp
+        return
+      else if (x == this%minimum) then
+        value = 0.5_dp * lower
+        return
+      else if (x == this%maximum) then
+        value = 1.0_dp - 0.5_dp*fraction_of(this%max_weight, this%total)
         return
       end if
-      if (n == 1_i4) then
-        value = d%merged(1)%mean
-        return
-      end if
-      total = real(d%total_weight, dp)
-      target = q*total
-      rank_left = 0.5_dp*d%merged(1)%weight
-      if (target <= rank_left) then
-        value = d%minimum
-        if (target > 0.5_dp .and. rank_left > 0.5_dp) value = d%minimum + &
-          (target-0.5_dp)/(rank_left-0.5_dp)*(d%merged(1)%mean-d%minimum)
-        return
-      end if
-      do i = 1_i4, n-1_i4
-        rank_right = rank_left + 0.5_dp*(d%merged(i)%weight+d%merged(i+1_i4)%weight)
-        if (target <= rank_right) then
-          value = d%merged(i)%mean + (target-rank_left)/(rank_right-rank_left)* &
-                  (d%merged(i+1_i4)%mean-d%merged(i)%mean)
-          return
+    end if
+
+    left = centroid_t(this%minimum, lower)
+    right = centroid_t(this%maximum, upper)
+    lo = 1_i4
+    hi = this%n_ranks
+    do while (lo <= hi)
+      middle = lo + (hi-lo)/2_i4
+      associate (knot => this%ranks(middle))
+        if ((inverse .and. knot%weight < x) .or. (.not.inverse .and. knot%mean < x)) then
+          left = knot
+          lo = middle + 1_i4
+        else
+          right = knot
+          hi = middle - 1_i4
         end if
-        rank_left = rank_right
-      end do
-      value = d%maximum
-      if (target < total-0.5_dp .and. total-rank_left > 0.5_dp) value = d%merged(n)%mean + &
-        (target-rank_left)/(total-0.5_dp-rank_left)*(d%maximum-d%merged(n)%mean)
-    end associate
-  end function bank_quantile
+      end associate
+    end do
+    if (inverse) then
+      value = interpolate(left%mean, right%mean, position(x, left%weight, right%weight))
+    else
+      value = interpolate(left%weight, right%weight, position(x, left%mean, right%mean))
+    end if
+  end function tdigest_evaluate
+
+  !> \brief Return the total weight including pending samples.
+  real(dp) function tdigest_size(this) result(weight)
+    class(tdigest_t), intent(in) :: this
+    weight = this%total
+  end function tdigest_size
+
+  !> \brief Return the observed minimum or quiet NaN for an empty digest.
+  real(dp) function tdigest_min(this) result(value)
+    class(tdigest_t), intent(in) :: this
+    value = this%minimum
+    if (this%total == 0.0_dp) value = ieee_value(0.0_dp, ieee_quiet_nan)
+  end function tdigest_min
+
+  !> \brief Return the observed maximum or quiet NaN for an empty digest.
+  real(dp) function tdigest_max(this) result(value)
+    class(tdigest_t), intent(in) :: this
+    value = this%maximum
+    if (this%total == 0.0_dp) value = ieee_value(0.0_dp, ieee_quiet_nan)
+  end function tdigest_max
 
 #ifdef FORCES_WITH_NETCDF
 
-  !> \brief Write a complete bank snapshot to a NetCDF file.
-  !> \details The file is opened, populated through bank_to_restart_dataset, and closed.
-  !!          Pending samples are saved without forcing a merge.
-  !> \note Append mode does not extend an existing bank snapshot; use a distinct prefix to avoid name collisions.
-  subroutine bank_to_restart_file(this, path, prefix, append)
-    class(tdigest_bank_t), intent(in) :: this !< Initialized bank to serialize.
-    character(*), intent(in) :: path !< Output NetCDF file path; an existing file is replaced unless append is true.
-    character(*), intent(in), optional :: prefix !< Optional literal prefix for all bank variable and dimension names (default: "").
-    logical, intent(in), optional :: append !< Add distinct variables to an existing file (default: .false.).
-    type(NcDataset) :: nc
-    character(1) :: mode
+  !> \brief Flush a digest array and checkpoint its live centroids and distribution metadata.
+  subroutine write_tdigests(nc, digests, prefix)
+    type(NcDataset), intent(inout) :: nc !< Open writable dataset.
+    type(tdigest_t), intent(inout) :: digests(:) !< Digests advanced to the checkpoint boundary.
+    character(*), intent(in) :: prefix !< Prefix for checkpoint names.
+    type(NcDimension) :: digest_dim, offset_dim, centroid_dim
+    type(NcVariable) :: var, means, weights
+    integer(i8), allocatable :: offsets(:)
+    real(dp), allocatable :: metadata(:,:), buffer(:)
+    integer(i4) :: i, n, nd, max_live
 
-    mode = "w"
-    if (present(append)) then
-      if (append) mode = "a"
-    end if
-    nc = NcDataset(path, mode)
-    call this%to_restart_dataset(nc, prefix)
-    call nc%close()
-  end subroutine bank_to_restart_file
-
-  !> \brief Write live digest state into an open NetCDF dataset.
-  !> \details The dataset remains open. Only live entries are serialized, and the bank is not compressed or modified.
-  !!          The writer uses per-digest staging buffers rather than constructing a full flat copy in memory.
-  !! \par Dimensions And Offsets
-  !! - tdigest: number of digests.
-  !! - tdigest_offset: number of digests plus one.
-  !! - tdigest_merged_entry and tdigest_pending_entry: total live entries in each flat stream, or one if empty.
-  !! - tdigest_merged_offset and tdigest_pending_offset: integer(i8) prefix sums starting at zero.
-  !!   Digest i occupies Fortran entries offset(i)+1 through offset(i+1); equal offsets describe an empty slice.
-  !!   The unused placeholder in an entirely empty stream is ignored when reading.
-  !! \par Variables And Attributes
-  !!          The merged_mean, merged_weight, pending_mean, and pending_weight streams, each with a tdigest_ prefix,
-  !!          store real(dp) means and weights. Per-digest tdigest_total_weight and tdigest_unmerged_weight store
-  !!          merged and pending sample weights as integer(i8). tdigest_merge_count stores the merge-pass counter.
-  !!          tdigest_min and tdigest_max store exact extrema, with zero placeholders for empty digests.
-  !!
-  !!          The tdigest_merged_offset variable carries backend="merging_k2", schema_version=1, compression,
-  !!          and pending_capacity attributes. Variable and dimension names receive the caller's literal prefix;
-  !!          attribute names are not prefixed.
-  !!          Worker scratch and unused allocation capacity are reconstructed rather than serialized.
-  subroutine bank_to_restart_dataset(this, nc, prefix)
-    class(tdigest_bank_t), intent(in) :: this !< Initialized bank to serialize without changing its merge state.
-    type(NcDataset), intent(inout) :: nc !< Open writable NetCDF dataset; required names must not already exist.
-    character(*), intent(in), optional :: prefix !< Optional literal prefix for all bank variable and dimension names (default: "").
-    character(:), allocatable :: pre
-    type(NcDimension) :: digest_dim, offset_dim, merged_dim, pending_dim
-    type(NcVariable) :: vm, vw, vp, vq, var
-    integer(i8), allocatable :: moff(:), poff(:), total_weight(:), unmerged_weight(:)
-    integer(i4), allocatable :: merge_count(:)
-    real(dp), allocatable :: minimum(:), maximum(:), means(:), weights(:)
-    integer(i4) :: i, j, n, nd, max_live
-    integer(i8) :: mtotal, ptotal
-
-    if (.not.allocated(this%digest)) call error_message("tdigest_bank % to_restart: bank is not initialized")
-    pre = ""
-    if (present(prefix)) pre = prefix
-    nd = size(this%digest)
-    allocate(moff(nd+1_i4), poff(nd+1_i4))
-    moff(1) = 0_i8
-    poff(1) = 0_i8
+    nd = size(digests)
+    if (nd < 1_i4 .or. nd == huge(0_i4)) call error_message("tdigest checkpoint: invalid digest count")
+    allocate(offsets(nd+1_i4), metadata(nd,size(checkpoint_fields)))
+    offsets(1) = 0_i8
     max_live = 0_i4
     do i = 1_i4, nd
-      moff(i+1_i4) = moff(i)+int(this%digest(i)%n_merged, i8)
-      poff(i+1_i4) = poff(i)+int(this%digest(i)%n_pending, i8)
-      max_live = max(max_live, this%digest(i)%n_merged, this%digest(i)%n_pending)
+      call digests(i)%prepare_queries()
+      associate (d => digests(i))
+        offsets(i+1_i4) = offsets(i) + int(d%n_centroids, i8)
+        max_live = max(max_live, d%n_centroids)
+        metadata(i,:) = [d%compression, d%total, d%minimum, d%maximum, d%min_weight, d%max_weight]
+      end associate
     end do
-    mtotal = moff(nd+1_i4)
-    ptotal = poff(nd+1_i4)
-    digest_dim = nc%setDimension(pre//"tdigest", nd)
-    offset_dim = nc%setDimension(pre//"tdigest_offset", nd+1_i4)
-    merged_dim = nc%setDimension64(pre//"tdigest_merged_entry", max(1_i8, mtotal))
-    pending_dim = nc%setDimension64(pre//"tdigest_pending_entry", max(1_i8, ptotal))
 
-    var = nc%setVariable(pre//"tdigest_merged_offset", "i64", [offset_dim])
-    call var%setAttribute("backend", "merging_k2")
-    call var%setAttribute("schema_version", 1_i4)
-    call var%setAttribute("compression", this%compression)
-    call var%setAttribute("pending_capacity", this%pending_capacity)
-    call var%setData(moff)
-    var = nc%setVariable(pre//"tdigest_pending_offset", "i64", [offset_dim])
-    call var%setData(poff)
+    digest_dim = nc%setDimension(prefix//"tdigest", nd)
+    offset_dim = nc%setDimension(prefix//"tdigest_offset", nd+1_i4)
+    ! A single unused entry represents a completely empty stream in a fixed NetCDF dimension.
+    centroid_dim = nc%setDimension64(prefix//"tdigest_centroid", max(1_i8,offsets(nd+1_i4)))
+    var = nc%setVariable(prefix//"tdigest_centroid_offset", "i64", [offset_dim])
+    call var%setAttribute("backend", "merging_k1")
+    call var%setAttribute("schema_version", checkpoint_version)
+    call var%setData(offsets)
+    do i = 1_i4, size(checkpoint_fields)
+      var = nc%setVariable(prefix//"tdigest_"//trim(checkpoint_fields(i)), "f64", [digest_dim])
+      call var%setData(metadata(:,i))
+    end do
 
-    vm = nc%setVariable(pre//"tdigest_merged_mean", "f64", [merged_dim])
-    vw = nc%setVariable(pre//"tdigest_merged_weight", "f64", [merged_dim])
-    vp = nc%setVariable(pre//"tdigest_pending_mean", "f64", [pending_dim])
-    vq = nc%setVariable(pre//"tdigest_pending_weight", "f64", [pending_dim])
-    allocate(means(max(1_i4,max_live)), weights(max(1_i4,max_live)))
+    means = nc%setVariable(prefix//"tdigest_centroid_mean", "f64", [centroid_dim])
+    weights = nc%setVariable(prefix//"tdigest_centroid_weight", "f64", [centroid_dim])
+    allocate(buffer(max_live))
     do i = 1_i4, nd
-      n = this%digest(i)%n_merged
-      if (n > 0_i4) then
-        do j = 1_i4, n
-          means(j) = this%digest(i)%merged(j)%mean
-          weights(j) = this%digest(i)%merged(j)%weight
-        end do
-        call vm%setData64(means(:n), start=[moff(i)+1_i8])
-        call vw%setData64(weights(:n), start=[moff(i)+1_i8])
-      end if
-      n = this%digest(i)%n_pending
-      if (n > 0_i4) then
-        do j = 1_i4, n
-          means(j) = this%digest(i)%pending(j)%mean
-          weights(j) = this%digest(i)%pending(j)%weight
-        end do
-        call vp%setData64(means(:n), start=[poff(i)+1_i8])
-        call vq%setData64(weights(:n), start=[poff(i)+1_i8])
-      end if
+      n = digests(i)%n_centroids
+      if (n == 0_i4) cycle
+      buffer(:n) = digests(i)%centroids(:n)%mean
+      call means%setData64(buffer(:n), start=[offsets(i)+1_i8])
+      buffer(:n) = digests(i)%centroids(:n)%weight
+      call weights%setData64(buffer(:n), start=[offsets(i)+1_i8])
     end do
+  end subroutine write_tdigests
 
-    allocate(total_weight(nd), unmerged_weight(nd), merge_count(nd), minimum(nd), maximum(nd))
-    do i = 1_i4, nd
-      total_weight(i) = this%digest(i)%total_weight
-      unmerged_weight(i) = this%digest(i)%unmerged_weight
-      merge_count(i) = this%digest(i)%merge_count
-      minimum(i) = 0.0_dp
-      maximum(i) = 0.0_dp
-      if (this%size(i) == 0_i8) cycle
-      minimum(i) = this%digest(i)%minimum
-      maximum(i) = this%digest(i)%maximum
-    end do
-    var = nc%setVariable(pre//"tdigest_total_weight", "i64", [digest_dim])
-    call var%setData(total_weight)
-    var = nc%setVariable(pre//"tdigest_unmerged_weight", "i64", [digest_dim])
-    call var%setData(unmerged_weight)
-    var = nc%setVariable(pre//"tdigest_merge_count", "i32", [digest_dim])
-    call var%setData(merge_count)
-    var = nc%setVariable(pre//"tdigest_min", "f64", [digest_dim])
-    call var%setData(minimum)
-    var = nc%setVariable(pre//"tdigest_max", "f64", [digest_dim])
-    call var%setData(maximum)
-  end subroutine bank_to_restart_dataset
-
-  !> \brief Replace a bank with a snapshot read from a NetCDF file.
-  !> \details The file is opened read-only, passed to bank_from_restart_dataset, and closed.
-  subroutine bank_from_restart_file(this, path, prefix)
-    class(tdigest_bank_t), intent(inout) :: this !< Bank whose current samples and scratch storage are replaced.
-    character(*), intent(in) :: path !< Input NetCDF snapshot file path.
-    character(*), intent(in), optional :: prefix !< Optional literal prefix used when writing the bank (default: "").
-    type(NcDataset) :: nc
-
-    nc = NcDataset(path, "r")
-    call this%from_restart_dataset(nc, prefix)
-    call nc%close()
-  end subroutine bank_from_restart_file
-
-  !> \brief Validate that a restart stream is one-dimensional and has the expected length.
-  subroutine check_stream_shape(var, expected)
-    type(NcVariable), intent(in) :: var !< NetCDF variable to inspect.
-    integer(i8), intent(in) :: expected !< Required stream length, including a single placeholder for an entirely empty stream.
-    integer(i8), allocatable :: dimensions(:)
-
-    dimensions = var%getShape64()
-    if (size(dimensions) /= 1_i4) &
-      call error_message("tdigest_bank % from_restart: stream variable must be one-dimensional")
-    if (dimensions(1) /= expected) &
-      call error_message("tdigest_bank % from_restart: stream variable has wrong length")
-  end subroutine check_stream_shape
-
-  !> \brief Restore a bank's live centroids, pending samples, and merge continuation state.
-  !> \details The open dataset is left open. Backend and schema attributes, offsets, stream sizes, metadata lengths,
-  !!          centroid ordering, finite values, and weight totals are checked before accepting the stored state.
-  !!          Live entry counts are recovered from consecutive offsets. Scratch storage is recreated for the current
-  !!          worker configuration; pending capacity and merge counters preserve subsequent merge scheduling.
-  !!          Empty-digest extrema placeholders are replaced by their internal empty-state sentinels.
-  subroutine bank_from_restart_dataset(this, nc, prefix)
-    class(tdigest_bank_t), intent(inout) :: this !< Bank whose current contents are replaced by the snapshot.
-    type(NcDataset), intent(in) :: nc !< Open readable NetCDF dataset written by bank_to_restart_dataset.
-    character(*), intent(in), optional :: prefix !< Literal prefix for bank variables and dimensions (default: "").
-    character(:), allocatable :: pre
+  !> \brief Restore and prepare a digest array from a finalized K_1 checkpoint.
+  subroutine read_tdigests(nc, digests, prefix)
+    type(NcDataset), intent(in) :: nc !< Open readable dataset.
+    type(tdigest_t), allocatable, intent(out) :: digests(:) !< Restored digest array.
+    character(*), intent(in) :: prefix !< Prefix for checkpoint names.
+    type(NcDimension) :: digest_dim, offset_dim, centroid_dim
+    type(NcVariable) :: var, means, weights
+    integer(i8), allocatable :: offsets(:)
+    integer(i8) :: n_digest
+    real(dp), allocatable :: metadata(:,:), buffer(:)
+    integer(i4) :: i, nd, n, version
     character(64) :: backend
-    type(NcDimension) :: dim
-    type(NcVariable) :: vm, vw, vp, vq, var
-    integer(i8), allocatable :: moff(:), poff(:), total_weight(:), unmerged_weight(:)
-    integer(i4), allocatable :: merge_count(:)
-    real(dp), allocatable :: minimum(:), maximum(:), means(:), weights(:)
-    real(dp) :: compression
-    integer(i4) :: nd, capacity, version, i, j, n, max_live
-    integer(i8) :: merged_sum, pending_sum
 
-    pre = ""
-    if (present(prefix)) pre = prefix
-    dim = nc%getDimension(pre//"tdigest")
-    nd = dim%getLength()
-    var = nc%getVariable(pre//"tdigest_merged_offset")
+    if (.not.nc%hasVariable(prefix//"tdigest_centroid_offset")) &
+      call error_message("tdigest checkpoint: expected a finalized K_1 checkpoint")
+    digest_dim = nc%getDimension(prefix//"tdigest")
+    offset_dim = nc%getDimension(prefix//"tdigest_offset")
+    centroid_dim = nc%getDimension(prefix//"tdigest_centroid")
+    n_digest = digest_dim%getLength64()
+    if (n_digest < 1_i8 .or. n_digest >= int(huge(0_i4),i8)) &
+      call error_message("tdigest checkpoint: invalid digest count")
+    nd = int(n_digest,i4)
+    if (offset_dim%getLength64() /= n_digest+1_i8) call error_message("tdigest checkpoint: invalid offset length")
+    var = checkpoint_variable(nc, prefix//"tdigest_centroid_offset", offset_dim, "i64")
     call var%getAttribute("backend", backend)
     call var%getAttribute("schema_version", version)
-    call var%getAttribute("compression", compression)
-    call var%getAttribute("pending_capacity", capacity)
-    if (trim(backend) /= "merging_k2" .or. version /= 1_i4) &
-      call error_message("tdigest_bank % from_restart: unsupported backend or schema")
-    call this%init(nd, compression, capacity)
-    call var%getData(moff)
-    var = nc%getVariable(pre//"tdigest_pending_offset")
-    call var%getData(poff)
-    if (size(moff) /= nd+1_i4 .or. size(poff) /= nd+1_i4) &
-      call error_message("tdigest_bank % from_restart: invalid offset length")
-    if (moff(1) /= 0_i8 .or. poff(1) /= 0_i8) &
-      call error_message("tdigest_bank % from_restart: offsets must start at zero")
-    if (any(moff(2:) < moff(:nd)) .or. any(poff(2:) < poff(:nd))) &
-      call error_message("tdigest_bank % from_restart: offsets must be monotone")
-    dim = nc%getDimension(pre//"tdigest_merged_entry")
-    if (dim%getLength64() /= max(1_i8,moff(nd+1_i4))) &
-      call error_message("tdigest_bank % from_restart: merged dimension disagrees with offsets")
-    dim = nc%getDimension(pre//"tdigest_pending_entry")
-    if (dim%getLength64() /= max(1_i8,poff(nd+1_i4))) &
-      call error_message("tdigest_bank % from_restart: pending dimension disagrees with offsets")
+    if (trim(backend) /= "merging_k1" .or. version /= checkpoint_version) &
+      call error_message("tdigest checkpoint: unsupported backend or schema")
+    call var%getData(offsets)
+    if (offsets(1) /= 0_i8 .or. any(offsets(2:) < offsets(:nd))) &
+      call error_message("tdigest checkpoint: offsets must start at zero and be monotone")
+    if (centroid_dim%getLength64() /= max(1_i8,offsets(nd+1_i4))) &
+      call error_message("tdigest checkpoint: centroid dimension disagrees with offsets")
+    if (any(offsets(2:)-offsets(:nd) >= int(huge(0_i4),i8))) &
+      call error_message("tdigest checkpoint: too many centroids in a digest")
 
-    var = nc%getVariable(pre//"tdigest_total_weight")
-    call var%getData(total_weight)
-    var = nc%getVariable(pre//"tdigest_unmerged_weight")
-    call var%getData(unmerged_weight)
-    var = nc%getVariable(pre//"tdigest_merge_count")
-    call var%getData(merge_count)
-    var = nc%getVariable(pre//"tdigest_min")
-    call var%getData(minimum)
-    var = nc%getVariable(pre//"tdigest_max")
-    call var%getData(maximum)
-    if (size(total_weight) /= nd .or. size(unmerged_weight) /= nd .or. size(merge_count) /= nd .or. &
-        size(minimum) /= nd .or. size(maximum) /= nd) &
-      call error_message("tdigest_bank % from_restart: metadata has wrong length")
+    allocate(digests(nd), metadata(nd,size(checkpoint_fields)), buffer(int(maxval(offsets(2:)-offsets(:nd)),i4)))
+    do i = 1_i4, size(checkpoint_fields)
+      var = checkpoint_variable(nc, prefix//"tdigest_"//trim(checkpoint_fields(i)), digest_dim, "f64")
+      call var%readInto(metadata(:,i))
+    end do
+    if (.not.all(ieee_is_finite(metadata))) call error_message("tdigest checkpoint: metadata must be finite")
+    means = checkpoint_variable(nc, prefix//"tdigest_centroid_mean", centroid_dim, "f64")
+    weights = checkpoint_variable(nc, prefix//"tdigest_centroid_weight", centroid_dim, "f64")
+    do i = 1_i4, nd
+      associate (d => digests(i))
+        call d%init(metadata(i,1))
+        d%total = metadata(i,2)
+        d%minimum = metadata(i,3)
+        d%maximum = metadata(i,4)
+        d%min_weight = metadata(i,5)
+        d%max_weight = metadata(i,6)
+        n = int(offsets(i+1_i4)-offsets(i),i4)
+        d%n_centroids = n
+        if (n > 0_i4) then
+          allocate(d%centroids(n))
+          call means%readInto64(buffer(:n), start=[offsets(i)+1_i8], cnt=[int(n,i8)])
+          d%centroids%mean = buffer(:n)
+          call weights%readInto64(buffer(:n), start=[offsets(i)+1_i8], cnt=[int(n,i8)])
+          d%centroids%weight = buffer(:n)
+        end if
+        call validate_checkpoint(d)
+        call d%prepare_queries()
+      end associate
+    end do
+  end subroutine read_tdigests
 
-    vm = nc%getVariable(pre//"tdigest_merged_mean")
-    vw = nc%getVariable(pre//"tdigest_merged_weight")
-    vp = nc%getVariable(pre//"tdigest_pending_mean")
-    vq = nc%getVariable(pre//"tdigest_pending_weight")
-    call check_stream_shape(vm, max(1_i8,moff(nd+1_i4)))
-    call check_stream_shape(vw, max(1_i8,moff(nd+1_i4)))
-    call check_stream_shape(vp, max(1_i8,poff(nd+1_i4)))
-    call check_stream_shape(vq, max(1_i8,poff(nd+1_i4)))
-    max_live = 1_i4
-    do i = 1_i4, nd
-      if (moff(i+1_i4)-moff(i) > int(huge(0_i4),i8) .or. &
-          poff(i+1_i4)-poff(i) > int(capacity,i8)) &
-        call error_message("tdigest_bank % from_restart: digest entry count exceeds capacity")
-      max_live = max(max_live, int(moff(i+1_i4)-moff(i),i4), int(poff(i+1_i4)-poff(i),i4))
-    end do
-    allocate(means(max_live), weights(max_live))
-    do i = 1_i4, nd
-      n = int(moff(i+1_i4)-moff(i),i4)
-      this%digest(i)%n_merged = n
-      if (n > 0_i4) then
-        allocate(this%digest(i)%merged(n))
-        call vm%readInto64(means(:n), start=[moff(i)+1_i8], cnt=[int(n,i8)])
-        call vw%readInto64(weights(:n), start=[moff(i)+1_i8], cnt=[int(n,i8)])
-        do j = 1_i4, n
-          this%digest(i)%merged(j)%mean = means(j)
-          this%digest(i)%merged(j)%weight = weights(j)
-        end do
-        if (any(this%digest(i)%merged(2:n)%mean < this%digest(i)%merged(1:n-1)%mean)) &
-          call error_message("tdigest_bank % from_restart: merged means are not sorted")
-      end if
-      n = int(poff(i+1_i4)-poff(i),i4)
-      this%digest(i)%n_pending = n
-      if (n > 0_i4) then
-        allocate(this%digest(i)%pending(capacity))
-        call vp%readInto64(means(:n), start=[poff(i)+1_i8], cnt=[int(n,i8)])
-        call vq%readInto64(weights(:n), start=[poff(i)+1_i8], cnt=[int(n,i8)])
-        do j = 1_i4, n
-          this%digest(i)%pending(j)%mean = means(j)
-          this%digest(i)%pending(j)%weight = weights(j)
-        end do
-      end if
-      this%digest(i)%total_weight = total_weight(i)
-      this%digest(i)%unmerged_weight = unmerged_weight(i)
-      this%digest(i)%merge_count = merge_count(i)
-      merged_sum = 0_i8
-      pending_sum = 0_i8
-      do j = 1_i4, this%digest(i)%n_merged
-        if (.not.ieee_is_finite(this%digest(i)%merged(j)%mean) .or. &
-            .not.ieee_is_finite(this%digest(i)%merged(j)%weight) .or. &
-            this%digest(i)%merged(j)%weight < 1.0_dp) &
-          call error_message("tdigest_bank % from_restart: invalid merged centroid")
-        merged_sum = merged_sum+nint(this%digest(i)%merged(j)%weight,kind=i8)
-      end do
-      do j = 1_i4, this%digest(i)%n_pending
-        if (.not.ieee_is_finite(this%digest(i)%pending(j)%mean) .or. &
-            .not.ieee_is_finite(this%digest(i)%pending(j)%weight) .or. &
-            this%digest(i)%pending(j)%weight < 1.0_dp) &
-          call error_message("tdigest_bank % from_restart: invalid pending sample")
-        pending_sum = pending_sum+nint(this%digest(i)%pending(j)%weight,kind=i8)
-      end do
-      if (merged_sum /= total_weight(i) .or. pending_sum /= unmerged_weight(i) .or. merge_count(i) < 0_i4) &
-        call error_message("tdigest_bank % from_restart: inconsistent weights or merge count")
-      if (merged_sum+pending_sum > 0_i8) then
-        if (.not.ieee_is_finite(minimum(i)) .or. .not.ieee_is_finite(maximum(i)) .or. minimum(i) > maximum(i)) &
-          call error_message("tdigest_bank % from_restart: invalid extrema")
-        this%digest(i)%minimum = minimum(i)
-        this%digest(i)%maximum = maximum(i)
-      end if
-    end do
-  end subroutine bank_from_restart_dataset
+  !> \brief Read a checkpoint variable with its expected on-disk type and dimension.
+  function checkpoint_variable(nc, name, dim, dtype) result(var)
+    type(NcDataset), intent(in) :: nc !< Open readable dataset.
+    character(*), intent(in) :: name, dtype !< Variable name and expected type.
+    type(NcDimension), intent(in) :: dim !< Expected dimension.
+    type(NcVariable) :: var
+
+    var = nc%getVariable(name)
+    associate (dims => var%getDimensions())
+      if (size(dims) /= 1_i4) call error_message("tdigest checkpoint: invalid variable rank: ", name)
+      if (dims(1)%id /= dim%id .or. var%getDtype() /= dtype) &
+        call error_message("tdigest checkpoint: invalid variable type or dimension: ", name)
+    end associate
+  end function checkpoint_variable
+
+  !> \brief Check restored centroid invariants, real weights and endpoint metadata.
+  subroutine validate_checkpoint(d)
+    type(tdigest_t), intent(in) :: d !< Digest and metadata from disk.
+    integer(i4) :: n
+    real(dp) :: total, tolerance
+
+    n = d%n_centroids
+    if (n == 0_i4) then
+      if (any([d%total, d%min_weight, d%max_weight] /= 0.0_dp)) &
+        call error_message("tdigest checkpoint: empty digest has weight")
+      return
+    end if
+    if (.not.all(ieee_is_finite(d%centroids%mean)) .or. .not.all(ieee_is_finite(d%centroids%weight))) &
+      call error_message("tdigest checkpoint: centroid values and weights must be finite")
+    if (any(d%centroids%weight <= 0.0_dp)) call error_message("tdigest checkpoint: centroid weight must be positive")
+    if (d%minimum > d%maximum .or. any(d%centroids%mean < d%minimum) .or. any(d%centroids%mean > d%maximum) .or. &
+        any(d%centroids(2:n)%mean < d%centroids(:n-1_i4)%mean)) &
+      call error_message("tdigest checkpoint: invalid centroid order or extrema")
+
+    total = centroid_total(d%centroids)
+    tolerance = 8.0_dp*epsilon(total)*real(n,dp)
+    if (d%total <= 0.0_dp) call error_message("tdigest checkpoint: invalid total weight")
+    if (abs(total-d%total)/max(total,d%total) > tolerance) &
+      call error_message("tdigest checkpoint: inconsistent total weight")
+    if (d%min_weight <= 0.0_dp .or. d%max_weight <= 0.0_dp) &
+      call error_message("tdigest checkpoint: endpoint weight must be positive")
+    if (d%minimum == d%maximum) then
+      if (abs(d%min_weight-d%total)/max(d%min_weight,d%total) > tolerance .or. &
+          abs(d%max_weight-d%total)/max(d%max_weight,d%total) > tolerance) &
+        call error_message("tdigest checkpoint: inconsistent endpoint weights")
+    else
+      if (d%min_weight > d%total .or. d%max_weight > d%total) &
+        call error_message("tdigest checkpoint: endpoint weight exceeds total")
+      if (fraction_of(d%min_weight,d%total) + fraction_of(d%max_weight,d%total) > 1.0_dp+tolerance) &
+        call error_message("tdigest checkpoint: combined endpoint weight exceeds total")
+    end if
+  end subroutine validate_checkpoint
 
 #endif
 

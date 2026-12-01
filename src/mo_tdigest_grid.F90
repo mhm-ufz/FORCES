@@ -1,348 +1,572 @@
-!> \file    mo_tdigest_grid.F90
+!> \file mo_tdigest_grid.F90
 !> \copydoc mo_tdigest_grid
 
-!> \brief   Spatial t-digest collections on uniform FORCES grids.
-!> \details This module maps valid cells of a grid_t to the independent digests of a tdigest_bank_t.
-!!          Full fields have Fortran shape (nx,ny) and follow the grid's x/y axis order and y direction.
-!!          Packed fields have shape (grid%ncells) and follow grid_t's valid-cell ID order.
-!!
-!!          The packed cell_to_digest map contains one-based digest IDs. Multiple cells can share one digest;
-!!          each finite assigned value contributes a separate sample, without spatial averaging.
-!!          ID zero excludes a valid cell from both updates and queries. Masked grid cells have no packed entry.
-!!          Updates skip non-finite values; a finite nodata sentinel on an assigned valid cell is treated as data.
-!!
-!!          Queries merge pending samples and therefore modify the bank. Packed query results use quiet NaN for
-!!          excluded cells, non-finite inputs, and empty digests. Full-field results additionally use grid_t's
-!!          nodata_dp fill value at masked cells.
-!! \par Restart Support
-!!          With FORCES_WITH_NETCDF enabled, snapshots contain grid geometry, a two-dimensional digest_id map,
-!!          and the bank's flat centroid streams. The map's fill value preserves the mask without a separate mask
-!!          variable. Cell area can optionally be stored; otherwise it is calculated from the grid on reload.
-!! \par Example
-!! \code{.f90}
-!! use mo_kind, only: i4, dp
-!! use mo_grid, only: grid_t
-!! use mo_tdigest_grid, only: tdigest_grid_t
-!! type(grid_t) :: grid
-!! type(tdigest_grid_t) :: distribution
-!! call grid%init(nx=2_i4, ny=1_i4, cellsize=1.0_dp)
-!! call distribution%init(grid, 1_i4, cell_to_digest=[1_i4,1_i4])
-!! call distribution%add_packed([2.0_dp,4.0_dp])
-!! \endcode
+!> \brief Spatial collections of independent or shared t-digests.
+!> \details The caller keeps the grid alive and its geometry, mask, and packing stable.
+!!          The collection owns its digests and the packed cell-to-digest map. Map ID zero excludes a
+!!          valid cell. Non-finite samples and queries are skipped. Excluded cells, empty digests, and
+!!          non-finite queries yield quiet NaN. Full fields additionally use the grid fill at masked cells.
+!!          Prepare the collection once after updates or merges before evaluating queries.
+!!          Store one digest collection per NetCDF checkpoint. Write the grid's default NetCDF axes first.
+!!          On read, optionally initialize the caller's grid from the axes and digest_id mask.
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
+!> \ingroup f_spatial
 module mo_tdigest_grid
   use mo_kind, only: i4, i8, dp
   use mo_grid, only: grid_t
-  use mo_grid_constants, only: cartesian
-  use mo_tdigest, only: tdigest_bank_t
-  use mo_message, only: error_message
+  use mo_tdigest, only: tdigest_t
+  use mo_forces_message, only: error_message
   use ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
 #ifdef FORCES_WITH_NETCDF
+  use mo_constants, only: nodata_i4
+  use mo_grid_constants, only: cartesian, bottom_up
+  use mo_grid_helper, only: check_uniform_axis, data_t, is_x_axis, is_y_axis, is_lon_coord, is_lat_coord
   use mo_netcdf, only: NcDataset, NcDimension, NcVariable
+  use mo_tdigest, only: write_tdigests, read_tdigests
+  use mo_utils, only: optval
 #endif
   implicit none
   private
 
   public :: tdigest_grid_t
 
-  !> \class   tdigest_grid_t
-  !> \brief   Grid geometry, a digest bank, and a packed cell-to-digest map.
-  !> \details Initialize these components together through init or from_restart. All field operations use
-  !!          the stored grid mask and packed ordering. Changing public components directly must preserve
-  !!          the map length and the range of digest IDs.
-  !! \note Grid-wide methods must not run concurrently on overlapping digest IDs, including grouped cells.
+  !> \class tdigest_grid_t
+  !> \brief Owned digests and packed cell IDs associated with a caller-owned grid.
   type :: tdigest_grid_t
-    type(grid_t) :: grid                       !< Owned copy of grid geometry, mask, packed IDs, and optional area/coordinates.
-    type(tdigest_bank_t) :: bank                !< Distribution state for all digest IDs referenced by the map.
-    integer(i4), allocatable :: cell_to_digest(:) !< Shape (grid%ncells); IDs 1..bank%count(), or 0 for an excluded valid cell.
+    private
+    type(grid_t), pointer :: grid => null()
+    type(tdigest_t), allocatable :: digests(:)
+    integer(i4), allocatable :: cell_to_digest(:)
+    logical :: one_to_one = .false.
   contains
-    procedure :: init => tdgrid_init
-    procedure :: add_packed => tdgrid_add_packed
-    procedure :: add_field => tdgrid_add_field
-    procedure :: cdf_packed => tdgrid_cdf_packed
-    procedure :: cdf_field => tdgrid_cdf_field
-    procedure :: quantile_packed => tdgrid_quantile_packed
-    procedure :: quantile_field => tdgrid_quantile_field
+    procedure, public :: init => tdgrid_init
+    procedure, public :: add_packed => tdgrid_add_packed
+    procedure, public :: add_field => tdgrid_add_field
+    procedure, public :: update_packed => tdgrid_update_packed
+    procedure, public :: merge_ids => tdgrid_merge_ids
+    procedure, public :: prepare_queries => tdgrid_prepare_queries
+    procedure, private :: cdf_packed_1d => tdgrid_cdf_packed_1d
+    procedure, private :: cdf_packed_2d => tdgrid_cdf_packed_2d
+    !> \brief Evaluate the prepared CDF for each packed cell.
+    !! Inputs and caller-provided results have shape (packed_cell) or (time, packed_cell).
+    generic, public :: cdf_packed => cdf_packed_1d, cdf_packed_2d
+    procedure, public :: cdf_field => tdgrid_cdf_field
+    procedure, private :: quantile_packed_1d => tdgrid_quantile_packed_1d
+    procedure, private :: quantile_packed_2d => tdgrid_quantile_packed_2d
+    !> \brief Evaluate quantiles from the prepared digest for each packed cell.
+    !! Probabilities and caller-provided results have shape (packed_cell) or (time, packed_cell).
+    generic, public :: quantile_packed => quantile_packed_1d, quantile_packed_2d
+    procedure, public :: quantile_field => tdgrid_quantile_field
+    procedure, private :: bind_grid => tdgrid_bind_grid
+    procedure, private :: check_packed => tdgrid_check_packed
+    procedure, private :: check_query => tdgrid_check_query
+    procedure, private :: evaluate_packed => tdgrid_evaluate_packed
+    procedure, private :: evaluate_series => tdgrid_evaluate_series
 #ifdef FORCES_WITH_NETCDF
     procedure, private :: to_restart_file => tdgrid_to_restart_file
     procedure, private :: to_restart_dataset => tdgrid_to_restart_dataset
-    !> Write grid, mask-bearing map, and bank to NetCDF.
-    generic :: to_restart => to_restart_file, to_restart_dataset
+    !> \brief Write the digest map and finalized digest state to NetCDF.
+    !! Accepts a file path or an open writable dataset containing the default grid axes.
+    generic, public :: to_restart => to_restart_file, to_restart_dataset
     procedure, private :: from_restart_file => tdgrid_from_restart_file
     procedure, private :: from_restart_dataset => tdgrid_from_restart_dataset
-    !> Restore the grid, map, and pending bank state.
-    generic :: from_restart => from_restart_file, from_restart_dataset
+    !> \brief Restore a digest collection from a NetCDF file path or open dataset.
+    !! Supply an initialized caller-owned grid, or set \c read_grid=.true. to initialize it from \c digest_id.
+    generic, public :: from_restart => from_restart_file, from_restart_dataset
 #endif
   end type tdigest_grid_t
 
 contains
 
-  !> \brief Copy a grid, initialize empty digests, and establish cell membership.
-  !> \details The supplied grid must have an allocated mask and packed cell IDs. When cell_to_digest is omitted,
-  !!          ndigest must equal grid%ncells and the map assigns one digest to each valid cell.
-  !!          Reinitialization replaces the previous grid, map, and distribution state.
-  subroutine tdgrid_init(this, grid, ndigest, cell_to_digest, compression, pending_capacity)
-    class(tdigest_grid_t), intent(inout) :: this !< Spatial digest collection to initialize.
-    type(grid_t), intent(in) :: grid !< Initialized grid to copy, including mask and packed cell ordering.
-    integer(i4), intent(in) :: ndigest !< Positive number of independent digests in the bank.
-    integer(i4), intent(in), optional :: cell_to_digest(:) !< Shape (grid%ncells); IDs 1..ndigest, or 0 to exclude a valid cell.
-    real(dp), intent(in), optional :: compression !< Optional finite K_2 compression parameter, at least 10 (default: 100).
-    integer(i4), intent(in), optional :: pending_capacity !< Optional maximum buffered entries per digest, at least 2 (default: 32).
+  !> \brief Bind an initialized grid and initialize independent digests.
+  subroutine tdgrid_init(this, grid, ndigest, cell_to_digest, compression)
+    class(tdigest_grid_t), intent(out) :: this
+    type(grid_t), pointer, intent(in) :: grid !< Caller-owned grid target.
+    integer(i4), intent(in) :: ndigest !< Positive number of digests.
+    integer(i4), optional, intent(in) :: cell_to_digest(:) !< Packed mapping, defaulting to one digest per cell.
+    real(dp), optional, intent(in) :: compression !< Compression of each new digest.
+    type(tdigest_t) :: empty
     integer(i8) :: k
 
-    if (grid%ncells < 0_i8) call error_message("tdigest_grid % init: grid is not initialized")
-    if (.not.allocated(grid%mask) .or. .not.allocated(grid%cell_ij)) &
-      call error_message("tdigest_grid % init: grid mask and cell ids are required")
-    this%grid = grid
-    call this%bank%init(ndigest, compression, pending_capacity)
-    if (allocated(this%cell_to_digest)) deallocate(this%cell_to_digest)
-    allocate(this%cell_to_digest(grid%ncells))
+    call check_grid_packing(grid)
+    if (ndigest < 1_i4) call error_message("tdigest_grid: digest count must be positive")
     if (present(cell_to_digest)) then
-      if (size(cell_to_digest, kind=i8) /= grid%ncells) &
-        call error_message("tdigest_grid % init: cell map has wrong length")
+      if (size(cell_to_digest, kind=i8) /= grid%ncells) call error_message("tdigest_grid: wrong map length")
       this%cell_to_digest = cell_to_digest
     else
-      if (int(ndigest, i8) /= grid%ncells) &
-        call error_message("tdigest_grid % init: provide a map when digest count differs from valid-cell count")
+      if (int(ndigest,i8) /= grid%ncells) call error_message("tdigest_grid: supply a map for grouped digests")
+      allocate(this%cell_to_digest(grid%ncells))
       do k = 1_i8, grid%ncells
-        this%cell_to_digest(k) = int(k, i4)
+        this%cell_to_digest(k) = int(k,i4)
       end do
     end if
-    if (any(this%cell_to_digest < 0_i4) .or. any(this%cell_to_digest > ndigest)) &
-      call error_message("tdigest_grid % init: digest id out of range")
+    call empty%init(compression)
+    allocate(this%digests(ndigest), source=empty)
+    call this%bind_grid(grid)
   end subroutine tdgrid_init
 
-  !> \brief Check that a packed field matches an initialized spatial digest collection.
-  subroutine check_values(this, values)
-    class(tdigest_grid_t), intent(in) :: this !< Collection whose map and valid-cell count are used for validation.
-    real(dp), intent(in) :: values(:) !< Packed values or probabilities of shape (grid%ncells).
-    if (.not.allocated(this%cell_to_digest)) call error_message("tdigest_grid: not initialized")
-    if (size(values, kind=i8) /= this%grid%ncells) &
-      call error_message("tdigest_grid: packed field has wrong length")
-  end subroutine check_values
+  !> \brief Validate the packed map once and establish the grid binding.
+  subroutine tdgrid_bind_grid(this, grid)
+    class(tdigest_grid_t), intent(inout) :: this
+    type(grid_t), pointer, intent(in) :: grid !< Grid with validated packing.
+    integer(i8) :: k
 
-  !> \brief Add one sample per assigned valid cell from a packed field.
-  !> \details Cells sharing a digest each add a separate sample. Map ID zero and non-finite values are skipped.
-  !!          Finite nodata sentinel values are not filtered automatically.
+    if (any(this%cell_to_digest < 0_i4) .or. any(this%cell_to_digest > size(this%digests))) &
+      call error_message("tdigest_grid: digest ID out of range")
+    this%grid => grid
+    this%one_to_one = grid%ncells == size(this%digests, kind=i8)
+    if (.not.this%one_to_one) return
+    do k = 1_i8, grid%ncells
+      if (this%cell_to_digest(k) == k) cycle
+      this%one_to_one = .false.
+      exit
+    end do
+  end subroutine tdgrid_bind_grid
+
+  !> \brief Verify the canonical x-fastest packing before binding a grid.
+  subroutine check_grid_packing(grid)
+    type(grid_t), pointer, intent(in) :: grid !< Grid that will be bound to the collection.
+    integer(i4) :: i, j
+    integer(i8) :: k, start
+
+    if (.not.associated(grid)) call error_message("tdigest_grid: grid must be associated")
+    if (grid%nx <= 0_i4 .or. grid%ny <= 0_i4 .or. grid%ncells < 0_i8) &
+      call error_message("tdigest_grid: invalid grid dimensions")
+    if (.not.allocated(grid%mask) .or. .not.allocated(grid%cell_ij) .or. &
+        .not.allocated(grid%mask_col_cnt) .or. .not.allocated(grid%mask_cum_col_cnt)) &
+      call error_message("tdigest_grid: grid mask, counts and packed cell indices are required")
+    if (any(shape(grid%mask) /= [grid%nx,grid%ny]) .or. &
+        any(shape(grid%cell_ij,kind=i8) /= [grid%ncells,2_i8]) .or. &
+        size(grid%mask_col_cnt) /= grid%ny .or. size(grid%mask_cum_col_cnt) /= grid%ny) &
+      call error_message("tdigest_grid: grid packing arrays have wrong shape")
+
+    k = 0_i8
+    do j = 1_i4, grid%ny
+      start = k
+      if (grid%mask_cum_col_cnt(j) /= start) call error_message("tdigest_grid: invalid grid packed offsets")
+      do i = 1_i4, grid%nx
+        if (.not.grid%mask(i,j)) cycle
+        k = k + 1_i8
+        if (k > grid%ncells) call error_message("tdigest_grid: invalid grid packed cell count")
+        if (grid%cell_ij(k,1) /= i .or. grid%cell_ij(k,2) /= j) &
+          call error_message("tdigest_grid: invalid packed cell order")
+      end do
+      if (grid%mask_col_cnt(j) /= k-start) call error_message("tdigest_grid: invalid grid mask counts")
+    end do
+    if (k /= grid%ncells) call error_message("tdigest_grid: invalid grid packed cell count")
+  end subroutine check_grid_packing
+
+  !> \brief Validate the binding and a packed array's cell dimension.
+  subroutine tdgrid_check_packed(this, ncells)
+    class(tdigest_grid_t), intent(in) :: this
+    integer(i8), intent(in) :: ncells !< Length of the input's packed cell dimension.
+
+    if (.not.associated(this%grid)) call error_message("tdigest_grid: collection must be initialized")
+    if (ncells /= this%grid%ncells) call error_message("tdigest_grid: wrong packed field length")
+  end subroutine tdgrid_check_packed
+
+  !> \brief Resolve an optional grid update weight before entering a bulk loop.
+  real(dp) function grid_weight(weight) result(w)
+    real(dp), optional, intent(in) :: weight !< Uniform sample weight.
+
+    w = 1.0_dp
+    if (present(weight)) w = weight
+    if (.not.ieee_is_finite(w)) call error_message("tdigest_grid: weight must be finite")
+    if (w <= 0.0_dp) call error_message("tdigest_grid: weight must be positive")
+  end function grid_weight
+
+  !> \brief Add one sample per packed cell in map order.
   subroutine tdgrid_add_packed(this, values, weight)
-    class(tdigest_grid_t), intent(inout) :: this !< Initialized collection receiving the cell samples.
-    real(dp), intent(in) :: values(:) !< Real(dp) values of shape (grid%ncells), in the stored grid's packed cell order.
-    integer(i8), intent(in), optional :: weight !< Positive multiplicity for every added cell sample (default: 1).
+    class(tdigest_grid_t), intent(inout) :: this
+    real(dp), intent(in) :: values(:) !< Samples in packed cell order.
+    real(dp), optional, intent(in) :: weight !< Uniform positive weight.
     integer(i8) :: k
     integer(i4) :: id
+    real(dp) :: w
 
-    call check_values(this, values)
-    do k = 1_i8, this%grid%ncells
+    call this%check_packed(size(values,kind=i8))
+    w = grid_weight(weight)
+    do k = 1_i8, size(values,kind=i8)
       id = this%cell_to_digest(k)
-      if (id == 0_i4) cycle
-      if (.not.ieee_is_finite(values(k))) cycle
-      call this%bank%add(id, values(k), weight)
+      if (id == 0_i4 .or. .not.ieee_is_finite(values(k))) cycle
+      call this%digests(id)%add(values(k), w)
     end do
   end subroutine tdgrid_add_packed
 
-  !> \brief Add assigned samples from a full two-dimensional grid field.
-  !> \details The field is packed with the stored grid mask, then passed to tdgrid_add_packed.
-  !!          Masked cells, map ID zero, and non-finite assigned values do not contribute.
-  subroutine tdgrid_add_field(this, values, weight)
-    class(tdigest_grid_t), intent(inout) :: this !< Initialized collection receiving the samples.
-    real(dp), intent(in) :: values(:,:) !< Real(dp) field of shape (grid%nx,grid%ny), in the grid's x/y order and y direction.
-    integer(i8), intent(in), optional :: weight !< Positive multiplicity for every added cell sample (default: 1).
-    real(dp), allocatable :: packed(:)
+  !> \brief Pack a full field into caller scratch and add its samples.
+  subroutine tdgrid_add_field(this, values, scratch, weight)
+    class(tdigest_grid_t), intent(inout) :: this
+    real(dp), intent(in) :: values(:,:) !< Samples in grid (x,y) order.
+    real(dp), intent(out) :: scratch(:) !< Packed field scratch.
+    real(dp), optional, intent(in) :: weight !< Uniform positive weight.
 
-    if (size(values, 1) /= this%grid%nx .or. size(values, 2) /= this%grid%ny) &
-      call error_message("tdigest_grid % add_field: field shape differs from grid")
-    packed = this%grid%pack(values)
-    call this%add_packed(packed, weight)
+    call this%check_packed(size(scratch,kind=i8))
+    call this%grid%pack_into(values, scratch)
+    call this%add_packed(scratch, weight)
   end subroutine tdgrid_add_field
 
-  !> \brief Evaluate each assigned cell's approximate CDF in packed order.
-  !> \details Pending entries are merged as needed. Excluded cells, non-finite input values, and empty
-  !!          distributions produce quiet NaN; cells sharing a digest use the same pooled distribution.
-  !> \return Newly allocated real(dp) probabilities of shape (grid%ncells).
-  function tdgrid_cdf_packed(this, values) result(probabilities)
-    class(tdigest_grid_t), intent(inout) :: this !< Initialized collection; queries may change the bank's merged state.
-    real(dp), intent(in) :: values(:) !< Real(dp) query values of shape (grid%ncells), in packed valid-cell order.
-    real(dp), allocatable :: probabilities(:)
+  !> \brief Add a time series for every allocated cell.
+  subroutine tdgrid_update_packed(this, values, weight)
+    class(tdigest_grid_t), intent(inout) :: this
+    real(dp), intent(in) :: values(:,:) !< Samples with shape (time, packed_cell).
+    real(dp), optional, intent(in) :: weight !< Uniform positive weight.
     integer(i8) :: k
     integer(i4) :: id
+    real(dp) :: w
 
-    call check_values(this, values)
-    allocate(probabilities(this%grid%ncells))
-    probabilities = ieee_value(0.0_dp, ieee_quiet_nan)
-    do k = 1_i8, this%grid%ncells
-      id = this%cell_to_digest(k)
-      if (id == 0_i4) cycle
-      if (.not.ieee_is_finite(values(k))) cycle
-      probabilities(k) = this%bank%cdf(id, values(k))
+    call this%check_packed(size(values,dim=2,kind=i8))
+    w = grid_weight(weight)
+    if (this%one_to_one) then
+      !$omp parallel do default(none) shared(this, values, w) schedule(static)
+      do k = 1_i8, size(values,dim=2,kind=i8)
+        call add_series(this%digests(k), values(:,k), w)
+      end do
+      !$omp end parallel do
+    else
+      do k = 1_i8, size(values,dim=2,kind=i8)
+        id = this%cell_to_digest(k)
+        if (id > 0_i4) call add_series(this%digests(id), values(:,k), w)
+      end do
+    end if
+  end subroutine tdgrid_update_packed
+
+  !> \brief Append a cell series, skipping non-finite samples.
+  subroutine add_series(digest, values, weight)
+    type(tdigest_t), intent(inout) :: digest !< Destination digest.
+    real(dp), intent(in) :: values(:), weight !< Cell series and uniform positive sample weight.
+    integer(i8) :: i
+
+    if (all(ieee_is_finite(values))) then
+      call digest%update(values, weight)
+    else
+      do i = 1_i8, size(values,kind=i8)
+        if (ieee_is_finite(values(i))) call digest%add(values(i), weight)
+      end do
+    end if
+  end subroutine add_series
+
+  !> \brief Merge a stable source into an exclusive destination in this collection.
+  subroutine tdgrid_merge_ids(this, dst, src)
+    class(tdigest_grid_t), intent(inout) :: this
+    integer(i4), intent(in) :: dst, src !< Distinct one-based digest IDs.
+
+    if (.not.allocated(this%digests)) call error_message("tdigest_grid: collection must be initialized")
+    if (min(dst,src) < 1_i4 .or. max(dst,src) > size(this%digests)) &
+      call error_message("tdigest_grid: digest ID out of range")
+    if (dst == src) call error_message("tdigest_grid: source and destination must differ")
+    call this%digests(dst)%merge(this%digests(src))
+  end subroutine tdgrid_merge_ids
+
+  !> \brief Prepare every digest for parallel read-only evaluation.
+  subroutine tdgrid_prepare_queries(this)
+    class(tdigest_grid_t), intent(inout) :: this
+    integer(i4) :: i
+
+    if (.not.allocated(this%digests)) call error_message("tdigest_grid: collection must be initialized")
+    !$omp parallel do default(none) shared(this) schedule(static)
+    do i = 1_i4, size(this%digests)
+      call this%digests(i)%prepare_queries()
     end do
-  end function tdgrid_cdf_packed
+    !$omp end parallel do
+  end subroutine tdgrid_prepare_queries
 
-  !> \brief Evaluate each assigned cell's approximate CDF on a full grid field.
-  !> \details Query behavior follows tdgrid_cdf_packed. Masked cells receive nodata_dp when unpacking;
-  !!          excluded valid cells, non-finite query values, and empty distributions receive quiet NaN.
-  !> \return Newly allocated real(dp) probability field of shape (grid%nx,grid%ny).
-  function tdgrid_cdf_field(this, values) result(probabilities)
-    class(tdigest_grid_t), intent(inout) :: this !< Initialized collection; queries may change the bank's merged state.
-    real(dp), intent(in) :: values(:,:) !< Real(dp) query field of shape (grid%nx,grid%ny), in the stored grid's axis order.
-    real(dp), allocatable :: probabilities(:,:), packed(:), result_packed(:)
+  !> \brief Check preparation once before starting a packed query loop.
+  subroutine tdgrid_check_query(this, ncells)
+    class(tdigest_grid_t), intent(in) :: this
+    integer(i8), intent(in) :: ncells !< Packed cell count of the input.
+    integer(i4) :: i
 
-    if (size(values, 1) /= this%grid%nx .or. size(values, 2) /= this%grid%ny) &
-      call error_message("tdigest_grid % cdf_field: field shape differs from grid")
-    packed = this%grid%pack(values)
-    result_packed = this%cdf_packed(packed)
-    probabilities = this%grid%unpack(result_packed)
-  end function tdgrid_cdf_field
+    call this%check_packed(ncells)
+    do i = 1_i4, size(this%digests)
+      if (.not.this%digests(i)%queries_prepared()) &
+        call error_message("tdigest_grid: call prepare_queries before evaluating")
+    end do
+  end subroutine tdgrid_check_query
 
-  !> \brief Evaluate a cell-specific quantile probability for each assigned valid cell.
-  !> \details Pending entries are merged as needed. Excluded cells, non-finite probabilities, and empty
-  !!          distributions produce quiet NaN. A finite probability outside [0,1] on an assigned cell is an error.
-  !> \return Newly allocated real(dp) quantile values of shape (grid%ncells).
-  function tdgrid_quantile_packed(this, probabilities) result(values)
-    class(tdigest_grid_t), intent(inout) :: this !< Initialized collection; queries may change the bank's merged state.
-    real(dp), intent(in) :: probabilities(:) !< Real(dp) probabilities of shape (grid%ncells), in packed valid-cell order.
-    real(dp), allocatable :: values(:)
+  !> \brief Fill packed CDF values for one sample per cell.
+  subroutine tdgrid_cdf_packed_1d(this, values, probabilities)
+    class(tdigest_grid_t), intent(in) :: this
+    real(dp), intent(in) :: values(:) !< Packed CDF inputs.
+    real(dp), intent(out) :: probabilities(:) !< Packed CDF results.
+
+    call this%evaluate_packed(values, probabilities, inverse=.false.)
+  end subroutine tdgrid_cdf_packed_1d
+
+  !> \brief Fill packed quantiles for one probability per cell.
+  subroutine tdgrid_quantile_packed_1d(this, probabilities, values)
+    class(tdigest_grid_t), intent(in) :: this
+    real(dp), intent(in) :: probabilities(:) !< Packed quantile inputs.
+    real(dp), intent(out) :: values(:) !< Packed quantile results.
+
+    call this%evaluate_packed(probabilities, values, inverse=.true.)
+  end subroutine tdgrid_quantile_packed_1d
+
+  !> \brief Evaluate a packed field using the selected direction of the rank curve.
+  subroutine tdgrid_evaluate_packed(this, input, output, inverse)
+    class(tdigest_grid_t), intent(in) :: this
+    real(dp), intent(in) :: input(:) !< Packed samples or probabilities.
+    real(dp), intent(out) :: output(:) !< Packed results.
+    logical, intent(in) :: inverse !< True for quantile evaluation.
     integer(i8) :: k
     integer(i4) :: id
+    real(dp) :: nan
 
-    call check_values(this, probabilities)
-    allocate(values(this%grid%ncells))
-    values = ieee_value(0.0_dp, ieee_quiet_nan)
-    do k = 1_i8, this%grid%ncells
+    call this%check_query(size(input,kind=i8))
+    if (size(input,kind=i8) /= size(output,kind=i8)) call error_message("tdigest_grid: wrong packed output length")
+    if (inverse) then
+      do k = 1_i8, size(input,kind=i8)
+        if (this%cell_to_digest(k) > 0_i4) call check_grid_probability(input(k))
+      end do
+    end if
+
+    nan = ieee_value(0.0_dp, ieee_quiet_nan)
+    !$omp parallel do default(none) shared(this, input, output, inverse, nan) private(id) schedule(static)
+    do k = 1_i8, size(input,kind=i8)
       id = this%cell_to_digest(k)
-      if (id == 0_i4) cycle
-      if (.not.ieee_is_finite(probabilities(k))) cycle
-      values(k) = this%bank%quantile(id, probabilities(k))
+      output(k) = nan
+      if (id == 0_i4 .or. .not.ieee_is_finite(input(k))) cycle
+      if (inverse) then
+        output(k) = this%digests(id)%quantile(input(k))
+      else
+        output(k) = this%digests(id)%cdf(input(k))
+      end if
     end do
-  end function tdgrid_quantile_packed
+    !$omp end parallel do
+  end subroutine tdgrid_evaluate_packed
 
-  !> \brief Evaluate cell-specific quantile probabilities on a full grid field.
-  !> \details Query behavior follows tdgrid_quantile_packed. Masked cells receive nodata_dp when unpacking;
-  !!          excluded valid cells, non-finite probabilities, and empty distributions receive quiet NaN.
-  !> \return Newly allocated real(dp) quantile-value field of shape (grid%nx,grid%ny).
-  function tdgrid_quantile_field(this, probabilities) result(values)
-    class(tdigest_grid_t), intent(inout) :: this !< Initialized collection; queries may change the bank's merged state.
-    real(dp), intent(in) :: probabilities(:,:) !< Shape (grid%nx,grid%ny), in the stored grid's axis order.
-    real(dp), allocatable :: values(:,:), packed(:), result_packed(:)
+  !> \brief Fill CDF results for packed time series.
+  subroutine tdgrid_cdf_packed_2d(this, values, probabilities)
+    class(tdigest_grid_t), intent(in) :: this
+    real(dp), intent(in) :: values(:,:) !< Samples with shape (time, packed_cell).
+    real(dp), intent(out) :: probabilities(:,:) !< CDF results with the same shape.
 
-    if (size(probabilities, 1) /= this%grid%nx .or. size(probabilities, 2) /= this%grid%ny) &
-      call error_message("tdigest_grid % quantile_field: field shape differs from grid")
-    packed = this%grid%pack(probabilities)
-    result_packed = this%quantile_packed(packed)
-    values = this%grid%unpack(result_packed)
-  end function tdgrid_quantile_field
+    call this%evaluate_series(values, probabilities, inverse=.false.)
+  end subroutine tdgrid_cdf_packed_2d
+
+  !> \brief Fill quantile results for packed time series.
+  subroutine tdgrid_quantile_packed_2d(this, probabilities, values)
+    class(tdigest_grid_t), intent(in) :: this
+    real(dp), intent(in) :: probabilities(:,:) !< Probabilities with shape (time, packed_cell).
+    real(dp), intent(out) :: values(:,:) !< Quantile results with the same shape.
+
+    call this%evaluate_series(probabilities, values, inverse=.true.)
+  end subroutine tdgrid_quantile_packed_2d
+
+  !> \brief Evaluate batches across packed cells with one static parallel loop.
+  subroutine tdgrid_evaluate_series(this, input, output, inverse)
+    class(tdigest_grid_t), intent(in) :: this
+    real(dp), intent(in) :: input(:,:) !< Samples or probabilities.
+    real(dp), intent(out) :: output(:,:) !< Caller-owned result.
+    logical, intent(in) :: inverse !< True for quantile evaluation.
+    integer(i8) :: k, t
+    integer(i4) :: id
+    real(dp) :: nan
+
+    call this%check_query(size(input,dim=2,kind=i8))
+    if (any(shape(input,kind=i8) /= shape(output,kind=i8))) call error_message("tdigest_grid: wrong packed output shape")
+    if (inverse) then
+      do k = 1_i8, size(input,dim=2,kind=i8)
+        if (this%cell_to_digest(k) == 0_i4) cycle
+        do t = 1_i8, size(input,dim=1,kind=i8)
+          call check_grid_probability(input(t,k))
+        end do
+      end do
+    end if
+
+    nan = ieee_value(0.0_dp, ieee_quiet_nan)
+    !$omp parallel do default(none) shared(this, input, output, inverse, nan) private(id, t) schedule(static)
+    do k = 1_i8, size(input,dim=2,kind=i8)
+      id = this%cell_to_digest(k)
+      if (id == 0_i4) then
+        output(:,k) = nan
+      else if (all(ieee_is_finite(input(:,k)))) then
+        if (inverse) then
+          call this%digests(id)%quantile_batch(input(:,k), output(:,k))
+        else
+          call this%digests(id)%cdf_batch(input(:,k), output(:,k))
+        end if
+      else
+        do t = 1_i8, size(input,dim=1,kind=i8)
+          output(t,k) = nan
+          if (.not.ieee_is_finite(input(t,k))) cycle
+          if (inverse) then
+            output(t,k) = this%digests(id)%quantile(input(t,k))
+          else
+            output(t,k) = this%digests(id)%cdf(input(t,k))
+          end if
+        end do
+      end if
+    end do
+    !$omp end parallel do
+  end subroutine tdgrid_evaluate_series
+
+  !> \brief Validate a finite grid quantile input before querying it in parallel.
+  subroutine check_grid_probability(probability)
+    real(dp), intent(in) :: probability !< Grid query input, which may be non-finite.
+
+    if (.not.ieee_is_finite(probability)) return
+    if (probability < 0.0_dp .or. probability > 1.0_dp) &
+      call error_message("tdigest_grid: quantile probability must be in [0,1]")
+  end subroutine check_grid_probability
+
+  !> \brief Evaluate CDF for a full grid field using caller-owned packed scratch.
+  subroutine tdgrid_cdf_field(this, values, probabilities, input_scratch, output_scratch)
+    class(tdigest_grid_t), intent(in) :: this
+    real(dp), intent(in) :: values(:,:) !< Grid values in (x,y) order.
+    real(dp), intent(out) :: probabilities(:,:) !< CDF results in grid order.
+    real(dp), intent(out) :: input_scratch(:), output_scratch(:) !< Packed scratch arrays.
+
+    call this%check_packed(size(input_scratch,kind=i8))
+    call this%grid%pack_into(values, input_scratch)
+    call this%cdf_packed(input_scratch, output_scratch)
+    call this%grid%unpack_into(output_scratch, probabilities)
+  end subroutine tdgrid_cdf_field
+
+  !> \brief Evaluate quantiles for a full grid field using caller-owned packed scratch.
+  subroutine tdgrid_quantile_field(this, probabilities, values, input_scratch, output_scratch)
+    class(tdigest_grid_t), intent(in) :: this
+    real(dp), intent(in) :: probabilities(:,:) !< Probabilities in grid order.
+    real(dp), intent(out) :: values(:,:) !< Quantile results in grid order.
+    real(dp), intent(out) :: input_scratch(:), output_scratch(:) !< Packed scratch arrays.
+
+    call this%check_packed(size(input_scratch,kind=i8))
+    call this%grid%pack_into(probabilities, input_scratch)
+    call this%quantile_packed(input_scratch, output_scratch)
+    call this%grid%unpack_into(output_scratch, values)
+  end subroutine tdgrid_quantile_field
 
 #ifdef FORCES_WITH_NETCDF
 
-  !> \brief Write a spatial digest snapshot to a NetCDF file.
-  !> \details The file is opened, populated through tdgrid_to_restart_dataset, and closed.
-  !!          Pending samples are preserved without forcing a merge.
-  !> \note Append mode requires unused names, usually obtained with a distinct prefix.
-  subroutine tdgrid_to_restart_file(this, path, prefix, append, area)
-    class(tdigest_grid_t), intent(in) :: this !< Initialized collection to serialize.
-    character(*), intent(in) :: path !< Output NetCDF file path; an existing file is replaced unless append is true.
-    character(*), intent(in), optional :: prefix !< Literal prefix for grid, map, and bank names (default: "").
-    logical, intent(in), optional :: append !< Optional append mode for adding variables to an existing file (default: .false.).
-    logical, intent(in), optional :: area !< Optional flag to include stored cell areas (default: .false.).
+  !> \brief Append the collection to a restart file that already contains the grid axes.
+  subroutine tdgrid_to_restart_file(this, path)
+    class(tdigest_grid_t), intent(inout) :: this
+    character(*), intent(in) :: path !< Existing output file.
     type(NcDataset) :: nc
-    character(1) :: mode
 
-    mode = "w"
-    if (present(append)) then
-      if (append) mode = "a"
-    end if
-    nc = NcDataset(path, mode)
-    call this%to_restart_dataset(nc, prefix, area)
+    nc = NcDataset(path, "a")
+    call this%to_restart_dataset(nc)
     call nc%close()
   end subroutine tdgrid_to_restart_file
 
-  !> \brief Write grid geometry, the mask-bearing digest map, and bank state to an open NetCDF dataset.
-  !> \details The dataset remains open. Grid coordinates and packed-cell counts use grid_t's restart layout.
-  !!          digest_id has Fortran shape (nx,ny), integer(i4) type, and _FillValue=-1 for masked cells.
-  !!          Zero denotes an excluded but valid cell, and positive values select a digest.
-  !!          Its long_name describes the map, units="1" marks IDs as dimensionless, and the coordinates
-  !!          attribute names auxiliary latitude/longitude variables when available.
-  !!
-  !!          No separate mask variable is written. Optional area output preserves existing cell areas;
-  !!          otherwise the reader recalculates them from grid geometry. Digest streams and continuation
-  !!          metadata follow mo_tdigest's bank_to_restart_dataset layout. Every name receives prefix literally.
-  subroutine tdgrid_to_restart_dataset(this, nc, prefix, area)
-    class(tdigest_grid_t), intent(in) :: this !< Initialized spatial collection to serialize without modifying its bank.
-    type(NcDataset), intent(inout) :: nc !< Open writable NetCDF dataset; required grid, map, and bank names must not already exist.
-    character(*), intent(in), optional :: prefix !< Literal prefix for written variables and dimensions (default: "").
-    logical, intent(in), optional :: area !< Optional flag to include stored cell areas (default: .false.).
-    character(:), allocatable :: pre, x_name, y_name
+  !> \brief Write the map using existing grid dimensions and checkpoint the owned digests.
+  subroutine tdgrid_to_restart_dataset(this, nc)
+    class(tdigest_grid_t), intent(inout) :: this
+    type(NcDataset), intent(inout) :: nc !< Open writable dataset with the grid axes.
     type(NcDimension) :: xdim, ydim
     type(NcVariable) :: var
     integer(i4), allocatable :: map(:,:)
-    integer(i8) :: k
-    logical :: write_area
 
-    if (.not.allocated(this%cell_to_digest)) call error_message("tdigest_grid % to_restart: not initialized")
-    pre = ""
-    if (present(prefix)) pre = prefix
-    write_area = .false.
-    if (present(area)) write_area = area
-    call this%grid%to_restart(nc, prefix=pre, mask=.false., area=write_area)
-    x_name = pre//"x"
-    y_name = pre//"y"
-    if (this%grid%coordsys /= cartesian) then
-      x_name = pre//"lon"
-      y_name = pre//"lat"
+    call check_grid_packing(this%grid)
+    if (this%grid%coordsys == cartesian) then
+      xdim = nc%getDimension("x")
+      ydim = nc%getDimension("y")
+    else
+      xdim = nc%getDimension("lon")
+      ydim = nc%getDimension("lat")
     end if
-    xdim = nc%getDimension(x_name)
-    ydim = nc%getDimension(y_name)
-    allocate(map(this%grid%nx,this%grid%ny), source=-1_i4)
-    do k = 1_i8, this%grid%ncells
-      map(this%grid%cell_ij(k,1),this%grid%cell_ij(k,2)) = this%cell_to_digest(k)
-    end do
-    var = nc%setVariable(pre//"digest_id", "i32", [xdim,ydim])
-    call var%setFillValue(-1_i4)
+    call check_grid_axes(nc, this%grid, xdim, ydim)
+    allocate(map(this%grid%nx,this%grid%ny))
+    call this%grid%unpack_into(this%cell_to_digest, map)
+    var = nc%setVariable("digest_id", "i32", [xdim,ydim])
+    call var%setFillValue(nodata_i4)
     call var%setAttribute("long_name", "t-digest identifier for each valid cell")
     call var%setAttribute("units", "1")
-    if (this%grid%has_aux_coords()) call var%setAttribute("coordinates", pre//"lat "//pre//"lon")
     call var%setData(map)
-    call this%bank%to_restart(nc, prefix=pre)
+    call write_tdigests(nc, this%digests, prefix="")
   end subroutine tdgrid_to_restart_dataset
 
-  !> \brief Replace a spatial collection with a snapshot read from a NetCDF file.
-  !> \details The file is opened read-only, passed to tdgrid_from_restart_dataset, and closed.
-  subroutine tdgrid_from_restart_file(this, path, prefix)
-    class(tdigest_grid_t), intent(inout) :: this !< Collection whose grid, bank, and cell membership are replaced.
-    character(*), intent(in) :: path !< Input spatial digest snapshot file path.
-    character(*), intent(in), optional :: prefix !< Optional literal prefix used when writing the collection (default: "").
+  !> \brief Restore a checkpoint from a file and bind the caller's grid.
+  subroutine tdgrid_from_restart_file(this, path, grid, read_grid)
+    class(tdigest_grid_t), intent(out) :: this
+    character(*), intent(in) :: path !< Checkpoint file.
+    type(grid_t), pointer, intent(in) :: grid !< Caller-owned grid target, initialized unless read_grid is true.
+    logical, optional, intent(in) :: read_grid !< Initialize grid from digest_id in place (default: false).
     type(NcDataset) :: nc
 
     nc = NcDataset(path, "r")
-    call this%from_restart_dataset(nc, prefix)
+    call this%from_restart_dataset(nc, grid, read_grid)
     call nc%close()
   end subroutine tdgrid_from_restart_file
 
-  !> \brief Restore the grid, packed map, and complete bank state from an open NetCDF dataset.
-  !> \details The dataset remains open. grid_t reconstructs its mask from digest_id's fill value, verifies
-  !!          packed-cell counts and any stored area mask, and restores or calculates cell areas.
-  !!          The bank reader restores centroids and pending entries. The map is packed into the recovered
-  !!          cell order and checked against the restored bank's digest count.
-  subroutine tdgrid_from_restart_dataset(this, nc, prefix)
-    class(tdigest_grid_t), intent(inout) :: this !< Collection whose current grid, map, and distribution state are replaced.
-    type(NcDataset), intent(in) :: nc !< Open readable dataset written by tdgrid_to_restart_dataset.
-    character(*), intent(in), optional :: prefix !< Optional literal prefix used for grid, map, and bank names (default: "").
-    character(:), allocatable :: pre
+  !> \brief Restore the checkpoint from an open dataset and validate its grid binding.
+  subroutine tdgrid_from_restart_dataset(this, nc, grid, read_grid)
+    class(tdigest_grid_t), intent(out) :: this
+    type(NcDataset), intent(in) :: nc !< Open checkpoint dataset.
+    type(grid_t), pointer, intent(in) :: grid !< Caller-owned grid target, initialized unless read_grid is true.
+    logical, optional, intent(in) :: read_grid !< Initialize grid from digest_id in place (default: false).
+    type(NcDimension), allocatable :: dims(:)
     type(NcVariable) :: var
+    type(data_t) :: data
     integer(i4), allocatable :: map(:,:)
+    integer(i4) :: fill
 
-    pre = ""
-    if (present(prefix)) pre = prefix
-    call this%grid%from_restart(nc, prefix=pre, mask_var=pre//"digest_id")
-    call this%bank%from_restart(nc, prefix=pre)
-    var = nc%getVariable(pre//"digest_id")
-    call var%getData(map)
-    if (any(shape(map) /= [this%grid%nx,this%grid%ny])) &
-      call error_message("tdigest_grid % from_restart: map shape differs from grid")
-    this%cell_to_digest = this%grid%pack(map)
-    if (any(this%cell_to_digest < 0_i4) .or. any(this%cell_to_digest > this%bank%count())) &
-      call error_message("tdigest_grid % from_restart: invalid digest id")
+    if (.not.associated(grid)) call error_message("tdigest_grid: grid must be associated")
+    var = nc%getVariable("digest_id")
+    dims = var%getDimensions()
+    if (size(dims) /= 2_i4) call error_message("tdigest_grid: digest_id must have two dimensions")
+    if (var%getDtype() /= "i32") call error_message("tdigest_grid: digest_id must be i32")
+    call var%getFillValue(fill)
+    if (fill /= nodata_i4) call error_message("tdigest_grid: invalid digest_id fill value")
+
+    if (optval(read_grid, .false.)) then
+      call grid%from_netcdf(nc, var="digest_id", data=data)
+      call move_alloc(data%data_i4, map)
+    end if
+    call check_grid_packing(grid)
+    call check_grid_axes(nc, grid, dims(1), dims(2))
+    if (.not.allocated(map)) then
+      call var%getData(map)
+      if (any((map /= nodata_i4) .neqv. grid%mask)) call error_message("tdigest_grid: digest map mask differs from grid")
+    end if
+    allocate(this%cell_to_digest(grid%ncells))
+    call grid%pack_into(map, this%cell_to_digest)
+    call read_tdigests(nc, this%digests, prefix="")
+    call this%bind_grid(grid)
   end subroutine tdgrid_from_restart_dataset
+
+  !> \brief Match the grid geometry and orientation to the supplied coordinate axes.
+  subroutine check_grid_axes(nc, grid, xdim, ydim)
+    type(NcDataset), intent(in) :: nc !< Dataset containing the coordinates.
+    type(grid_t), intent(in) :: grid !< Grid with validated in-memory packing.
+    type(NcDimension), intent(in) :: xdim, ydim !< Ordered horizontal dimensions.
+    type(NcVariable) :: xvar, yvar
+    real(dp) :: xorigin, yorigin, xsize, ysize, tol
+    logical :: x_increasing, y_increasing
+
+    xvar = nc%getVariable(trim(xdim%getName()))
+    yvar = nc%getVariable(trim(ydim%getName()))
+    call check_dimensions(xvar, [xdim%id])
+    call check_dimensions(yvar, [ydim%id])
+    if (grid%coordsys == cartesian) then
+      if (.not.is_x_axis(xvar) .or. .not.is_y_axis(yvar)) &
+        call error_message("tdigest_grid: wrong restart dimension order or coordinate system")
+    else
+      if (.not.is_lon_coord(xvar) .or. .not.is_lat_coord(yvar)) &
+        call error_message("tdigest_grid: wrong restart dimension order or coordinate system")
+    end if
+    if (xdim%getLength64() /= int(grid%nx,i8) .or. ydim%getLength64() /= int(grid%ny,i8)) &
+      call error_message("tdigest_grid: restart grid dimensions differ")
+    call check_uniform_axis(xvar, cellsize=xsize, origin=xorigin, increasing=x_increasing)
+    call check_uniform_axis(yvar, cellsize=ysize, origin=yorigin, increasing=y_increasing)
+    if (.not.x_increasing .or. (y_increasing .neqv. (grid%y_direction == bottom_up))) &
+      call error_message("tdigest_grid: restart grid orientation differs")
+    tol = min(1.0e-7_dp, 0.01_dp*grid%cellsize)
+    if (.not.(abs(xorigin-grid%xllcorner) <= tol .and. abs(yorigin-grid%yllcorner) <= tol .and. &
+              abs(xsize-grid%cellsize) <= tol .and. abs(ysize-grid%cellsize) <= tol)) &
+      call error_message("tdigest_grid: restart grid coordinates differ")
+  end subroutine check_grid_axes
+
+  !> \brief Verify the ordered dimension IDs, including order on square grids.
+  subroutine check_dimensions(var, expected)
+    type(NcVariable), intent(in) :: var !< Restart variable.
+    integer(i4), intent(in) :: expected(:) !< Dimension IDs in Fortran order.
+
+    associate (dims => var%getDimensions())
+      if (size(dims) /= size(expected)) call error_message("tdigest_grid: wrong restart variable rank: ", trim(var%getName()))
+      if (any(dims%id /= expected)) call error_message("tdigest_grid: wrong restart dimension order: ", trim(var%getName()))
+    end associate
+  end subroutine check_dimensions
 
 #endif
 
