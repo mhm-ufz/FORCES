@@ -32,6 +32,25 @@ contains
     f(3) = (1.0_dp + g) * sin(x(1) * hpi)
   end subroutine dtlz2
 
+  ! ZDT1 that fails (NaN) for x(1) > 0.8
+  subroutine zdt1_nan(x, f)
+    use, intrinsic :: ieee_arithmetic, only : ieee_value, ieee_quiet_nan
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    call zdt1(x, f)
+    if (x(1) > 0.8_dp) f = ieee_value(1.0_dp, ieee_quiet_nan)
+  end subroutine zdt1_nan
+
+  ! ZDT1 that draws random numbers from the global xor4096 stream
+  subroutine zdt1_rng(x, f)
+    use mo_xor4096, only : xor4096
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    real(dp) :: rn
+    call xor4096(0_i8, rn)
+    call zdt1(x, f)
+  end subroutine zdt1_rng
+
   @test
   subroutine test_padds_hypervolume()
     real(dp), dimension(2, 3) :: p2
@@ -98,6 +117,37 @@ contains
                pareto_para=px, pareto_obj=pf)
     @assertTrue(all(px(:, 10) == 0.0_dp))
   end subroutine test_padds_zdt1
+
+  @test
+  subroutine test_padds_robustness()
+    use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
+    use mo_xor4096, only : xor4096
+    type(multi_function_optimizee) :: objective
+    real(dp), dimension(10) :: pini
+    real(dp), dimension(10, 2) :: prange
+    real(dp), dimension(:, :), allocatable :: px, pf, px2, pf2
+    real(dp) :: rn
+
+    pini = 0.5_dp
+    prange(:, 1) = 0.0_dp
+    prange(:, 2) = 1.0_dp
+
+    ! failed evaluations never enter the archive
+    objective%func_pointer => zdt1_nan
+    call padds(objective, 2_i4, pini, prange, maxiter=500_i8, seed=3_i8, pareto_para=px, pareto_obj=pf)
+    @assertTrue(all(ieee_is_finite(pf)))
+    @assertTrue(all(px(:, 1) <= 0.8_dp))
+
+    ! random numbers drawn in the objective do not change the search
+    objective%func_pointer => zdt1
+    call padds(objective, 2_i4, pini, prange, maxiter=300_i8, seed=5_i8, pareto_para=px, pareto_obj=pf)
+    call xor4096(7_i8, rn)
+    objective%func_pointer => zdt1_rng
+    call padds(objective, 2_i4, pini, prange, maxiter=300_i8, seed=5_i8, pareto_para=px2, pareto_obj=pf2)
+    @assertEqual(size(pf, 1), size(pf2, 1))
+    @assertTrue(all(pf == pf2))
+    @assertTrue(all(px == px2))
+  end subroutine test_padds_robustness
 
   @test
   subroutine test_padds_dtlz2()

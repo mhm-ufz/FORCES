@@ -8,8 +8,8 @@
 !! with a budget of `maxiter` objective function evaluations.
 !!
 !! Implementation of the published algorithm (Asadzadeh and Tolson 2013) with these components:
-!! - DDS perturbation and probability of perturbation (Tolson and Shoemaker 2007); the perturbation
-!!   with reflection at the parameter bounds is the one of FORCES \ref mo_dds (neigh_value);
+!! - DDS perturbation and probability of perturbation (Tolson and Shoemaker 2007) with reflection at
+!!   the parameter bounds, the same rule as in FORCES \ref mo_dds;
 !! - selection of the current solution from the non-dominated archive by roulette wheel on a metric:
 !!   - 0: random selection,
 !!   - 1: crowding distance (Deb et al. 2002),
@@ -19,7 +19,12 @@
 !!   objective ranges (cf. Ishibuchi et al. 2018), so that extreme solutions have a positive contribution;
 !! - a new solution that dominates or is non-dominated with the current solution and enters the archive
 !!   becomes the current solution; otherwise a new current solution is selected from the archive;
-!! - a new solution identical in all objectives to an archive member does not change the archive.
+!! - a new solution identical in all objectives to the current solution keeps the current solution;
+!!   identical to another archive member, a new current solution is selected from the archive;
+!! - evaluations with non-finite objective values (NaN, Inf) are treated as failed: they never enter
+!!   the archive and a new current solution is selected; if all evaluations fail, padds stops with an error;
+!! - the random number streams (uniform and Gaussian) are private to each padds call, so random numbers
+!!   drawn inside the objective do not change the search.
 !!
 !! \b Literature
 !! 1. Asadzadeh, M., and B. A. Tolson (2013),
@@ -49,9 +54,10 @@ module mo_padds
 
   use mo_kind, only : i4, i8, dp
   use mo_forces_message, only : error_message
+  use mo_string_utils, only : num2str
   use mo_optimizee, only : multi_optimizee
-  use mo_xor4096, only : xor4096, xor4096g
-  use mo_dds, only : dds_neigh_value => neigh_value
+  use mo_xor4096, only : xor4096, xor4096g, n_save_state
+  use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
 
   implicit none
 
@@ -105,55 +111,38 @@ contains
   !! call padds(obj, 2_i4, pini, prange, maxiter=2000_i8, seed=1235876_i8, pareto_para=px, pareto_obj=pf)
   !! \endcode
   !!
-  !> \param[inout] "class(multi_optimizee) :: objective"         objectives to minimize
-  !> \param[in]  "integer(i4) :: nobj"                             number of objectives (>= 2)
-  !> \param[in]  "real(dp) :: pini(:)"                             initial parameter set (counts towards the budget)
-  !> \param[in]  "real(dp) :: prange(size(pini),2)"                min/max range of parameters
-  !> \param[in]  "real(dp), optional :: r"                         DDS perturbation parameter (default: 0.2)
-  !> \param[in]  "integer(i8), optional :: seed"                   seed of the random number generator (default: time)
-  !> \param[in]  "integer(i8), optional :: maxiter"                total number of evaluations (default: 1000)
-  !> \param[in]  "integer(i4), optional :: selection_metric"       0: random, 1: crowding distance,
-  !!                                                               2: HV contribution estimate, 3: HV contribution exact (default)
-  !> \param[in]  "integer(i8), optional :: ninit"                  number of random initial solutions
-  !!                                                               (default: max(5, int(0.005*maxiter)))
-  !> \param[in]  "logical, optional :: mask(size(pini))"           parameter to be optimized (default: .true.)
-  !> \param[in]  "character(len=*), optional :: tmp_file"          file with one line per evaluation:
-  !!                                                               iter, nondominated flag, archive size, f(1:nobj), x(:)
-  !> \param[in]  "character(len=*), optional :: pareto_file"       file with the final non-dominated archive
-  !> \param[out] "real(dp), allocatable, optional :: pareto_para(:,:)"  final Pareto parameter sets (n_pareto, size(pini))
-  !> \param[out] "real(dp), allocatable, optional :: pareto_obj(:,:)"   final Pareto objective values (n_pareto, nobj)
-  !> \param[out] "real(dp), optional :: pcompromise(size(pini))"   compromise parameter set: archive member with minimal
-  !!                                                               Euclidean distance to the ideal point in min-max
-  !!                                                               normalized objective space
-  !> \param[out] "real(dp), optional :: fcompromise(nobj)"         objective values of the compromise parameter set
-  !> \param[in]  "character(len=*), optional :: objective_names(nobj)" names of the objectives, written to the
-  !!                                                               headers of tmp_file and pareto_file
-  !> \param[out] "real(dp), allocatable, optional :: eval_obj(:,:)" objective values of all evaluations (maxiter, nobj)
-
   !> \authors Mehmet Cüneyd Demirel
   !> \date Nov 2026
   subroutine padds(objective, nobj, pini, prange, r, seed, maxiter, selection_metric, ninit, mask, &
                    tmp_file, pareto_file, pareto_para, pareto_obj, pcompromise, fcompromise, &
                    objective_names, eval_obj)
 
-    class(multi_optimizee), intent(inout) :: objective !< objectives to minimize
-    integer(i4), intent(in) :: nobj !< number of objectives
-    real(dp), dimension(:), intent(in) :: pini !< initial parameter set
-    real(dp), dimension(:, :), intent(in) :: prange !< min/max range of parameters
-    real(dp), optional, intent(in) :: r !< DDS perturbation parameter
-    integer(i8), optional, intent(in) :: seed !< seed of the random number generator
-    integer(i8), optional, intent(in) :: maxiter !< total number of evaluations
-    integer(i4), optional, intent(in) :: selection_metric !< selection metric (0-3)
-    integer(i8), optional, intent(in) :: ninit !< number of random initial solutions
-    logical, dimension(:), optional, intent(in) :: mask !< parameter to be optimized
-    character(len = *), optional, intent(in) :: tmp_file !< file with one line per evaluation
+    class(multi_optimizee), intent(inout) :: objective !< objectives to minimize (\ref mo_optimizee::multi_optimizee)
+    integer(i4), intent(in) :: nobj !< number of objectives (>= 2)
+    real(dp), dimension(:), intent(in) :: pini !< initial parameter set, within prange (counts towards the budget)
+    real(dp), dimension(:, :), intent(in) :: prange !< min (:,1) and max (:,2) of the parameters
+    real(dp), optional, intent(in) :: r !< DDS perturbation parameter in (0, 1] (default: 0.2)
+    integer(i8), optional, intent(in) :: seed !< seed of the random number generator (default: time)
+    integer(i8), optional, intent(in) :: maxiter !< total number of evaluations (default: 1000)
+    !> selection metric: 0 random, 1 crowding distance, 2 HV contribution estimate,
+    !! 3 HV contribution exact (default)
+    integer(i4), optional, intent(in) :: selection_metric
+    integer(i8), optional, intent(in) :: ninit !< number of random initial solutions (default: max(5, int(0.005*maxiter)))
+    logical, dimension(:), optional, intent(in) :: mask !< parameters to be optimized (default: all)
+    !> file with one line per evaluation: iter, entered archive (1/0), archive size, f(1:nobj), x(:)
+    character(len = *), optional, intent(in) :: tmp_file
     character(len = *), optional, intent(in) :: pareto_file !< file with the final non-dominated archive
-    real(dp), dimension(:, :), allocatable, optional, intent(out) :: pareto_para !< Pareto parameter sets
-    real(dp), dimension(:, :), allocatable, optional, intent(out) :: pareto_obj !< Pareto objective values
-    real(dp), dimension(:), optional, intent(out) :: pcompromise !< compromise parameter set
-    real(dp), dimension(:), optional, intent(out) :: fcompromise !< objective values of compromise
-    character(len = *), dimension(:), optional, intent(in) :: objective_names !< names of the objectives
-    real(dp), dimension(:, :), allocatable, optional, intent(out) :: eval_obj !< objectives of all evaluations
+    !> final Pareto parameter sets (n_pareto, size(pini))
+    real(dp), dimension(:, :), allocatable, optional, intent(out) :: pareto_para
+    !> final Pareto objective values (n_pareto, nobj)
+    real(dp), dimension(:, :), allocatable, optional, intent(out) :: pareto_obj
+    !> compromise parameter set: archive member closest to the ideal point in min-max normalized objective space
+    real(dp), dimension(:), optional, intent(out) :: pcompromise
+    real(dp), dimension(:), optional, intent(out) :: fcompromise !< objective values of the compromise parameter set
+    !> names of the objectives (nobj), written to the headers of tmp_file and pareto_file
+    character(len = *), dimension(:), optional, intent(in) :: objective_names
+    !> objective values of all evaluations (maxiter, nobj); NaN/Inf for failed evaluations as returned
+    real(dp), dimension(:, :), allocatable, optional, intent(out) :: eval_obj
 
     ! all evaluated solutions (archive of dominated and non-dominated solutions)
     real(dp), dimension(:, :), allocatable :: xall   ! (npara, maxiter)
@@ -173,6 +162,8 @@ contains
     real(dp), dimension(size(pini)) :: xnew
     real(dp), dimension(nobj) :: fnew
     logical :: zdirty, is_dup, entered
+    integer(i8), dimension(n_save_state) :: state_unif, state_gauss ! private random number streams
+    integer(i4) :: idup
     integer, dimension(8) :: sdate
 
     ! ---------------------------------------------------------------
@@ -222,6 +213,11 @@ contains
       end if
     end do
 
+    do j = 1, ntrue
+      if ((pini(truepara(j)) < prange(truepara(j), 1)) .or. (pini(truepara(j)) > prange(truepara(j), 2))) &
+        call error_message('Error PADDS: pini outside of prange for parameter ', trim(num2str(truepara(j))))
+    end do
+
     ! ---------------------------------------------------------------
     ! seed random numbers
     ! ---------------------------------------------------------------
@@ -232,8 +228,8 @@ contains
       iseed = sdate(1) * 31536000000_i8 + sdate(2) * 2592000000_i8 + sdate(3) * 86400000_i8 + &
               sdate(5) * 3600000_i8 + sdate(6) * 60000_i8 + sdate(7) * 1000_i8 + sdate(8)
     end if
-    call xor4096(iseed, ranval)
-    call xor4096g(iseed, ranval)
+    call xor4096(iseed, ranval, save_state = state_unif)
+    call xor4096g(iseed, ranval, save_state = state_gauss)
 
     ! ---------------------------------------------------------------
     ! allocate archive
@@ -270,7 +266,7 @@ contains
     do i = 1_i8, ininit
       xnew = pini
       do j = 1, ntrue
-        call xor4096(0_i8, ranval)
+        call xor4096(0_i8, ranval, save_state = state_unif)
         xnew(truepara(j)) = prange(truepara(j), 1) + (prange(truepara(j), 2) - prange(truepara(j), 1)) * ranval
       end do
       call evaluate_and_store(xnew, entered)
@@ -285,11 +281,16 @@ contains
 
       ! select current solution
       if (flag == -1_i4) then
-        if (zdirty) then
-          call calc_z()
-          zdirty = .false.
+        if (nnd > 0_i4) then
+          if (zdirty) then
+            call calc_z()
+            zdirty = .false.
+          end if
+          icur = select_from_archive()
+        else
+          ! no successful evaluation yet: continue from the initial parameter set
+          icur = 1_i4
         end if
-        icur = select_from_archive()
       end if
 
       ! DDS perturbation
@@ -301,17 +302,16 @@ contains
       xnew = xall(:, icur)
       dvn_count = 0_i4
       do j = 1, ntrue
-        call xor4096(0_i8, ranval)
+        call xor4096(0_i8, ranval, save_state = state_unif)
         if (ranval < pn) then
           dvn_count = dvn_count + 1_i4
-          call dds_neigh_value(xall(truepara(j), icur), prange(truepara(j), 1), prange(truepara(j), 2), ir, &
-                               xnew(truepara(j)))
+          xnew(truepara(j)) = neigh_value(xall(truepara(j), icur), prange(truepara(j), 1), prange(truepara(j), 2))
         end if
       end do
       if (dvn_count == 0_i4) then
-        call xor4096(0_i8, ranval)
+        call xor4096(0_i8, ranval, save_state = state_unif)
         dv = truepara(min(int(ranval * real(ntrue, dp), i4) + 1_i4, ntrue))
-        call dds_neigh_value(xall(dv, icur), prange(dv, 1), prange(dv, 2), ir, xnew(dv))
+        xnew(dv) = neigh_value(xall(dv, icur), prange(dv, 1), prange(dv, 2))
       end if
 
       ! evaluate
@@ -320,23 +320,33 @@ contains
       xall(:, neval) = xnew
       fall(:, neval) = fnew
 
-      if (dominion_status(fnew, fall(:, icur)) == 2_i4) then
+      if (.not. all(ieee_is_finite(fnew))) then
+        ! failed evaluation: never enters the archive, select a new current solution
+        flag = -1_i4
+        entered = .false.
+      else if (dominion_status(fnew, fall(:, icur)) == 2_i4) then
         ! current solution dominates the test solution: select a new one from the archive
         flag = -1_i4
         entered = .false.
       else
         ! duplicate check against the whole non-dominated archive
         is_dup = .false.
+        idup = 0_i4
         do ii = 1, nnd
           if (all(fall(:, nd(ii)) == fnew)) then
             is_dup = .true.
+            idup = nd(ii)
             exit
           end if
         end do
         if (is_dup) then
-          ! keep the current solution, archive unchanged
-          flag = 0_i4
+          ! archive unchanged; keep the current solution only if the duplicate is the current solution
           entered = .false.
+          if (all(fall(:, idup) == fall(:, icur))) then
+            flag = 0_i4
+          else
+            flag = -1_i4
+          end if
         else
           entered = update_archive(neval)
           if (entered) then
@@ -351,6 +361,8 @@ contains
       end if
       call write_tmp(neval, entered)
     end do
+
+    if (nnd == 0_i4) call error_message('Error PADDS: all evaluations returned non-finite objective values')
 
     ! ---------------------------------------------------------------
     ! output
@@ -417,7 +429,11 @@ contains
       neval = neval + 1_i4
       xall(:, neval) = x
       fall(:, neval) = f
-      is_entered = update_archive(neval)
+      if (all(ieee_is_finite(f))) then
+        is_entered = update_archive(neval)
+      else
+        is_entered = .false.  ! failed evaluation
+      end if
       if (is_entered) zdirty = .true.
       call write_tmp(neval, is_entered)
     end subroutine evaluate_and_store
@@ -479,11 +495,12 @@ contains
     end subroutine calc_z
 
     !> crowding distance (Deb et al. 2002): sum over objectives of the normalized distance between the
-    !> two neighbours. Boundary solutions (infinite distance in NSGA-II) get the largest finite distance
-    !> of the archive, so that they are preferred without excluding the other members from the roulette wheel.
+    !> two neighbours. Objectives with zero range are skipped. For each objective separately, the two
+    !> boundary solutions (infinite distance in NSGA-II) get the largest interior distance of this objective,
+    !> so that they are preferred without excluding the other members from the roulette wheel.
     subroutine calc_z_crowding()
       integer(i4), dimension(nnd) :: idx
-      logical, dimension(nnd) :: boundary
+      real(dp), dimension(nnd) :: dist
       integer(i4) :: o, m
       real(dp) :: frange, dmax
 
@@ -492,27 +509,22 @@ contains
         zall(nd(1 : nnd)) = 1.0_dp
         return
       end if
-      boundary = .false.
       do o = 1, nobj
+        frange = maxval(fall(o, nd(1 : nnd))) - minval(fall(o, nd(1 : nnd)))
+        if (frange <= 0.0_dp) cycle
         do m = 1, nnd
           idx(m) = m
         end do
         call sort_index_by(fall(o, nd(1 : nnd)), idx)
-        boundary(idx(1)) = .true.
-        boundary(idx(nnd)) = .true.
-        frange = fall(o, nd(idx(nnd))) - fall(o, nd(idx(1)))
-        if (frange <= 0.0_dp) cycle
+        dist = 0.0_dp
         do m = 2, nnd - 1
-          zall(nd(idx(m))) = zall(nd(idx(m))) + (fall(o, nd(idx(m + 1))) - fall(o, nd(idx(m - 1)))) / frange
+          dist(idx(m)) = (fall(o, nd(idx(m + 1))) - fall(o, nd(idx(m - 1)))) / frange
         end do
-      end do
-      dmax = 0.0_dp
-      do m = 1, nnd
-        if (.not. boundary(m)) dmax = max(dmax, zall(nd(m)))
-      end do
-      if (dmax <= 0.0_dp) dmax = 1.0_dp
-      do m = 1, nnd
-        if (boundary(m)) zall(nd(m)) = dmax
+        dmax = maxval(dist)
+        if (dmax <= 0.0_dp) dmax = 1.0_dp
+        dist(idx(1)) = dmax
+        dist(idx(nnd)) = dmax
+        zall(nd(1 : nnd)) = zall(nd(1 : nnd)) + dist
       end do
     end subroutine calc_z_crowding
 
@@ -544,7 +556,7 @@ contains
       zall(nd(1 : nnd)) = 0.0_dp
       do d = 1, n_mc_samples
         do o = 1, nobj
-          call xor4096(0_i8, ranval)
+          call xor4096(0_i8, ranval, save_state = state_unif)
           sample(o) = flow(o) + (ref(o) - flow(o)) * ranval
         end do
         ndom = 0_i4
@@ -603,6 +615,24 @@ contains
       deallocate(pts)
     end subroutine calc_z_hvc_exact
 
+    !> DDS perturbation of one parameter with reflection at the bounds (same rule as mo_dds),
+    !> using the private Gaussian random number stream of this padds call
+    function neigh_value(x_cur, x_min, x_max) result(x_new)
+      real(dp), intent(in) :: x_cur, x_min, x_max
+      real(dp) :: x_new
+      real(dp) :: zvalue
+
+      call xor4096g(0_i8, zvalue, save_state = state_gauss)
+      x_new = x_cur + zvalue * ir * (x_max - x_min)
+      if (x_new < x_min) then
+        x_new = x_min + (x_min - x_new)
+        if (x_new > x_max) x_new = x_min
+      else if (x_new > x_max) then
+        x_new = x_max - (x_new - x_max)
+        if (x_new < x_min) x_new = x_max
+      end if
+    end function neigh_value
+
     !> roulette-wheel selection proportional to Z; uniform if all Z are zero
     function select_from_archive() result(isel_out)
       integer(i4) :: isel_out
@@ -610,7 +640,7 @@ contains
       integer(i4) :: m
 
       zsum = sum(zall(nd(1 : nnd)))
-      call xor4096(0_i8, ranval)
+      call xor4096(0_i8, ranval, save_state = state_unif)
       if (zsum <= 0.0_dp) then
         isel_out = nd(min(int(ranval * real(nnd, dp), i4) + 1_i4, nnd))
         return
