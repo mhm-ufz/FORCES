@@ -131,7 +131,8 @@ contains
     !> selection metric: 0 random, 1 crowding distance, 2 HV contribution estimate,
     !! 3 HV contribution exact (default)
     integer(i4), optional, intent(in) :: selection_metric
-    integer(i8), optional, intent(in) :: ninit !< number of random initial solutions (default: max(5, int(0.005*maxiter)))
+    !> number of random initial solutions (default: max(5, int(0.005*maxiter)), the same default as in OSTRICH)
+    integer(i8), optional, intent(in) :: ninit
     logical, dimension(:), optional, intent(in) :: mask !< parameters to be optimized (npara) (default: all .true.)
     !> file with one line per evaluation: iter, entered archive (1/0), archive size, f(1:nobj), x(:) (default: none)
     character(len = *), optional, intent(in) :: tmp_file
@@ -685,8 +686,9 @@ contains
       has_spare = .true.
     end function rng_gauss
 
-    !> DDS perturbation of one parameter with reflection at the bounds (same rule as mo_dds),
-    !> using the private random number generator of this padds call
+    !> DDS perturbation of one parameter with reflection at the bounds, using the private random number
+    !> generator of this padds call. The reflection rule is the one of mo_dds::neigh_value
+    !> (DDS neighbourhood routine coded by Bryan Tolson, Nov 2005; Tolson and Shoemaker 2007).
     function neigh_value(x_cur, x_min, x_max) result(x_new)
       real(dp), intent(in) :: x_cur, x_min, x_max
       real(dp) :: x_new
