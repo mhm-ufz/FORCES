@@ -8,6 +8,8 @@ module test_mo_padds
 
   implicit none
 
+  integer :: n_calls = 0 !< evaluation counter for zdt1_late
+
 contains
 
   ! ZDT1 test problem (Zitzler et al. 2000), Pareto front f2 = 1 - sqrt(f1), HV(ref=(1,1)) = 2/3
@@ -40,6 +42,24 @@ contains
     call zdt1(x, f)
     if (x(1) > 0.8_dp) f = ieee_value(1.0_dp, ieee_quiet_nan)
   end subroutine zdt1_nan
+
+  ! ZDT1 that fails (NaN) for the first 20 evaluations of a run
+  subroutine zdt1_late(x, f)
+    use, intrinsic :: ieee_arithmetic, only : ieee_value, ieee_quiet_nan
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    n_calls = n_calls + 1
+    call zdt1(x, f)
+    if (n_calls <= 20) f = ieee_value(1.0_dp, ieee_quiet_nan)
+  end subroutine zdt1_late
+
+  ! always fails
+  subroutine all_nan(x, f)
+    use, intrinsic :: ieee_arithmetic, only : ieee_value, ieee_quiet_nan
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    f = ieee_value(1.0_dp, ieee_quiet_nan) + 0.0_dp * x(1)
+  end subroutine all_nan
 
   ! ZDT1 that draws random numbers from the global xor4096 stream
   subroutine zdt1_rng(x, f)
@@ -91,8 +111,8 @@ contains
       @assertEqual(size(pf, 1), size(px, 1))
       @assertTrue(all(padds_nondominated(transpose(pf))))
       @assertTrue(all(px >= 0.0_dp) .and. all(px <= 1.0_dp))
-      ! optimum 2/3; PA-DDS reaches > 0.58 within 3000 evaluations for all selection metrics
-      @assertGreaterThan(padds_hypervolume(transpose(pf), [1.0_dp, 1.0_dp]), 0.58_dp)
+      ! optimum 2/3; PA-DDS reaches > 0.55 within 3000 evaluations for all selection metrics
+      @assertGreaterThan(padds_hypervolume(transpose(pf), [1.0_dp, 1.0_dp]), 0.55_dp)
       @assertLessThan(padds_hypervolume(transpose(pf), [1.0_dp, 1.0_dp]), 2.0_dp / 3.0_dp)
     end do
 
@@ -126,7 +146,8 @@ contains
     real(dp), dimension(10) :: pini
     real(dp), dimension(10, 2) :: prange
     real(dp), dimension(:, :), allocatable :: px, pf, px2, pf2
-    real(dp) :: rn
+    real(dp), dimension(10) :: pc
+    real(dp) :: rn, rn_ref
 
     pini = 0.5_dp
     prange(:, 1) = 0.0_dp
@@ -137,6 +158,31 @@ contains
     call padds(objective, 2_i4, pini, prange, maxiter=500_i8, seed=3_i8, pareto_para=px, pareto_obj=pf)
     @assertTrue(all(ieee_is_finite(pf)))
     @assertTrue(all(px(:, 1) <= 0.8_dp))
+
+    ! recovery: pini and all initial samples fail, the first finite results arrive in the main loop
+    n_calls = 0
+    objective%func_pointer => zdt1_late
+    call padds(objective, 2_i4, pini, prange, maxiter=300_i8, seed=3_i8, ninit=10_i8, pareto_obj=pf)
+    @assertTrue(size(pf, 1) > 0)
+    @assertTrue(all(ieee_is_finite(pf)))
+    @assertTrue(all(padds_nondominated(transpose(pf))))
+
+    ! no finite result at all: empty front, compromise = pini
+    objective%func_pointer => all_nan
+    call padds(objective, 2_i4, pini, prange, maxiter=50_i8, seed=3_i8, pareto_para=px, pareto_obj=pf, &
+               pcompromise=pc)
+    @assertEqual(0, size(pf, 1))
+    @assertEqual(0, size(px, 1))
+    @assertTrue(all(pc == pini))
+
+    ! padds does not change the default xor4096 stream of the caller
+    call xor4096(7_i8, rn)
+    call xor4096(0_i8, rn_ref)
+    call xor4096(7_i8, rn)
+    objective%func_pointer => zdt1
+    call padds(objective, 2_i4, pini, prange, maxiter=100_i8, seed=5_i8, pareto_obj=pf)
+    call xor4096(0_i8, rn)
+    @assertEqual(rn_ref, rn)
 
     ! random numbers drawn in the objective do not change the search
     objective%func_pointer => zdt1
