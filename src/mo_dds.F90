@@ -21,6 +21,7 @@ module mo_dds
 
   PUBLIC :: DDS    ! Dynamically Dimensioned Search (DDS)
   PUBLIC :: MDDS   ! Modified Dynamically Dimensioned Search (DDS)
+  PUBLIC :: neigh_value ! DDS perturbation of one parameter with reflection at the bounds (used by mo_padds)
 
   ! ------------------------------------------------------------------
 

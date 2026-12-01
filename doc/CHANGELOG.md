@@ -19,7 +19,7 @@ All notable changes to **FORCES** will be documented in this file.
 
 * Multi-objective optimization:
   * Added `mo_padds::padds`, the Pareto Archived Dynamically Dimensioned Search (PA-DDS) of
-    Asadzadeh & Tolson (2013), with behaviour aligned to OSTRICH `PADDS`. Selection metrics:
+    Asadzadeh & Tolson (2013). Selection metrics:
     random, crowding distance, Monte-Carlo and exact hypervolume contribution (default).
     Returns the non-dominated archive and a compromise solution; optional per-evaluation and
     Pareto output files.

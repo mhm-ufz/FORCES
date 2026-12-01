@@ -7,26 +7,19 @@
 !! It approximates the Pareto front of a user-specified vector of objectives (all minimized)
 !! with a budget of `maxiter` objective function evaluations.
 !!
-!! This is an independent Fortran implementation of the published algorithm (Asadzadeh and Tolson 2013).
-!! For comparability, its behaviour is aligned with the PADDS algorithm of the OSTRICH optimization
-!! toolkit (L. S. Matott; there based on C++ code of M. Jahanpour): initial sample size, perturbation
-!! with reflection/absorption at the bounds, edge handling of the hypervolume contribution and the
-!! selection metrics
-!! - 0: random selection from the non-dominated archive,
-!! - 1: crowding distance,
-!! - 2: hypervolume contribution, Monte-Carlo estimate,
-!! - 3: hypervolume contribution, exact (default).
-!!
-!! Differences to the OSTRICH behaviour (all documented in the code):
-!! - the duplicate check compares a new solution against the whole non-dominated archive
-!!   (OSTRICH only compares against the head of the archive list);
-!! - after a solution that is mutually non-dominated with the current solution, the search continues
-!!   from the new solution if it entered the non-dominated archive and selects a new current solution
-!!   from the archive otherwise, as described in Asadzadeh and Tolson (2013);
-!! - the hypervolume reference point is `fmax + 1e-5 * max(|fmax|, 1)` per objective instead of
-!!   `1.00001 * fmax`, which is also valid for objectives with negative values;
-!! - the exact hypervolume is computed with the WFG algorithm (While et al. 2012) instead of the
-!!   HOY/Beume "stream" algorithm. Both are exact.
+!! Implementation of the published algorithm (Asadzadeh and Tolson 2013) with these components:
+!! - DDS perturbation and probability of perturbation (Tolson and Shoemaker 2007); the perturbation
+!!   with reflection at the parameter bounds is the one of FORCES \ref mo_dds (neigh_value);
+!! - selection of the current solution from the non-dominated archive by roulette wheel on a metric:
+!!   - 0: random selection,
+!!   - 1: crowding distance (Deb et al. 2002),
+!!   - 2: hypervolume contribution, Monte-Carlo estimate (Bader and Zitzler 2011),
+!!   - 3: hypervolume contribution, exact (default; WFG algorithm, While et al. 2012);
+!! - the hypervolume reference point is the nadir point of the archive shifted by 10% of the
+!!   objective ranges (cf. Ishibuchi et al. 2018), so that extreme solutions have a positive contribution;
+!! - a new solution that dominates or is non-dominated with the current solution and enters the archive
+!!   becomes the current solution; otherwise a new current solution is selected from the archive;
+!! - a new solution identical in all objectives to an archive member does not change the archive.
 !!
 !! \b Literature
 !! 1. Asadzadeh, M., and B. A. Tolson (2013),
@@ -38,8 +31,14 @@
 !!    model calibration_, Water Resour. Res., 43, W01413, doi:10.1029/2005WR004723.
 !! 3. While, L., L. Bradstreet, and L. Barone (2012),
 !!    _A fast way of calculating exact hypervolumes_, IEEE Trans. Evol. Comput., 16(1), 86-95.
-!! 4. Matott, L. S. (2017), _OSTRICH: an Optimization Software Tool, Documentation and User's Guide_,
-!!    Version 17.12.19, University at Buffalo.
+!! 4. Deb, K., A. Pratap, S. Agarwal, and T. Meyarivan (2002),
+!!    _A fast and elitist multiobjective genetic algorithm: NSGA-II_, IEEE Trans. Evol. Comput., 6(2), 182-197.
+!! 5. Bader, J., and E. Zitzler (2011),
+!!    _HypE: An algorithm for fast hypervolume-based many-objective optimization_,
+!!    Evolutionary Computation, 19(1), 45-76.
+!! 6. Ishibuchi, H., R. Imada, Y. Setoguchi, and Y. Nojima (2018),
+!!    _How to specify a reference point in hypervolume calculation for fair performance comparison_,
+!!    Evolutionary Computation, 26(3), 411-440.
 !!
 !> \authors Mehmet Cüneyd Demirel
 !> \date Nov 2026
@@ -52,6 +51,7 @@ module mo_padds
   use mo_forces_message, only : error_message
   use mo_optimizee, only : multi_optimizee
   use mo_xor4096, only : xor4096, xor4096g
+  use mo_dds, only : dds_neigh_value => neigh_value
 
   implicit none
 
@@ -67,7 +67,8 @@ module mo_padds
   integer(i4), parameter, public :: padds_select_hvc_estimate = 2_i4  !< selection metric: HV contribution (Monte Carlo)
   integer(i4), parameter, public :: padds_select_hvc_exact = 3_i4     !< selection metric: HV contribution (exact)
 
-  integer(i4), parameter :: n_mc_dots = 100_i4  ! Monte-Carlo points for the estimated HV contribution (as OSTRICH)
+  integer(i4), parameter :: n_mc_samples = 1000_i4  ! Monte-Carlo samples for the estimated HV contribution
+  real(dp), parameter :: ref_shift = 0.1_dp           ! reference point: nadir + ref_shift * objective range
 
 contains
 
@@ -114,7 +115,7 @@ contains
   !> \param[in]  "integer(i4), optional :: selection_metric"       0: random, 1: crowding distance,
   !!                                                               2: HV contribution estimate, 3: HV contribution exact (default)
   !> \param[in]  "integer(i8), optional :: ninit"                  number of random initial solutions
-  !!                                                               (default: max(5, int(0.005*maxiter)) as OSTRICH)
+  !!                                                               (default: max(5, int(0.005*maxiter)))
   !> \param[in]  "logical, optional :: mask(size(pini))"           parameter to be optimized (default: .true.)
   !> \param[in]  "character(len=*), optional :: tmp_file"          file with one line per evaluation:
   !!                                                               iter, nondominated flag, archive size, f(1:nobj), x(:)
@@ -257,7 +258,7 @@ contains
     end if
 
     ! ---------------------------------------------------------------
-    ! 1. initial solution (counts towards the budget as in OSTRICH)
+    ! 1. initial solution (counts towards the budget)
     ! ---------------------------------------------------------------
     call evaluate_and_store(pini, entered)
     icur = neval
@@ -303,13 +304,14 @@ contains
         call xor4096(0_i8, ranval)
         if (ranval < pn) then
           dvn_count = dvn_count + 1_i4
-          xnew(truepara(j)) = neigh_value(xall(truepara(j), icur), prange(truepara(j), 1), prange(truepara(j), 2), ir)
+          call dds_neigh_value(xall(truepara(j), icur), prange(truepara(j), 1), prange(truepara(j), 2), ir, &
+                               xnew(truepara(j)))
         end if
       end do
       if (dvn_count == 0_i4) then
         call xor4096(0_i8, ranval)
         dv = truepara(min(int(ranval * real(ntrue, dp), i4) + 1_i4, ntrue))
-        xnew(dv) = neigh_value(xall(dv, icur), prange(dv, 1), prange(dv, 2), ir)
+        call dds_neigh_value(xall(dv, icur), prange(dv, 1), prange(dv, 2), ir, xnew(dv))
       end if
 
       ! evaluate
@@ -436,7 +438,7 @@ contains
     end subroutine write_tmp
 
     !> add solution ie to the archive. Returns .true. if it is non-dominated.
-    !> Archive members weakly dominated by the new solution are removed (as OSTRICH UpdateArchive).
+    !> Archive members weakly dominated by the new solution are removed.
     function update_archive(ie) result(is_nondom)
       integer(i4), intent(in) :: ie
       logical :: is_nondom
@@ -476,95 +478,116 @@ contains
       end select
     end subroutine calc_z
 
-    !> crowding distance (as OSTRICH Calc_Z case 1)
+    !> crowding distance (Deb et al. 2002): sum over objectives of the normalized distance between the
+    !> two neighbours. Boundary solutions (infinite distance in NSGA-II) get the largest finite distance
+    !> of the archive, so that they are preferred without excluding the other members from the roulette wheel.
     subroutine calc_z_crowding()
       integer(i4), dimension(nnd) :: idx
+      logical, dimension(nnd) :: boundary
       integer(i4) :: o, m
-      real(dp) :: frange
+      real(dp) :: frange, dmax
 
       zall(nd(1 : nnd)) = 0.0_dp
+      if (nnd < 3_i4) then
+        zall(nd(1 : nnd)) = 1.0_dp
+        return
+      end if
+      boundary = .false.
       do o = 1, nobj
-        idx = nd(1 : nnd)
-        call sort_index_by(fall(o, :), idx)
-        frange = abs(fall(o, idx(1)) - fall(o, idx(nnd)))
-        if (frange > 0.0_dp) then
-          do m = 2, nnd - 1
-            zall(idx(m)) = zall(idx(m)) + abs(fall(o, idx(m - 1)) - fall(o, idx(m + 1))) / frange
-          end do
-        end if
-        if (nnd > 1) zall(idx(1)) = zall(idx(2))
-        if (nnd > 2) zall(idx(nnd)) = zall(idx(nnd - 1))
+        do m = 1, nnd
+          idx(m) = m
+        end do
+        call sort_index_by(fall(o, nd(1 : nnd)), idx)
+        boundary(idx(1)) = .true.
+        boundary(idx(nnd)) = .true.
+        frange = fall(o, nd(idx(nnd))) - fall(o, nd(idx(1)))
+        if (frange <= 0.0_dp) cycle
+        do m = 2, nnd - 1
+          zall(nd(idx(m))) = zall(nd(idx(m))) + (fall(o, nd(idx(m + 1))) - fall(o, nd(idx(m - 1)))) / frange
+        end do
+      end do
+      dmax = 0.0_dp
+      do m = 1, nnd
+        if (.not. boundary(m)) dmax = max(dmax, zall(nd(m)))
+      end do
+      if (dmax <= 0.0_dp) dmax = 1.0_dp
+      do m = 1, nnd
+        if (boundary(m)) zall(nd(m)) = dmax
       end do
     end subroutine calc_z_crowding
 
-    !> Monte-Carlo estimate of hypervolume contributions (as OSTRICH Calc_Z case 2)
-    subroutine calc_z_hvc_estimate()
-      real(dp), dimension(nobj) :: flow, fhigh, dot
-      integer(i4) :: m, d, o, ndom, jj
-      real(dp) :: best_z
+    !> hypervolume reference point: nadir point of the archive shifted by ref_shift times the objective range
+    subroutine reference_point(ref, flow)
+      real(dp), dimension(nobj), intent(out) :: ref, flow
+      integer(i4) :: o
+      real(dp) :: fhigh
 
-      zall(nd(1 : nnd)) = 0.0_dp
       do o = 1, nobj
         flow(o) = minval(fall(o, nd(1 : nnd)))
-        fhigh(o) = maxval(fall(o, nd(1 : nnd)))
+        fhigh = maxval(fall(o, nd(1 : nnd)))
+        if (fhigh > flow(o)) then
+          ref(o) = fhigh + ref_shift * (fhigh - flow(o))
+        else
+          ref(o) = fhigh + ref_shift * max(abs(fhigh), 1.0_dp)
+        end if
       end do
-      do d = 1, n_mc_dots
+    end subroutine reference_point
+
+    !> Monte-Carlo estimate of the hypervolume contributions (Bader and Zitzler 2011):
+    !> uniform samples in the box between the ideal and the reference point; a sample dominated by exactly
+    !> one archive member counts for this member.
+    subroutine calc_z_hvc_estimate()
+      real(dp), dimension(nobj) :: ref, flow, sample
+      integer(i4) :: m, d, o, ndom, jj
+
+      call reference_point(ref, flow)
+      zall(nd(1 : nnd)) = 0.0_dp
+      do d = 1, n_mc_samples
         do o = 1, nobj
           call xor4096(0_i8, ranval)
-          dot(o) = flow(o) + (fhigh(o) - flow(o)) * ranval
+          sample(o) = flow(o) + (ref(o) - flow(o)) * ranval
         end do
         ndom = 0_i4
         jj = 0_i4
         do m = 1, nnd
-          if (all(fall(:, nd(m)) <= dot)) then
+          if (all(fall(:, nd(m)) <= sample)) then
             ndom = ndom + 1_i4
             jj = nd(m)
             if (ndom > 1_i4) exit
           end if
         end do
-        ! this dot is only dominated by archive member jj
         if (ndom == 1_i4) zall(jj) = zall(jj) + 1.0_dp
       end do
-      zall(nd(1 : nnd)) = zall(nd(1 : nnd)) / real(n_mc_dots, dp)
-      best_z = maxval(zall(nd(1 : nnd)))
-      do m = 1, nnd
-        if (zall(nd(m)) == 0.0_dp) zall(nd(m)) = 0.5_dp * best_z
-      end do
+      zall(nd(1 : nnd)) = zall(nd(1 : nnd)) / real(n_mc_samples, dp) * product(ref - flow)
     end subroutine calc_z_hvc_estimate
 
-    !> exact hypervolume contributions (as OSTRICH Calc_Z case 3)
+    !> exact hypervolume contributions (exclusive hypervolume of each archive member)
     subroutine calc_z_hvc_exact()
-      real(dp), dimension(nobj) :: ref
+      real(dp), dimension(nobj) :: ref, flow
       real(dp), dimension(:, :), allocatable :: pts, sub
       integer(i4), dimension(nnd) :: idx
-      real(dp) :: best_z
-      integer(i4) :: m, o, k, ii
+      integer(i4) :: m, k, ii
+      real(dp) :: xright, yupper
 
-      do o = 1, nobj
-        ref(o) = maxval(fall(o, nd(1 : nnd)))
-        ref(o) = ref(o) + 1.0e-5_dp * max(abs(ref(o)), 1.0_dp)
-      end do
+      call reference_point(ref, flow)
       allocate(pts(nobj, nnd))
       pts = fall(:, nd(1 : nnd))
 
       if (nobj == 2_i4) then
-        ! direct sweep: contribution of point m in f1-sorted order
-        idx = nd(1 : nnd)
-        call sort_index_by(fall(1, :), idx)
+        ! sorted by f1 (then f2 decreasing on a front): rectangle up to the right and upper neighbour
         do m = 1, nnd
-          if (m < nnd) then
-            zall(idx(m)) = fall(1, idx(m + 1)) - fall(1, idx(m))
-          else
-            zall(idx(m)) = ref(1) - fall(1, idx(m))
-          end if
-          if (m > 1) then
-            zall(idx(m)) = zall(idx(m)) * (fall(2, idx(m - 1)) - fall(2, idx(m)))
-          else
-            zall(idx(m)) = zall(idx(m)) * (ref(2) - fall(2, idx(m)))
-          end if
+          idx(m) = m
+        end do
+        call sort_index_by(pts(1, :), idx)
+        do m = 1, nnd
+          xright = ref(1)
+          if (m < nnd) xright = pts(1, idx(m + 1))
+          yupper = ref(2)
+          if (m > 1) yupper = pts(2, idx(m - 1))
+          zall(nd(idx(m))) = max(xright - pts(1, idx(m)), 0.0_dp) * max(yupper - pts(2, idx(m)), 0.0_dp)
         end do
       else
-        ! exclusive contribution: inclhv(p_m) - HV(limit set of p_m against all other members)
+        ! exclusive contribution: inclusive hypervolume minus hypervolume of the limit set (While et al. 2012)
         allocate(sub(nobj, max(nnd - 1, 1)))
         do m = 1, nnd
           k = 0_i4
@@ -577,19 +600,10 @@ contains
         end do
         deallocate(sub)
       end if
-
-      ! taking care of the edges (as OSTRICH): extremes get the best contribution
-      best_z = max(maxval(zall(nd(1 : nnd))), 0.0_dp)
-      do o = 1, nobj
-        m = minloc(pts(o, :), dim = 1)
-        zall(nd(m)) = best_z
-        m = maxloc(pts(o, :), dim = 1)
-        zall(nd(m)) = best_z
-      end do
       deallocate(pts)
     end subroutine calc_z_hvc_exact
 
-    !> roulette-wheel selection on Z (as OSTRICH SelectFrom); uniform if all Z are zero
+    !> roulette-wheel selection proportional to Z; uniform if all Z are zero
     function select_from_archive() result(isel_out)
       integer(i4) :: isel_out
       real(dp) :: zsum, t, zcum
@@ -613,37 +627,11 @@ contains
       end do
     end function select_from_archive
 
-    !> DDS neighbourhood value with reflection or clamping at the bounds (as OSTRICH neigh_value_continuous)
-    function neigh_value(s, s_min, s_max, rr) result(snew)
-      real(dp), intent(in) :: s, s_min, s_max, rr
-      real(dp) :: snew
-      real(dp) :: zvalue, p_abs_or_ref
-
-      call xor4096g(0_i8, zvalue)
-      snew = s + zvalue * rr * (s_max - s_min)
-      call xor4096(0_i8, p_abs_or_ref)
-      if (snew < s_min) then
-        if (p_abs_or_ref <= 0.5_dp) then
-          snew = s_min + (s_min - snew)   ! reflection
-        else
-          snew = s_min                    ! absorption
-        end if
-        if (snew > s_max) snew = s_min
-      else if (snew > s_max) then
-        if (p_abs_or_ref <= 0.5_dp) then
-          snew = s_max - (snew - s_max)
-        else
-          snew = s_max
-        end if
-        if (snew < s_min) snew = s_max
-      end if
-    end function neigh_value
-
   end subroutine padds
 
   ! ------------------------------------------------------------------
 
-  !> \brief Dominance status of two objective vectors (minimization), as OSTRICH dominion_status
+  !> \brief Weak Pareto dominance between two objective vectors (minimization)
   !> \return 1: f1 weakly dominates f2 (f1 <= f2), 2: f2 weakly dominates f1, 0: mutually non-dominated
   pure function dominion_status(f1, f2) result(ds)
     real(dp), dimension(:), intent(in) :: f1, f2
