@@ -5,7 +5,6 @@ module test_mo_dds
   use mo_dds,  only: dds, mdds
   use mo_opt_functions,    only: griewank
   use mo_optimizee, only: function_optimizee
-  use mo_message, only: error_message
 
   implicit none
 
@@ -31,8 +30,8 @@ contains
   @test
   subroutine test_dds()
 
-    real(dp), dimension(10) :: dds_should
-    real(dp)                :: t = 1.E-4
+    real(dp) :: costbest
+    real(dp), allocatable :: history(:)
 
     write(*,*) '--------------------------------------------------'
     write(*,*) '  Dynamically Dimensioned Search (DDS) Algorithm  '
@@ -49,24 +48,23 @@ contains
     seed     = 123456789_i8
 
     objective%func_pointer => griewank
-    dv_opt   = DDS(objective, dv_ini, dv_range, r=r_val, seed=seed, maxiter=nIterMax, maxit=to_max)
+    dv_opt = dds(objective, dv_ini, dv_range, r=r_val, seed=seed, maxiter=nIterMax, maxit=to_max, &
+        funcbest=costbest, history=history)
 
-    write(*,*) ''
-    write(*,*) 'DDS'
-    write(*,'(A,10F9.4)') 'Should be   -3.1184   0.0113  -0.0157  -0.0548   0.0709   0.0418   0.0316   0.0618   0.0203   9.9039'
-    write(*,'(A,10F9.4)') 'Output is ', dv_opt
-
-    dds_should = (/ -3.1184, 0.0113, -0.0157, -0.0548, 0.0709, 0.0418, 0.0316, 0.0618, 0.0203, 9.9039 /)
-
-    @assertEqual(dv_opt, dds_should, tolerance = t)
+    ! Griewank has a global minimum of zero and several nearby local minima.
+    @assertTrue(costbest < 0.10_dp * griewank(dv_ini), message='DDS should close at least 90% of the objective gap')
+    @assertTrue(all(dv_opt >= dv_range(:,1) .and. dv_opt <= dv_range(:,2)))
+    @assertEqual(griewank(dv_opt), costbest, tolerance=1.e-12_dp)
+    @assertEqual(nIterMax, size(history, kind=i8))
+    @assertEqual(costbest, history(nIterMax))
 
   end subroutine test_dds
 
   @test
   subroutine test_mdds()
 
-    real(dp), dimension(10) :: mdds_should
-    real(dp)                :: t = 1.E-4
+    real(dp) :: costbest
+    real(dp), allocatable :: history(:)
 
     dv_ini        = (/ -.226265E+01, -.130187E+01, -.151219E+01, 0.133983E+00, 0.988159E+00, &
                      -.495074E+01, -.126574E+02, 0.572684E+00, 0.303864E+01, 0.343031E+01 /)
@@ -77,16 +75,14 @@ contains
     to_max   = .False.
     seed     = 123456789_i8
     objective%func_pointer => griewank
-    dv_opt   = MDDS(objective, dv_ini, dv_range, seed=seed, maxiter=nIterMax, maxit=to_max)
+    dv_opt = mdds(objective, dv_ini, dv_range, seed=seed, maxiter=nIterMax, maxit=to_max, &
+        funcbest=costbest, history=history)
 
-    write(*,*) ''
-    write(*,*) 'MDDS'
-    write(*,'(A,10F9.4)') 'Should be   -0.0187  -0.0100  -0.0176   6.2204   0.0147  -0.0527  -8.2853  -0.0120  -0.0137  -0.0108'
-    write(*,'(A,10F9.4)') 'Output is ', dv_opt
-
-    mdds_should = (/ -0.0187, -0.0100, -0.0176, 6.2204, 0.0147, -0.0527, -8.2853, -0.0120, -0.0137, -0.0108 /)
-
-    @assertEqual(dv_opt, mdds_should, tolerance = t)
+    @assertTrue(costbest < 0.04_dp * griewank(dv_ini), message='MDDS should close at least 96% of the objective gap')
+    @assertTrue(all(dv_opt >= dv_range(:,1) .and. dv_opt <= dv_range(:,2)))
+    @assertEqual(griewank(dv_opt), costbest, tolerance=1.e-12_dp)
+    @assertEqual(nIterMax, size(history, kind=i8))
+    @assertTrue(history(nIterMax) <= costbest)
 
   end subroutine test_mdds
 

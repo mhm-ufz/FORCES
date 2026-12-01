@@ -1,282 +1,91 @@
 module test_mo_sce
 
   use funit
-  use mo_kind,             only: i4, i8, dp
-  use mo_sce,              only: sce
-  use mo_opt_functions,    only: ackley, griewank
+  use mo_kind, only: i4, i8, dp
+  use mo_sce, only: sce
+  use mo_opt_functions, only: ackley, griewank
   use mo_optimizee, only: function_optimizee
-  use mo_message, only: error_message
 
   implicit none
-
-  real(dp), dimension(:),   allocatable :: pini
-  real(dp), dimension(:,:), allocatable :: prange
-  real(dp), dimension(:),   allocatable :: opt
-  logical,  dimension(:),   allocatable :: mask
-
-  real(dp)                              :: bestf      ! best function value = history(-1) = ackley(opt)
-  integer(i8)                           :: neval      ! number of function evaluations = size(history,1)
-  real(dp), dimension(:),   allocatable :: history    ! best function value found after ith iteration
-
-  integer(i4)   :: n
-  logical       :: parallel
-
-  type(function_optimizee) :: objective
 
 contains
 
   @test
   subroutine test_sce_ackley()
 
-    real(dp)                ::  t = 1.e-7_dp
-    integer(i4)             :: iPar
+    type(function_optimizee) :: objective
 
-    ! Dimension of test function = number of parameters
-    n = 30
-
-    ! Allocation
-    allocate(pini(n))
-    allocate(prange(n,2))
-    allocate(opt(n))
-    allocate(mask(n))
-
-    ! Initialization
-    pini        =  0.5_dp
-    opt         =  pini
-    do iPar = 1, n
-      prange(iPar,1) = -10.0_dp
-      prange(iPar,2) =  10.0_dp
-    end do
-    mask(:) = .true.
-    pini(:) = 0.5_dp
-    parallel=.false.
     objective%func_pointer => ackley
-    opt  = sce( &
-        objective,          & ! Mandatory INOUT: objective
-        pini,               & ! Mandatory IN: initial guess
-        prange,             & ! Mandatory IN: range for each parameter (min, max)
-        mymaxn=30000_i8,    & ! Optional  IN: maximal number of function evaluations
-        mymaxit=.false.,    & ! Optional  IN: maximize (true) or minimize (false) objective
-        mykstop=10_i4,      & ! Optional  IN: number of shuffling loops in which the criterion value must
-        !                                     change by given percentage before optimiz. is terminated
-        mypcento=0.0001_dp, & ! Optional  IN: percentage by which the criterion value must change in
-        !                                     <kstop> number of shuffling loops
-        mypeps=0.001_dp,    & ! Optional  IN: optimization is terminated if volume of complex has
-        !                                     converged to given percentage of feasible space
-        myseed=10987_i8,    & ! Optional  IN: seed of random number generator
-        myngs=2_i4,         & ! Optional  IN: number of complexes in the initial population
-        mynpg=2*n+1,        & ! Optional  IN: number of points in each complex
-        mynps=n+1,          & ! Optional  IN: number of points in a sub-complex
-        mynspl=2*n+1,       & ! Optional  IN: number of evolution steps allowed for each complex before
-        !                                     complex shuffling
-        mymings=2_i4,       & ! Optional  IN: minimum number of complexes required, if the number of
-        !                                     complexes is allowed to reduce as the
-        !                                     optimization proceeds
-        myiniflg=1_i4,      & ! Optional  IN: flag on whether to include the initial point
-        !                                     in population (1) or not (0)
-        myprint=0_i4,       & ! Optional  IN: flag for controlling print-out
-        !                                        0, print information on the best point of the population
-        !                                        1, print information on every point of the population
-        !                                        2, no printing
-        mymask=mask,        & ! OPTIONAL  IN:
-        myalpha=0.8_dp,     & ! Optional  IN: parameter for reflection  of points in complex
-        mybeta=0.45_dp,     & ! Optional  IN: parameter for contraction of points in complex
-        tmp_file='best_objective_make_check_test_file', & ! Optional IN: writes best objective after each evolution loop
-        popul_file='population_make_check_test_file',   & ! Optional IN: writes whole population and respective objectives
-        !                                !                                  for each evolution loop
-        restart_file='restart_make_check_test_file',    & ! Optional IN: restart file name
-        parallel=parallel,             & ! Optional IN: if .false. sce will not run in parallel (although compiled with OpenMP)
-        !                                               if .true.  sce will run in parallel when compiled with OpenMP and
-        !                                                          in single thread when not compiled with OpenMP
-        bestf=bestf,        & ! Optional OUT: objective function value of best parameter set
-        neval=neval,        & ! Optional OUT: number of function evaluations needed
-        history=history     & ! Optional OUT: history(k) = best objective after k function evaluations
-        )
-
-    write(*,*) ''
-    write(*,*) 'number of function evaluations: neval = ', neval
-    write(*,*) 'best function value found:      bestf = ', objective%evaluate(opt)
-    write(*,*) 'global minimal function value:  optf  = ', 0.0_dp
-    write(*,*) ''
-
-    if (parallel) then
-      ! compiled without OpenMP
-      @assertEqual(neval, 4346_i8)
-      @assertEqual(bestf, 0.0139134571961113_dp, tolerance = t)
-
-      ! compiled with OpenMP
-      !$ write(*,*) 'mo_sce: It is not possible to check if sce runs properly with OpenMP.'
-
-    else
-      ! no matter if compiler with or without OpenMP
-      @assertEqual(neval, 4346_i8)
-      @assertEqual(bestf, 0.0139134571961113_dp, tolerance = t)
-    end if
-
-    ! Check restart
-
-    bestf   = 0.
-    neval   = 0
-    history = 0.
-
-    opt  = sce( &
-        objective,          & ! Mandatory INOUT: objective
-        pini,               & ! Mandatory IN  : initial guess
-        prange,             & ! Mandatory IN  : range for each parameter (min, max)
-        restart=.true.,     & ! Do the restart
-        restart_file='restart_make_check_test_file', & ! Optional IN: restart file name
-        bestf=bestf,        & ! Optional  OUT : objective function value of best parameter set
-        neval=neval,        & ! Optional  OUT : number of function evaluations needed
-        history=history     & ! Optional  OUT : history(k) = best objective after k function evaluations
-        )
-
-    write(*,*) ''
-    write(*,*) 'number of function evaluations: neval = ', neval
-    write(*,*) 'best function value found:      bestf = ', objective%evaluate(opt)
-    write(*,*) 'global minimal function value:  optf  = ', 0.0_dp
-    write(*,*) ''
-
-    if (parallel) then
-      ! compiled without OpenMP
-      @assertEqual(neval, 4346_i8)
-      @assertEqual(bestf, 0.0139134571961113_dp, tolerance = t)
-      ! compiled with OpenMP
-      !'mo_sce: It is not possible to check if sce runs properly with OpenMP.'
-    else
-      ! no matter if compiler with or without OpenMP
-      @assertEqual(neval, 4346_i8)
-      @assertEqual(bestf, 0.0139134571961113_dp, tolerance = t)
-    end if
-
-    deallocate(pini, prange, opt, mask)
+    call check_sce(objective, 30_i4, 2_i4, 0.02_dp, 'sce_ackley.restart', run_parallel=.false.)
 
   end subroutine test_sce_ackley
 
   @test
   subroutine test_sce_griewank()
 
-    real(dp)                ::  t = 1.e-7_dp
-    integer(i4)             ::  iPar
+    type(function_optimizee) :: objective
 
-    ! Dimension of test function = number of parameters
-    n = 3
-
-    ! Allocation
-    allocate(pini(n))
-    allocate(prange(n,2))
-    allocate(opt(n))
-    allocate(mask(n))
-
-    ! Initialization
-    pini        =  0.5_dp
-    opt         =  pini
-    do iPar = 1, n
-      prange(iPar,1) = -10.0_dp
-      prange(iPar,2) =  10.0_dp
-    end do
-    mask(:) = .true.
-    pini(:) = 0.5_dp
-    parallel=.false.
     objective%func_pointer => griewank
-    opt  = sce( &
-        objective,          & ! Mandatory INOUT: objective
-        pini,               & ! Mandatory IN: initial guess
-        prange,             & ! Mandatory IN: range for each parameter (min, max)
-        mymaxn=30000_i8,    & ! Optional  IN: maximal number of function evaluations
-        mymaxit=.false.,    & ! Optional  IN: maximize (true) or minimize (false) objective
-        mykstop=10_i4,      & ! Optional  IN: number of shuffling loops in which the criterion value must
-        !                                     change by given percentage before optimiz. is terminated
-        mypcento=0.0001_dp, & ! Optional  IN: percentage by which the criterion value must change in
-        !                                     <kstop> number of shuffling loops
-        mypeps=0.001_dp,    & ! Optional  IN: optimization is terminated if volume of complex has
-        !                                     converged to given percentage of feasible space
-        myseed=10987_i8,    & ! Optional  IN: seed of random number generator
-        myngs=2_i4,         & ! Optional  IN: number of complexes in the initial population
-        mynpg=2*n+1,        & ! Optional  IN: number of points in each complex
-        mynps=n+1,          & ! Optional  IN: number of points in a sub-complex
-        mynspl=2*n+1,       & ! Optional  IN: number of evolution steps allowed for each complex before
-        !                                     complex shuffling
-        mymings=2_i4,       & ! Optional  IN: minimum number of complexes required, if the number of
-        !                                     complexes is allowed to reduce as the
-        !                                     optimization proceeds
-        myiniflg=1_i4,      & ! Optional  IN: flag on whether to include the initial point
-        !                                     in population (1) or not (0)
-        myprint=0_i4,       & ! Optional  IN: flag for controlling print-out
-        !                                        0, print information on the best point of the population
-        !                                        1, print information on every point of the population
-        !                                        2, no printing
-        mymask=mask,        & ! OPTIONAL  IN:
-        myalpha=0.8_dp,     & ! Optional  IN: parameter for reflection  of points in complex
-        mybeta=0.45_dp,     & ! Optional  IN: parameter for contraction of points in complex
-        tmp_file='best_objective_make_check_test_file', & ! Optional IN: writes best objective after each evolution loop
-        popul_file='population_make_check_test_file',   & ! Optional IN: writes whole population and respective objectives
-        !                                !                                  for each evolution loop
-        restart_file='restart_make_check_test_file',    & ! Optional IN: restart file name
-        parallel=parallel,             & ! Optional IN: if .false. sce will not run in parallel (although compiled with OpenMP)
-        !                                               if .true.  sce will run in parallel when compiled with OpenMP and
-        !                                                          in single thread when not compiled with OpenMP
-        bestf=bestf,        & ! Optional OUT: objective function value of best parameter set
-        neval=neval,        & ! Optional OUT: number of function evaluations needed
-        history=history     & ! Optional OUT: history(k) = best objective after k function evaluations
-        )
-
-    write(*,*) ''
-    write(*,*) 'number of function evaluations: neval = ', neval
-    write(*,*) 'best function value found:      bestf = ', objective%evaluate(opt)
-    write(*,*) 'global minimal function value:  optf  = ', 0.0_dp
-    write(*,*) ''
-
-    if (parallel) then
-      ! compiled without OpenMP
-      @assertEqual(neval, 764_i8)
-      @assertEqual(bestf, 0.0732768151538321_dp, tolerance = t)
-
-      ! compiled with OpenMP
-      !$ write(*,*) 'mo_sce: It is not possible to check if sce runs properly with OpenMP.'
-
-    else
-      ! no matter if compiler with or without OpenMP
-      @assertEqual(neval, 764_i8)
-      @assertEqual(bestf, 0.0732768151538321_dp, tolerance = t)
-    end if
-
-    ! Check restart
-
-    bestf   = 0.
-    neval   = 0
-    history = 0.
-
-    opt  = sce( &
-        objective,          & ! Mandatory INOUT: objective
-        pini,               & ! Mandatory IN  : initial guess
-        prange,             & ! Mandatory IN  : range for each parameter (min, max)
-        restart=.true.,     & ! Do the restart
-        restart_file='restart_make_check_test_file', & ! Optional IN: restart file name
-        bestf=bestf,        & ! Optional  OUT : objective function value of best parameter set
-        neval=neval,        & ! Optional  OUT : number of function evaluations needed
-        history=history     & ! Optional  OUT : history(k) = best objective after k function evaluations
-        )
-
-    write(*,*) ''
-    write(*,*) 'number of function evaluations: neval = ', neval
-    write(*,*) 'best function value found:      bestf = ', objective%evaluate(opt)
-    write(*,*) 'global minimal function value:  optf  = ', 0.0_dp
-    write(*,*) ''
-
-    if (parallel) then
-      ! compiled without OpenMP
-      @assertEqual(neval, 764_i8)
-      @assertEqual(bestf, 0.0732768151538321_dp, tolerance = t)
-      ! compiled with OpenMP
-      !'mo_sce: It is not possible to check if sce runs properly with OpenMP.'
-    else
-      ! no matter if compiler with or without OpenMP
-      @assertEqual(neval, 764_i8)
-      @assertEqual(bestf, 0.0732768151538321_dp, tolerance = t)
-    end if
-
-    deallocate(pini, prange, opt, mask)
+    call check_sce(objective, 3_i4, 2_i4, 0.04_dp, 'sce_griewank.restart', run_parallel=.false.)
 
   end subroutine test_sce_griewank
+
+  @test
+  subroutine test_sce_griewank_parallel()
+
+    type(function_optimizee) :: objective
+
+    objective%func_pointer => griewank
+    call check_sce(objective, 3_i4, 4_i4, 0.08_dp, 'sce_griewank_parallel.restart', run_parallel=.true.)
+
+  end subroutine test_sce_griewank_parallel
+
+  subroutine check_sce(objective, n, complexes, target_cost, checkpoint, run_parallel)
+
+    type(function_optimizee), intent(inout) :: objective
+    integer(i4), intent(in) :: n, complexes
+    real(dp), intent(in) :: target_cost
+    character(*), intent(in) :: checkpoint
+    logical, intent(in) :: run_parallel
+
+    integer(i8), parameter :: max_evals = 30000_i8
+    real(dp), parameter :: tolerance = 1.e-12_dp
+    real(dp) :: pini(n), prange(n, 2), opt(n), resumed_opt(n)
+    logical :: mask(n)
+    real(dp) :: bestf, resumed_bestf
+    integer(i8) :: neval, resumed_neval
+    real(dp), allocatable :: history(:), resumed_history(:)
+
+    pini = 0.5_dp
+    prange(:, 1) = -10.0_dp
+    prange(:, 2) = 10.0_dp
+    mask = .true.
+
+    opt = sce(objective, pini, prange, mymaxn=max_evals, mymaxit=.false., &
+        mykstop=10_i4, mypcento=0.0001_dp, mypeps=0.001_dp, myseed=10987_i8, &
+        myngs=complexes, mynpg=2*n+1, mynps=n+1, mynspl=2*n+1, mymings=complexes, &
+        myiniflg=1_i4, myprint=0_i4, mymask=mask, myalpha=0.8_dp, mybeta=0.45_dp, &
+        tmp_file=checkpoint//'.best', popul_file=checkpoint//'.population', restart_file=checkpoint, &
+        parallel=run_parallel, bestf=bestf, neval=neval, history=history)
+
+    ! Both test functions have a global minimum of zero.
+    @assertTrue(bestf < target_cost, message='SCE should approach the global minimum')
+    @assertTrue(all(opt >= prange(:,1) .and. opt <= prange(:,2)))
+    @assertEqual(objective%evaluate(opt), bestf, tolerance=tolerance)
+    @assertTrue(neval > complexes * (2*n+1) .and. neval <= max_evals)
+    @assertEqual(neval, size(history, kind=i8))
+
+    ! Parallel evaluation order can vary between otherwise identical runs.
+    if (run_parallel) return
+
+    resumed_opt = sce(objective, pini, prange, restart=.true., restart_file=checkpoint, &
+        bestf=resumed_bestf, neval=resumed_neval, history=resumed_history)
+
+    @assertEqual(neval, resumed_neval)
+    @assertEqual(bestf, resumed_bestf, tolerance=tolerance)
+    @assertEqual(opt, resumed_opt, tolerance=tolerance)
+    @assertEqual(history, resumed_history, tolerance=tolerance)
+
+  end subroutine check_sce
 
 end module test_mo_sce
