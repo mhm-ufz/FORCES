@@ -335,11 +335,12 @@ preserving Fortran filename case. The commands stage HTML, LCOV, and Cobertura X
 under `coverage/`; open `coverage/index.html` for the HTML report.
 
 GitLab's `coverage` job uses `chs-fortran-conda/0.6.0` and exposes the HTML report as
-a CI artifact. Its Cobertura XML supplies merge-request diff annotations. The
-`conditional_coverage` job repeats coverage with NetCDF and optimization disabled,
-using a separate build directory and artifact archive. Only the full-feature job
-supplies diff annotations. Coverage is not copied to GitLab Pages; artifact expiry
-uses the GitLab instance default and the project's latest-successful-artifact policy.
+a CI artifact. It supplies the pipeline's coverage percentage and uses Cobertura
+XML for merge-request diff annotations.
+The `conditional_coverage` job repeats coverage with NetCDF and optimization
+disabled, using a separate build directory and artifact archive. Coverage stays
+in the CI artifacts. Artifact expiry uses the GitLab instance default and the
+project's latest-successful-artifact policy.
 
 To check the reduced-feature configuration locally:
 
