@@ -118,62 +118,89 @@ module mo_netcdf
     procedure, public :: hasAttribute !< object has attribute
     procedure, public :: renameAttribute !< rename attribute
     procedure, private :: getAttributableIds
+    !> \brief List up to 100 attributes of this group or variable in NetCDF order.
     procedure, public :: getAttributeNames
     procedure, public :: getAttributeDtype !< get attribute data type
     procedure, public :: getAttributeLength !< get attribute length
 
     procedure, private :: setAttribute_0d_sp
-    generic, public :: setAttribute => setAttribute_0d_sp !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_0d_sp
     procedure, private :: getAttribute_0d_sp
-    generic, public :: getAttribute => getAttribute_0d_sp !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_0d_sp
     procedure, private :: setAttribute_1d_sp
-    generic, public :: setAttribute => setAttribute_1d_sp !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_1d_sp
     procedure, private :: getAttribute_1d_sp
-    generic, public :: getAttribute => getAttribute_1d_sp !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_1d_sp
     procedure, private :: setAttribute_0d_dp
-    generic, public :: setAttribute => setAttribute_0d_dp !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_0d_dp
     procedure, private :: getAttribute_0d_dp
-    generic, public :: getAttribute => getAttribute_0d_dp !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_0d_dp
     procedure, private :: setAttribute_1d_dp
-    generic, public :: setAttribute => setAttribute_1d_dp !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_1d_dp
     procedure, private :: getAttribute_1d_dp
-    generic, public :: getAttribute => getAttribute_1d_dp !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_1d_dp
     procedure, private :: setAttribute_0d_i1
-    generic, public :: setAttribute => setAttribute_0d_i1 !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_0d_i1
     procedure, private :: getAttribute_0d_i1
-    generic, public :: getAttribute => getAttribute_0d_i1 !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_0d_i1
     procedure, private :: setAttribute_1d_i1
-    generic, public :: setAttribute => setAttribute_1d_i1 !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_1d_i1
     procedure, private :: getAttribute_1d_i1
-    generic, public :: getAttribute => getAttribute_1d_i1 !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_1d_i1
     procedure, private :: setAttribute_0d_i2
-    generic, public :: setAttribute => setAttribute_0d_i2 !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_0d_i2
     procedure, private :: getAttribute_0d_i2
-    generic, public :: getAttribute => getAttribute_0d_i2 !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_0d_i2
     procedure, private :: setAttribute_1d_i2
-    generic, public :: setAttribute => setAttribute_1d_i2 !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_1d_i2
     procedure, private :: getAttribute_1d_i2
-    generic, public :: getAttribute => getAttribute_1d_i2 !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_1d_i2
     procedure, private :: setAttribute_0d_i4
-    generic, public :: setAttribute => setAttribute_0d_i4 !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_0d_i4
     procedure, private :: getAttribute_0d_i4
-    generic, public :: getAttribute => getAttribute_0d_i4 !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_0d_i4
     procedure, private :: setAttribute_1d_i4
-    generic, public :: setAttribute => setAttribute_1d_i4 !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_1d_i4
     procedure, private :: getAttribute_1d_i4
-    generic, public :: getAttribute => getAttribute_1d_i4 !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_1d_i4
     procedure, private :: setAttribute_0d_i8
-    generic, public :: setAttribute => setAttribute_0d_i8 !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_0d_i8
     procedure, private :: getAttribute_0d_i8
-    generic, public :: getAttribute => getAttribute_0d_i8 !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_0d_i8
     procedure, private :: setAttribute_1d_i8
-    generic, public :: setAttribute => setAttribute_1d_i8 !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_1d_i8
     procedure, private :: getAttribute_1d_i8
-    generic, public :: getAttribute => getAttribute_1d_i8 !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_1d_i8
     procedure, private :: setAttribute_0d_char
-    generic, public :: setAttribute => setAttribute_0d_char !< set attribute
+    !> \brief Write a named scalar or array attribute.
+    generic, public :: setAttribute => setAttribute_0d_char
     procedure, private :: getAttribute_0d_char
-    generic, public :: getAttribute => getAttribute_0d_char !< get attribute
+    !> \brief Read a named attribute into the requested kind and rank.
+    generic, public :: getAttribute => getAttribute_0d_char
 
   end type NcAttributable
 
@@ -197,9 +224,10 @@ module mo_netcdf
     procedure, public :: getName => getGroupName !< get name
     procedure, public :: getGroup => getGroupByName !< get group by name
     procedure, public :: getVariable => getVariableByName !< get variable by name
+    !> \brief Return a dimension by name or numeric ID.
     generic, public :: getDimension => &
             getDimensionById, &
-            getDimensionByName !< get dimension
+            getDimensionByName
 
     ! checker
     procedure, public :: hasVariable !< has variable
@@ -218,13 +246,15 @@ module mo_netcdf
     procedure, private :: setVariableWithNames
     procedure, private :: setVariableWithIds
 
+    !> \brief Define a variable using dimension names, dimension objects, or numeric IDs.
     generic, public :: setVariable => &
             setVariableWithNames, &
             setVariableWithTypes, &
-            setVariableWithIds !< set variable
+            setVariableWithIds
 
   end type NcGroup
 
+  !> \brief Create a group handle for an existing NetCDF group ID.
   interface NcGroup
     procedure newNcGroup
   end interface NcGroup
@@ -245,6 +275,7 @@ module mo_netcdf
 
   end type NcDataset
 
+  !> \brief Open or create a NetCDF dataset using the requested file mode.
   interface NcDataset
     procedure newNcDataset
   end interface NcDataset
@@ -264,6 +295,7 @@ module mo_netcdf
     procedure, public :: isUnlimited => isUnlimitedDimension !< is unlimited
   end type NcDimension
 
+  !> \brief Create a dimension handle given its ID and parent group.
   interface NcDimension
     procedure newNcDimension
   end interface NcDimension
@@ -281,546 +313,823 @@ module mo_netcdf
     procedure, private :: getSlicingShape
     procedure, private :: getSlicingShape64
 
+    !> \name Data, slicing, and fill values
+    !! @{
+
     procedure, private :: setData_0d_sp
-    generic, public :: setData => setData_0d_sp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_0d_sp
     procedure, private :: getData_0d_sp
-    generic, public :: getData => getData_0d_sp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_0d_sp
     procedure, private :: readInto_0d_sp
-    generic, public :: readInto => readInto_0d_sp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_0d_sp
     procedure, private :: setData64_0d_sp
-    generic, public :: setData64 => setData64_0d_sp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_0d_sp
     procedure, private :: getData64_0d_sp
-    generic, public :: getData64 => getData64_0d_sp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_0d_sp
     procedure, private :: readInto64_0d_sp
-    generic, public :: readInto64 => readInto64_0d_sp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_0d_sp
     procedure, private :: setData_1d_sp
-    generic, public :: setData => setData_1d_sp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_1d_sp
     procedure, private :: getData_1d_sp
-    generic, public :: getData => getData_1d_sp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_1d_sp
     procedure, private :: readInto_1d_sp
-    generic, public :: readInto => readInto_1d_sp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_1d_sp
     procedure, private :: setData64_1d_sp
-    generic, public :: setData64 => setData64_1d_sp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_1d_sp
     procedure, private :: getData64_1d_sp
-    generic, public :: getData64 => getData64_1d_sp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_1d_sp
     procedure, private :: readInto64_1d_sp
-    generic, public :: readInto64 => readInto64_1d_sp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_1d_sp
     procedure, private :: setData_2d_sp
-    generic, public :: setData => setData_2d_sp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_2d_sp
     procedure, private :: getData_2d_sp
-    generic, public :: getData => getData_2d_sp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_2d_sp
     procedure, private :: readInto_2d_sp
-    generic, public :: readInto => readInto_2d_sp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_2d_sp
     procedure, private :: setData64_2d_sp
-    generic, public :: setData64 => setData64_2d_sp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_2d_sp
     procedure, private :: getData64_2d_sp
-    generic, public :: getData64 => getData64_2d_sp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_2d_sp
     procedure, private :: readInto64_2d_sp
-    generic, public :: readInto64 => readInto64_2d_sp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_2d_sp
     procedure, private :: setData_3d_sp
-    generic, public :: setData => setData_3d_sp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_3d_sp
     procedure, private :: getData_3d_sp
-    generic, public :: getData => getData_3d_sp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_3d_sp
     procedure, private :: readInto_3d_sp
-    generic, public :: readInto => readInto_3d_sp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_3d_sp
     procedure, private :: setData64_3d_sp
-    generic, public :: setData64 => setData64_3d_sp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_3d_sp
     procedure, private :: getData64_3d_sp
-    generic, public :: getData64 => getData64_3d_sp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_3d_sp
     procedure, private :: readInto64_3d_sp
-    generic, public :: readInto64 => readInto64_3d_sp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_3d_sp
     procedure, private :: setData_4d_sp
-    generic, public :: setData => setData_4d_sp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_4d_sp
     procedure, private :: getData_4d_sp
-    generic, public :: getData => getData_4d_sp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_4d_sp
     procedure, private :: readInto_4d_sp
-    generic, public :: readInto => readInto_4d_sp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_4d_sp
     procedure, private :: setData64_4d_sp
-    generic, public :: setData64 => setData64_4d_sp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_4d_sp
     procedure, private :: getData64_4d_sp
-    generic, public :: getData64 => getData64_4d_sp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_4d_sp
     procedure, private :: readInto64_4d_sp
-    generic, public :: readInto64 => readInto64_4d_sp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_4d_sp
     procedure, private :: setData_5d_sp
-    generic, public :: setData => setData_5d_sp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_5d_sp
     procedure, private :: getData_5d_sp
-    generic, public :: getData => getData_5d_sp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_5d_sp
     procedure, private :: readInto_5d_sp
-    generic, public :: readInto => readInto_5d_sp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_5d_sp
     procedure, private :: setData64_5d_sp
-    generic, public :: setData64 => setData64_5d_sp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_5d_sp
     procedure, private :: getData64_5d_sp
-    generic, public :: getData64 => getData64_5d_sp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_5d_sp
     procedure, private :: readInto64_5d_sp
-    generic, public :: readInto64 => readInto64_5d_sp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_5d_sp
     procedure, private :: setData_6d_sp
-    generic, public :: setData => setData_6d_sp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_6d_sp
     procedure, private :: getData_6d_sp
-    generic, public :: getData => getData_6d_sp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_6d_sp
     procedure, private :: readInto_6d_sp
-    generic, public :: readInto => readInto_6d_sp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_6d_sp
     procedure, private :: setData64_6d_sp
-    generic, public :: setData64 => setData64_6d_sp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_6d_sp
     procedure, private :: getData64_6d_sp
-    generic, public :: getData64 => getData64_6d_sp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_6d_sp
     procedure, private :: readInto64_6d_sp
-    generic, public :: readInto64 => readInto64_6d_sp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_6d_sp
     procedure, private :: getCFAttributes_sp
-    generic, public :: getCFAttributes => getCFAttributes_sp !< get CF attributes
+    !> \brief Read CF validity limits and fill or missing values for the requested kind.
+    generic, public :: getCFAttributes => getCFAttributes_sp
     procedure, private :: setVariableFillValue_sp
-    generic, public :: setFillValue => setVariableFillValue_sp !< set fill value
+    !> \brief Set the fill value when the variable has no explicit fill value.
+    generic, public :: setFillValue => setVariableFillValue_sp
     procedure, private :: getVariableFillValue_sp
-    generic, public :: getFillValue => getVariableFillValue_sp !< get fill value
+    !> \brief Read the fill value for the requested kind.
+    generic, public :: getFillValue => getVariableFillValue_sp
     procedure, private :: setData_0d_dp
-    generic, public :: setData => setData_0d_dp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_0d_dp
     procedure, private :: getData_0d_dp
-    generic, public :: getData => getData_0d_dp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_0d_dp
     procedure, private :: readInto_0d_dp
-    generic, public :: readInto => readInto_0d_dp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_0d_dp
     procedure, private :: setData64_0d_dp
-    generic, public :: setData64 => setData64_0d_dp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_0d_dp
     procedure, private :: getData64_0d_dp
-    generic, public :: getData64 => getData64_0d_dp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_0d_dp
     procedure, private :: readInto64_0d_dp
-    generic, public :: readInto64 => readInto64_0d_dp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_0d_dp
     procedure, private :: setData_1d_dp
-    generic, public :: setData => setData_1d_dp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_1d_dp
     procedure, private :: getData_1d_dp
-    generic, public :: getData => getData_1d_dp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_1d_dp
     procedure, private :: readInto_1d_dp
-    generic, public :: readInto => readInto_1d_dp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_1d_dp
     procedure, private :: setData64_1d_dp
-    generic, public :: setData64 => setData64_1d_dp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_1d_dp
     procedure, private :: getData64_1d_dp
-    generic, public :: getData64 => getData64_1d_dp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_1d_dp
     procedure, private :: readInto64_1d_dp
-    generic, public :: readInto64 => readInto64_1d_dp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_1d_dp
     procedure, private :: setData_2d_dp
-    generic, public :: setData => setData_2d_dp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_2d_dp
     procedure, private :: getData_2d_dp
-    generic, public :: getData => getData_2d_dp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_2d_dp
     procedure, private :: readInto_2d_dp
-    generic, public :: readInto => readInto_2d_dp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_2d_dp
     procedure, private :: setData64_2d_dp
-    generic, public :: setData64 => setData64_2d_dp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_2d_dp
     procedure, private :: getData64_2d_dp
-    generic, public :: getData64 => getData64_2d_dp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_2d_dp
     procedure, private :: readInto64_2d_dp
-    generic, public :: readInto64 => readInto64_2d_dp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_2d_dp
     procedure, private :: setData_3d_dp
-    generic, public :: setData => setData_3d_dp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_3d_dp
     procedure, private :: getData_3d_dp
-    generic, public :: getData => getData_3d_dp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_3d_dp
     procedure, private :: readInto_3d_dp
-    generic, public :: readInto => readInto_3d_dp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_3d_dp
     procedure, private :: setData64_3d_dp
-    generic, public :: setData64 => setData64_3d_dp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_3d_dp
     procedure, private :: getData64_3d_dp
-    generic, public :: getData64 => getData64_3d_dp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_3d_dp
     procedure, private :: readInto64_3d_dp
-    generic, public :: readInto64 => readInto64_3d_dp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_3d_dp
     procedure, private :: setData_4d_dp
-    generic, public :: setData => setData_4d_dp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_4d_dp
     procedure, private :: getData_4d_dp
-    generic, public :: getData => getData_4d_dp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_4d_dp
     procedure, private :: readInto_4d_dp
-    generic, public :: readInto => readInto_4d_dp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_4d_dp
     procedure, private :: setData64_4d_dp
-    generic, public :: setData64 => setData64_4d_dp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_4d_dp
     procedure, private :: getData64_4d_dp
-    generic, public :: getData64 => getData64_4d_dp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_4d_dp
     procedure, private :: readInto64_4d_dp
-    generic, public :: readInto64 => readInto64_4d_dp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_4d_dp
     procedure, private :: setData_5d_dp
-    generic, public :: setData => setData_5d_dp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_5d_dp
     procedure, private :: getData_5d_dp
-    generic, public :: getData => getData_5d_dp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_5d_dp
     procedure, private :: readInto_5d_dp
-    generic, public :: readInto => readInto_5d_dp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_5d_dp
     procedure, private :: setData64_5d_dp
-    generic, public :: setData64 => setData64_5d_dp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_5d_dp
     procedure, private :: getData64_5d_dp
-    generic, public :: getData64 => getData64_5d_dp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_5d_dp
     procedure, private :: readInto64_5d_dp
-    generic, public :: readInto64 => readInto64_5d_dp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_5d_dp
     procedure, private :: setData_6d_dp
-    generic, public :: setData => setData_6d_dp !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_6d_dp
     procedure, private :: getData_6d_dp
-    generic, public :: getData => getData_6d_dp !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_6d_dp
     procedure, private :: readInto_6d_dp
-    generic, public :: readInto => readInto_6d_dp !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_6d_dp
     procedure, private :: setData64_6d_dp
-    generic, public :: setData64 => setData64_6d_dp !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_6d_dp
     procedure, private :: getData64_6d_dp
-    generic, public :: getData64 => getData64_6d_dp !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_6d_dp
     procedure, private :: readInto64_6d_dp
-    generic, public :: readInto64 => readInto64_6d_dp !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_6d_dp
     procedure, private :: getCFAttributes_dp
-    generic, public :: getCFAttributes => getCFAttributes_dp !< get CF attributes
+    !> \brief Read CF validity limits and fill or missing values for the requested kind.
+    generic, public :: getCFAttributes => getCFAttributes_dp
     procedure, private :: setVariableFillValue_dp
-    generic, public :: setFillValue => setVariableFillValue_dp !< set fill value
+    !> \brief Set the fill value when the variable has no explicit fill value.
+    generic, public :: setFillValue => setVariableFillValue_dp
     procedure, private :: getVariableFillValue_dp
-    generic, public :: getFillValue => getVariableFillValue_dp !< get fill value
+    !> \brief Read the fill value for the requested kind.
+    generic, public :: getFillValue => getVariableFillValue_dp
     procedure, private :: setData_0d_i1
-    generic, public :: setData => setData_0d_i1 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_0d_i1
     procedure, private :: getData_0d_i1
-    generic, public :: getData => getData_0d_i1 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_0d_i1
     procedure, private :: readInto_0d_i1
-    generic, public :: readInto => readInto_0d_i1 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_0d_i1
     procedure, private :: setData64_0d_i1
-    generic, public :: setData64 => setData64_0d_i1 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_0d_i1
     procedure, private :: getData64_0d_i1
-    generic, public :: getData64 => getData64_0d_i1 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_0d_i1
     procedure, private :: readInto64_0d_i1
-    generic, public :: readInto64 => readInto64_0d_i1 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_0d_i1
     procedure, private :: setData_1d_i1
-    generic, public :: setData => setData_1d_i1 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_1d_i1
     procedure, private :: getData_1d_i1
-    generic, public :: getData => getData_1d_i1 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_1d_i1
     procedure, private :: readInto_1d_i1
-    generic, public :: readInto => readInto_1d_i1 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_1d_i1
     procedure, private :: setData64_1d_i1
-    generic, public :: setData64 => setData64_1d_i1 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_1d_i1
     procedure, private :: getData64_1d_i1
-    generic, public :: getData64 => getData64_1d_i1 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_1d_i1
     procedure, private :: readInto64_1d_i1
-    generic, public :: readInto64 => readInto64_1d_i1 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_1d_i1
     procedure, private :: setData_2d_i1
-    generic, public :: setData => setData_2d_i1 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_2d_i1
     procedure, private :: getData_2d_i1
-    generic, public :: getData => getData_2d_i1 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_2d_i1
     procedure, private :: readInto_2d_i1
-    generic, public :: readInto => readInto_2d_i1 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_2d_i1
     procedure, private :: setData64_2d_i1
-    generic, public :: setData64 => setData64_2d_i1 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_2d_i1
     procedure, private :: getData64_2d_i1
-    generic, public :: getData64 => getData64_2d_i1 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_2d_i1
     procedure, private :: readInto64_2d_i1
-    generic, public :: readInto64 => readInto64_2d_i1 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_2d_i1
     procedure, private :: setData_3d_i1
-    generic, public :: setData => setData_3d_i1 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_3d_i1
     procedure, private :: getData_3d_i1
-    generic, public :: getData => getData_3d_i1 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_3d_i1
     procedure, private :: readInto_3d_i1
-    generic, public :: readInto => readInto_3d_i1 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_3d_i1
     procedure, private :: setData64_3d_i1
-    generic, public :: setData64 => setData64_3d_i1 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_3d_i1
     procedure, private :: getData64_3d_i1
-    generic, public :: getData64 => getData64_3d_i1 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_3d_i1
     procedure, private :: readInto64_3d_i1
-    generic, public :: readInto64 => readInto64_3d_i1 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_3d_i1
     procedure, private :: setData_4d_i1
-    generic, public :: setData => setData_4d_i1 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_4d_i1
     procedure, private :: getData_4d_i1
-    generic, public :: getData => getData_4d_i1 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_4d_i1
     procedure, private :: readInto_4d_i1
-    generic, public :: readInto => readInto_4d_i1 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_4d_i1
     procedure, private :: setData64_4d_i1
-    generic, public :: setData64 => setData64_4d_i1 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_4d_i1
     procedure, private :: getData64_4d_i1
-    generic, public :: getData64 => getData64_4d_i1 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_4d_i1
     procedure, private :: readInto64_4d_i1
-    generic, public :: readInto64 => readInto64_4d_i1 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_4d_i1
     procedure, private :: setData_5d_i1
-    generic, public :: setData => setData_5d_i1 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_5d_i1
     procedure, private :: getData_5d_i1
-    generic, public :: getData => getData_5d_i1 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_5d_i1
     procedure, private :: readInto_5d_i1
-    generic, public :: readInto => readInto_5d_i1 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_5d_i1
     procedure, private :: setData64_5d_i1
-    generic, public :: setData64 => setData64_5d_i1 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_5d_i1
     procedure, private :: getData64_5d_i1
-    generic, public :: getData64 => getData64_5d_i1 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_5d_i1
     procedure, private :: readInto64_5d_i1
-    generic, public :: readInto64 => readInto64_5d_i1 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_5d_i1
     procedure, private :: setData_6d_i1
-    generic, public :: setData => setData_6d_i1 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_6d_i1
     procedure, private :: getData_6d_i1
-    generic, public :: getData => getData_6d_i1 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_6d_i1
     procedure, private :: readInto_6d_i1
-    generic, public :: readInto => readInto_6d_i1 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_6d_i1
     procedure, private :: setData64_6d_i1
-    generic, public :: setData64 => setData64_6d_i1 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_6d_i1
     procedure, private :: getData64_6d_i1
-    generic, public :: getData64 => getData64_6d_i1 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_6d_i1
     procedure, private :: readInto64_6d_i1
-    generic, public :: readInto64 => readInto64_6d_i1 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_6d_i1
     procedure, private :: getCFAttributes_i1
-    generic, public :: getCFAttributes => getCFAttributes_i1 !< get CF attributes
+    !> \brief Read CF validity limits and fill or missing values for the requested kind.
+    generic, public :: getCFAttributes => getCFAttributes_i1
     procedure, private :: setVariableFillValue_i1
-    generic, public :: setFillValue => setVariableFillValue_i1 !< set fill value
+    !> \brief Set the fill value when the variable has no explicit fill value.
+    generic, public :: setFillValue => setVariableFillValue_i1
     procedure, private :: getVariableFillValue_i1
-    generic, public :: getFillValue => getVariableFillValue_i1 !< get fill value
+    !> \brief Read the fill value for the requested kind.
+    generic, public :: getFillValue => getVariableFillValue_i1
     procedure, private :: setData_0d_i2
-    generic, public :: setData => setData_0d_i2 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_0d_i2
     procedure, private :: getData_0d_i2
-    generic, public :: getData => getData_0d_i2 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_0d_i2
     procedure, private :: readInto_0d_i2
-    generic, public :: readInto => readInto_0d_i2 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_0d_i2
     procedure, private :: setData64_0d_i2
-    generic, public :: setData64 => setData64_0d_i2 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_0d_i2
     procedure, private :: getData64_0d_i2
-    generic, public :: getData64 => getData64_0d_i2 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_0d_i2
     procedure, private :: readInto64_0d_i2
-    generic, public :: readInto64 => readInto64_0d_i2 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_0d_i2
     procedure, private :: setData_1d_i2
-    generic, public :: setData => setData_1d_i2 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_1d_i2
     procedure, private :: getData_1d_i2
-    generic, public :: getData => getData_1d_i2 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_1d_i2
     procedure, private :: readInto_1d_i2
-    generic, public :: readInto => readInto_1d_i2 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_1d_i2
     procedure, private :: setData64_1d_i2
-    generic, public :: setData64 => setData64_1d_i2 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_1d_i2
     procedure, private :: getData64_1d_i2
-    generic, public :: getData64 => getData64_1d_i2 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_1d_i2
     procedure, private :: readInto64_1d_i2
-    generic, public :: readInto64 => readInto64_1d_i2 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_1d_i2
     procedure, private :: setData_2d_i2
-    generic, public :: setData => setData_2d_i2 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_2d_i2
     procedure, private :: getData_2d_i2
-    generic, public :: getData => getData_2d_i2 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_2d_i2
     procedure, private :: readInto_2d_i2
-    generic, public :: readInto => readInto_2d_i2 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_2d_i2
     procedure, private :: setData64_2d_i2
-    generic, public :: setData64 => setData64_2d_i2 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_2d_i2
     procedure, private :: getData64_2d_i2
-    generic, public :: getData64 => getData64_2d_i2 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_2d_i2
     procedure, private :: readInto64_2d_i2
-    generic, public :: readInto64 => readInto64_2d_i2 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_2d_i2
     procedure, private :: setData_3d_i2
-    generic, public :: setData => setData_3d_i2 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_3d_i2
     procedure, private :: getData_3d_i2
-    generic, public :: getData => getData_3d_i2 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_3d_i2
     procedure, private :: readInto_3d_i2
-    generic, public :: readInto => readInto_3d_i2 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_3d_i2
     procedure, private :: setData64_3d_i2
-    generic, public :: setData64 => setData64_3d_i2 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_3d_i2
     procedure, private :: getData64_3d_i2
-    generic, public :: getData64 => getData64_3d_i2 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_3d_i2
     procedure, private :: readInto64_3d_i2
-    generic, public :: readInto64 => readInto64_3d_i2 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_3d_i2
     procedure, private :: setData_4d_i2
-    generic, public :: setData => setData_4d_i2 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_4d_i2
     procedure, private :: getData_4d_i2
-    generic, public :: getData => getData_4d_i2 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_4d_i2
     procedure, private :: readInto_4d_i2
-    generic, public :: readInto => readInto_4d_i2 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_4d_i2
     procedure, private :: setData64_4d_i2
-    generic, public :: setData64 => setData64_4d_i2 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_4d_i2
     procedure, private :: getData64_4d_i2
-    generic, public :: getData64 => getData64_4d_i2 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_4d_i2
     procedure, private :: readInto64_4d_i2
-    generic, public :: readInto64 => readInto64_4d_i2 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_4d_i2
     procedure, private :: setData_5d_i2
-    generic, public :: setData => setData_5d_i2 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_5d_i2
     procedure, private :: getData_5d_i2
-    generic, public :: getData => getData_5d_i2 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_5d_i2
     procedure, private :: readInto_5d_i2
-    generic, public :: readInto => readInto_5d_i2 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_5d_i2
     procedure, private :: setData64_5d_i2
-    generic, public :: setData64 => setData64_5d_i2 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_5d_i2
     procedure, private :: getData64_5d_i2
-    generic, public :: getData64 => getData64_5d_i2 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_5d_i2
     procedure, private :: readInto64_5d_i2
-    generic, public :: readInto64 => readInto64_5d_i2 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_5d_i2
     procedure, private :: setData_6d_i2
-    generic, public :: setData => setData_6d_i2 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_6d_i2
     procedure, private :: getData_6d_i2
-    generic, public :: getData => getData_6d_i2 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_6d_i2
     procedure, private :: readInto_6d_i2
-    generic, public :: readInto => readInto_6d_i2 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_6d_i2
     procedure, private :: setData64_6d_i2
-    generic, public :: setData64 => setData64_6d_i2 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_6d_i2
     procedure, private :: getData64_6d_i2
-    generic, public :: getData64 => getData64_6d_i2 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_6d_i2
     procedure, private :: readInto64_6d_i2
-    generic, public :: readInto64 => readInto64_6d_i2 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_6d_i2
     procedure, private :: getCFAttributes_i2
-    generic, public :: getCFAttributes => getCFAttributes_i2 !< get CF attributes
+    !> \brief Read CF validity limits and fill or missing values for the requested kind.
+    generic, public :: getCFAttributes => getCFAttributes_i2
     procedure, private :: setVariableFillValue_i2
-    generic, public :: setFillValue => setVariableFillValue_i2 !< set fill value
+    !> \brief Set the fill value when the variable has no explicit fill value.
+    generic, public :: setFillValue => setVariableFillValue_i2
     procedure, private :: getVariableFillValue_i2
-    generic, public :: getFillValue => getVariableFillValue_i2 !< get fill value
+    !> \brief Read the fill value for the requested kind.
+    generic, public :: getFillValue => getVariableFillValue_i2
     procedure, private :: setData_0d_i4
-    generic, public :: setData => setData_0d_i4 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_0d_i4
     procedure, private :: getData_0d_i4
-    generic, public :: getData => getData_0d_i4 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_0d_i4
     procedure, private :: readInto_0d_i4
-    generic, public :: readInto => readInto_0d_i4 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_0d_i4
     procedure, private :: setData64_0d_i4
-    generic, public :: setData64 => setData64_0d_i4 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_0d_i4
     procedure, private :: getData64_0d_i4
-    generic, public :: getData64 => getData64_0d_i4 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_0d_i4
     procedure, private :: readInto64_0d_i4
-    generic, public :: readInto64 => readInto64_0d_i4 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_0d_i4
     procedure, private :: setData_1d_i4
-    generic, public :: setData => setData_1d_i4 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_1d_i4
     procedure, private :: getData_1d_i4
-    generic, public :: getData => getData_1d_i4 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_1d_i4
     procedure, private :: readInto_1d_i4
-    generic, public :: readInto => readInto_1d_i4 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_1d_i4
     procedure, private :: setData64_1d_i4
-    generic, public :: setData64 => setData64_1d_i4 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_1d_i4
     procedure, private :: getData64_1d_i4
-    generic, public :: getData64 => getData64_1d_i4 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_1d_i4
     procedure, private :: readInto64_1d_i4
-    generic, public :: readInto64 => readInto64_1d_i4 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_1d_i4
     procedure, private :: setData_2d_i4
-    generic, public :: setData => setData_2d_i4 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_2d_i4
     procedure, private :: getData_2d_i4
-    generic, public :: getData => getData_2d_i4 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_2d_i4
     procedure, private :: readInto_2d_i4
-    generic, public :: readInto => readInto_2d_i4 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_2d_i4
     procedure, private :: setData64_2d_i4
-    generic, public :: setData64 => setData64_2d_i4 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_2d_i4
     procedure, private :: getData64_2d_i4
-    generic, public :: getData64 => getData64_2d_i4 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_2d_i4
     procedure, private :: readInto64_2d_i4
-    generic, public :: readInto64 => readInto64_2d_i4 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_2d_i4
     procedure, private :: setData_3d_i4
-    generic, public :: setData => setData_3d_i4 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_3d_i4
     procedure, private :: getData_3d_i4
-    generic, public :: getData => getData_3d_i4 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_3d_i4
     procedure, private :: readInto_3d_i4
-    generic, public :: readInto => readInto_3d_i4 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_3d_i4
     procedure, private :: setData64_3d_i4
-    generic, public :: setData64 => setData64_3d_i4 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_3d_i4
     procedure, private :: getData64_3d_i4
-    generic, public :: getData64 => getData64_3d_i4 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_3d_i4
     procedure, private :: readInto64_3d_i4
-    generic, public :: readInto64 => readInto64_3d_i4 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_3d_i4
     procedure, private :: setData_4d_i4
-    generic, public :: setData => setData_4d_i4 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_4d_i4
     procedure, private :: getData_4d_i4
-    generic, public :: getData => getData_4d_i4 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_4d_i4
     procedure, private :: readInto_4d_i4
-    generic, public :: readInto => readInto_4d_i4 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_4d_i4
     procedure, private :: setData64_4d_i4
-    generic, public :: setData64 => setData64_4d_i4 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_4d_i4
     procedure, private :: getData64_4d_i4
-    generic, public :: getData64 => getData64_4d_i4 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_4d_i4
     procedure, private :: readInto64_4d_i4
-    generic, public :: readInto64 => readInto64_4d_i4 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_4d_i4
     procedure, private :: setData_5d_i4
-    generic, public :: setData => setData_5d_i4 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_5d_i4
     procedure, private :: getData_5d_i4
-    generic, public :: getData => getData_5d_i4 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_5d_i4
     procedure, private :: readInto_5d_i4
-    generic, public :: readInto => readInto_5d_i4 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_5d_i4
     procedure, private :: setData64_5d_i4
-    generic, public :: setData64 => setData64_5d_i4 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_5d_i4
     procedure, private :: getData64_5d_i4
-    generic, public :: getData64 => getData64_5d_i4 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_5d_i4
     procedure, private :: readInto64_5d_i4
-    generic, public :: readInto64 => readInto64_5d_i4 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_5d_i4
     procedure, private :: setData_6d_i4
-    generic, public :: setData => setData_6d_i4 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_6d_i4
     procedure, private :: getData_6d_i4
-    generic, public :: getData => getData_6d_i4 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_6d_i4
     procedure, private :: readInto_6d_i4
-    generic, public :: readInto => readInto_6d_i4 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_6d_i4
     procedure, private :: setData64_6d_i4
-    generic, public :: setData64 => setData64_6d_i4 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_6d_i4
     procedure, private :: getData64_6d_i4
-    generic, public :: getData64 => getData64_6d_i4 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_6d_i4
     procedure, private :: readInto64_6d_i4
-    generic, public :: readInto64 => readInto64_6d_i4 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_6d_i4
     procedure, private :: getCFAttributes_i4
-    generic, public :: getCFAttributes => getCFAttributes_i4 !< get CF attributes
+    !> \brief Read CF validity limits and fill or missing values for the requested kind.
+    generic, public :: getCFAttributes => getCFAttributes_i4
     procedure, private :: setVariableFillValue_i4
-    generic, public :: setFillValue => setVariableFillValue_i4 !< set fill value
+    !> \brief Set the fill value when the variable has no explicit fill value.
+    generic, public :: setFillValue => setVariableFillValue_i4
     procedure, private :: getVariableFillValue_i4
-    generic, public :: getFillValue => getVariableFillValue_i4 !< get fill value
+    !> \brief Read the fill value for the requested kind.
+    generic, public :: getFillValue => getVariableFillValue_i4
     procedure, private :: setData_0d_i8
-    generic, public :: setData => setData_0d_i8 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_0d_i8
     procedure, private :: getData_0d_i8
-    generic, public :: getData => getData_0d_i8 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_0d_i8
     procedure, private :: readInto_0d_i8
-    generic, public :: readInto => readInto_0d_i8 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_0d_i8
     procedure, private :: setData64_0d_i8
-    generic, public :: setData64 => setData64_0d_i8 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_0d_i8
     procedure, private :: getData64_0d_i8
-    generic, public :: getData64 => getData64_0d_i8 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_0d_i8
     procedure, private :: readInto64_0d_i8
-    generic, public :: readInto64 => readInto64_0d_i8 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_0d_i8
     procedure, private :: setData_1d_i8
-    generic, public :: setData => setData_1d_i8 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_1d_i8
     procedure, private :: getData_1d_i8
-    generic, public :: getData => getData_1d_i8 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_1d_i8
     procedure, private :: readInto_1d_i8
-    generic, public :: readInto => readInto_1d_i8 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_1d_i8
     procedure, private :: setData64_1d_i8
-    generic, public :: setData64 => setData64_1d_i8 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_1d_i8
     procedure, private :: getData64_1d_i8
-    generic, public :: getData64 => getData64_1d_i8 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_1d_i8
     procedure, private :: readInto64_1d_i8
-    generic, public :: readInto64 => readInto64_1d_i8 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_1d_i8
     procedure, private :: setData_2d_i8
-    generic, public :: setData => setData_2d_i8 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_2d_i8
     procedure, private :: getData_2d_i8
-    generic, public :: getData => getData_2d_i8 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_2d_i8
     procedure, private :: readInto_2d_i8
-    generic, public :: readInto => readInto_2d_i8 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_2d_i8
     procedure, private :: setData64_2d_i8
-    generic, public :: setData64 => setData64_2d_i8 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_2d_i8
     procedure, private :: getData64_2d_i8
-    generic, public :: getData64 => getData64_2d_i8 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_2d_i8
     procedure, private :: readInto64_2d_i8
-    generic, public :: readInto64 => readInto64_2d_i8 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_2d_i8
     procedure, private :: setData_3d_i8
-    generic, public :: setData => setData_3d_i8 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_3d_i8
     procedure, private :: getData_3d_i8
-    generic, public :: getData => getData_3d_i8 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_3d_i8
     procedure, private :: readInto_3d_i8
-    generic, public :: readInto => readInto_3d_i8 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_3d_i8
     procedure, private :: setData64_3d_i8
-    generic, public :: setData64 => setData64_3d_i8 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_3d_i8
     procedure, private :: getData64_3d_i8
-    generic, public :: getData64 => getData64_3d_i8 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_3d_i8
     procedure, private :: readInto64_3d_i8
-    generic, public :: readInto64 => readInto64_3d_i8 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_3d_i8
     procedure, private :: setData_4d_i8
-    generic, public :: setData => setData_4d_i8 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_4d_i8
     procedure, private :: getData_4d_i8
-    generic, public :: getData => getData_4d_i8 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_4d_i8
     procedure, private :: readInto_4d_i8
-    generic, public :: readInto => readInto_4d_i8 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_4d_i8
     procedure, private :: setData64_4d_i8
-    generic, public :: setData64 => setData64_4d_i8 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_4d_i8
     procedure, private :: getData64_4d_i8
-    generic, public :: getData64 => getData64_4d_i8 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_4d_i8
     procedure, private :: readInto64_4d_i8
-    generic, public :: readInto64 => readInto64_4d_i8 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_4d_i8
     procedure, private :: setData_5d_i8
-    generic, public :: setData => setData_5d_i8 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_5d_i8
     procedure, private :: getData_5d_i8
-    generic, public :: getData => getData_5d_i8 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_5d_i8
     procedure, private :: readInto_5d_i8
-    generic, public :: readInto => readInto_5d_i8 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_5d_i8
     procedure, private :: setData64_5d_i8
-    generic, public :: setData64 => setData64_5d_i8 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_5d_i8
     procedure, private :: getData64_5d_i8
-    generic, public :: getData64 => getData64_5d_i8 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_5d_i8
     procedure, private :: readInto64_5d_i8
-    generic, public :: readInto64 => readInto64_5d_i8 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_5d_i8
     procedure, private :: setData_6d_i8
-    generic, public :: setData => setData_6d_i8 !< set data
+    !> \brief Write a scalar or array to the variable, with an optional slice.
+    generic, public :: setData => setData_6d_i8
     procedure, private :: getData_6d_i8
-    generic, public :: getData => getData_6d_i8 !< get data
+    !> \brief Read a scalar or allocate an array for the selected variable data.
+    generic, public :: getData => getData_6d_i8
     procedure, private :: readInto_6d_i8
-    generic, public :: readInto => readInto_6d_i8 !< read into existing buffer
+    !> \brief Read variable data into caller-provided storage.
+    generic, public :: readInto => readInto_6d_i8
     procedure, private :: setData64_6d_i8
-    generic, public :: setData64 => setData64_6d_i8 !< set data with 64-bit slices
+    !> \brief Write variable data with 64-bit slicing arguments.
+    generic, public :: setData64 => setData64_6d_i8
     procedure, private :: getData64_6d_i8
-    generic, public :: getData64 => getData64_6d_i8 !< get data with 64-bit slices
+    !> \brief Read variable data with 64-bit slicing arguments.
+    generic, public :: getData64 => getData64_6d_i8
     procedure, private :: readInto64_6d_i8
-    generic, public :: readInto64 => readInto64_6d_i8 !< read into existing buffer with 64-bit slices
+    !> \brief Read into caller-provided storage with 64-bit slicing arguments.
+    generic, public :: readInto64 => readInto64_6d_i8
     procedure, private :: getCFAttributes_i8
-    generic, public :: getCFAttributes => getCFAttributes_i8 !< get CF attributes
+    !> \brief Read CF validity limits and fill or missing values for the requested kind.
+    generic, public :: getCFAttributes => getCFAttributes_i8
     procedure, private :: setVariableFillValue_i8
-    generic, public :: setFillValue => setVariableFillValue_i8 !< set fill value
+    !> \brief Set the fill value when the variable has no explicit fill value.
+    generic, public :: setFillValue => setVariableFillValue_i8
     procedure, private :: getVariableFillValue_i8
-    generic, public :: getFillValue => getVariableFillValue_i8 !< get fill value
+    !> \brief Read the fill value for the requested kind.
+    generic, public :: getFillValue => getVariableFillValue_i8
+    !> @}
+
+    !> \name Dimensions, shape, and data type
+    !! @{
 
     procedure, public :: getNoDimensions !< get number of dimensions
 
@@ -834,10 +1143,11 @@ module mo_netcdf
     procedure, public :: getDtype => getVariableDtype !< get data type
 
     procedure, public :: isUnlimited => isUnlimitedVariable !< is unlimited
-
+    !> @}
 
   end type NcVariable
 
+  !> \brief Create a variable handle given its ID and parent group.
   interface NcVariable
     procedure newNcVariable
   end interface NcVariable
@@ -845,14 +1155,14 @@ module mo_netcdf
 
   ! abstract interfaces
   interface
-    !> \brief get name abstract interface
+    !> \brief Return the name of a NetCDF object.
     function getNameInterface(self)
       import NcBase
       class(NcBase), intent(in) :: self
       character(len = 256) :: getNameInterface
     end function getNameInterface
 
-    !> \brief get parent abstract interface
+    !> \brief Return the group associated with the object's parent handle.
     function getParentInterface(self)
       import NcBase, NcGroup
       class(NcBase), intent(in) :: self
@@ -867,10 +1177,12 @@ module mo_netcdf
 
 contains
 
+  !> \brief Create a NetCDF file or open an existing file.
+  !! An opened dataset must be closed after use. NetCDF errors are reported through the FORCES error handler.
   function newNcDataset(fname, fmode, cmode) result(out)
-    character(*), intent(in) :: fname
-    character(1), intent(in) :: fmode
-    character(*), intent(inout), optional :: cmode
+    character(*), intent(in) :: fname !< Path of the NetCDF file.
+    character(1), intent(in) :: fmode !< File access mode. Use 'w' to create, 'r' to read, or 'a' to open for writing.
+    character(*), intent(inout), optional :: cmode !< File creation format for mode 'w'. Defaults to NETCDF4.
     integer(i4) :: status
     type(NcDataset) :: out
 
@@ -890,42 +1202,46 @@ contains
     out%mode = fmode
   end function newNcDataset
 
+  !> \brief Construct a variable handle from an existing ID and group.
   function newNcVariable(id, parent) result(out)
-    integer(i4), intent(in) :: id
-    type(NcGroup), intent(in) :: parent
+    integer(i4), intent(in) :: id !< NetCDF ID of the existing object.
+    type(NcGroup), intent(in) :: parent !< Group whose variable ID is supplied.
     type(NcVariable) :: out
 
     out%id = id
     out%parent = parent
   end function newNcVariable
 
+  !> \brief Construct a dimension handle from an existing ID and group.
   function newNcDimension(id, parent) result(out)
-    integer(i4), intent(in) :: id
-    type(NcGroup), intent(in) :: parent
+    integer(i4), intent(in) :: id !< NetCDF ID of the existing object.
+    type(NcGroup), intent(in) :: parent !< Group from which the dimension can be accessed.
     type(NcDimension) :: out
 
     out%id = id
     out%parent = parent
   end function newNcDimension
 
+  !> \brief Construct a group handle from an existing NetCDF group ID.
   function newNcGroup(id) result(out)
-    integer(i4), intent(in) :: id
+    integer(i4), intent(in) :: id !< NetCDF ID of the existing object.
     type(NcGroup) :: out
 
     out%id = id
   end function newNcGroup
 
+  !> \brief Synchronize the dataset with the file on disk.
   subroutine sync(self)
     class(NcDataset) :: self
 
     call check(nf90_sync(self%id), "Failed to sync file: " // self%fname)
   end subroutine sync
 
+  !> \brief Set the dataset's NetCDF fill mode.
   subroutine setFill(self, fillmode, old_mode)
     class(NcDataset) :: self
-    integer(i4), intent(in) :: fillmode
-    integer(i4), intent(out), optional :: old_mode
-
+    integer(i4), intent(in) :: fillmode !< Requested NetCDF fill-mode constant.
+    integer(i4), intent(out), optional :: old_mode !< Previous fill mode, if requested.
     if (present(old_mode)) then
       call check(nf90_set_fill(self%id, fillmode, old_mode), "Failed to set fill mode for file: " // self%fname)
     else
@@ -933,15 +1249,17 @@ contains
     end if
   end subroutine setFill
 
+  !> \brief Close the dataset and release its NetCDF handle.
   subroutine close(self)
     class(NcDataset) :: self
 
     call check(nf90_close(self%id), "Failed to close file: " // self%fname)
   end subroutine close
 
+  !> \brief Create a named child group and return its handle.
   function setGroup(self, name)
     class(NcGroup), intent(inout) :: self
-    character(*), intent(in) :: name
+    character(*), intent(in) :: name !< Name of the child group to create.
     integer(i4) :: id
     type(NcGroup) :: setGroup
 
@@ -949,6 +1267,7 @@ contains
     setGroup = NcGroup(id)
   end function setGroup
 
+  !> \brief Return the parent of a non-root group.
   function getGroupParent(self)
     class(NcGroup), intent(in) :: self
     integer(i4) :: id
@@ -958,6 +1277,7 @@ contains
     getGroupParent = NcGroup(id)
   end function getGroupParent
 
+  !> \brief Return the name of the group.
   function getGroupName(self)
     class(NcGroup), intent(in) :: self
     character(256) :: getGroupName
@@ -965,6 +1285,7 @@ contains
     call check(nf90_inq_grpname(self%id, getGroupName), "Failed to inquire group name")
   end function getGroupName
 
+  !> \brief Return the number of variables in the group.
   function getNoVariables(self)
     class(NcGroup), intent(in) :: self
     integer(i4) :: getNoVariables
@@ -972,6 +1293,7 @@ contains
     call check(nf90_inquire(self%id, nvariables = getNoVariables), "Failed inquire number of variables")
   end function getNoVariables
 
+  !> \brief Return the group stored in the dimension handle.
   function getDimensionParent(self)
     class(NcDimension), intent(in) :: self
     type(NcGroup) :: getDimensionParent
@@ -979,6 +1301,7 @@ contains
     getDimensionParent = self%parent
   end function getDimensionParent
 
+  !> \brief Return the group stored in the variable handle.
   function getVariableParent(self)
     class(NcVariable), intent(in) :: self
     type(NcGroup) :: getVariableParent
@@ -986,6 +1309,7 @@ contains
     getVariableParent = self%parent
   end function getVariableParent
 
+  !> \brief Return the NetCDF IDs of the group's variables.
   function getVariableIds(self) result(variableIds)
     class(NcGroup), intent(in) :: self
     integer(i4), dimension(:), allocatable :: variableIds
@@ -995,6 +1319,7 @@ contains
     call check(nf90_inq_varids(self%id, tmp, variableIds), "Failed to inquire variable ids")
   end function getVariableIds
 
+  !> \brief Return handles for the group's variables.
   function getVariables(self) result(variables)
     class(NcGroup), intent(in) :: self
     type(NcVariable), dimension(:), allocatable :: variables
@@ -1011,6 +1336,7 @@ contains
 
   end function getVariables
 
+  !> \brief Return the name of the dimension.
   function getDimensionName(self)
     class(NcDimension), intent(in) :: self
     character(len = 256) :: getDimensionName
@@ -1019,6 +1345,7 @@ contains
             "Failed to inquire dimension name")
   end function getDimensionName
 
+  !> \brief Return the current dimension length as a 32-bit integer.
   function getDimensionLength(self)
     class(NcDimension), intent(in) :: self
     integer(i4) :: getDimensionLength
@@ -1027,6 +1354,7 @@ contains
             "Failed to inquire dimension: " // self%getName())
   end function getDimensionLength
 
+  !> \brief Return the current dimension length as a 64-bit integer.
   function getDimensionLength64(self)
     class(NcDimension), intent(in) :: self
     integer(i8) :: getDimensionLength64
@@ -1035,6 +1363,7 @@ contains
             "Failed to inquire dimension: " // self%getName())
   end function getDimensionLength64
 
+  !> \brief Check whether the NetCDF group reports an unlimited dimension.
   function isDatasetUnlimited(self)
     class(NcGroup), intent(in) :: self
     logical :: isDatasetUnlimited
@@ -1045,6 +1374,8 @@ contains
     isDatasetUnlimited = (dimid /= -1)
   end function isDatasetUnlimited
 
+  !> \brief Return the unlimited dimension reported by the group.
+  !! Reports an error if the group has no unlimited dimension.
   function getUnlimitedDimension(self)
     class(NcGroup), intent(in) :: self
     type(NcDimension) :: getUnlimitedDimension
@@ -1059,13 +1390,17 @@ contains
     getUnlimitedDimension = self%getDimension(dimid)
   end function getUnlimitedDimension
 
+  !> \brief Compare the numeric NetCDF IDs stored in two handles.
+  !! IDs are compared directly. This does not establish that the handles refer to the same file.
   function equalNcBases(left, right) result(out)
-    class(NcBase), intent(in) :: left, right
+    class(NcBase), intent(in) :: left !< First NetCDF handle.
+    class(NcBase), intent(in) :: right !< Second NetCDF handle.
     logical :: out
 
     out = (left%id == right%id)
   end function equalNcBases
 
+  !> \brief Check whether this dimension is the unlimited dimension reported by its group.
   function isUnlimitedDimension(self)
     class(NcDimension), intent(in) :: self
     logical :: isUnlimitedDimension
@@ -1076,15 +1411,17 @@ contains
     end if
   end function isUnlimitedDimension
 
+  !> \brief Write SCRIP grid dimensions, centres, corners, and an all-active mask.
+  !! Returns the grid_size dimension handle.
   function set_scrip_dimension(self, centersDim1, centersDim2, cornersDim1, cornersDim2, subDimSizes, units) &
           result(ncDim)
     class(NcGroup), intent(in) :: self
-    real(dp)      , intent(in), dimension(:) :: centersDim1
-    real(dp)      , intent(in), dimension(:) :: centersDim2
-    real(dp)      , intent(in), dimension(:,:) :: cornersDim1
-    real(dp)      , intent(in), dimension(:,:) :: cornersDim2
-    integer(i4)   , intent(in), dimension(:) :: subDimSizes
-    character(256), intent(in) :: units
+    real(dp)      , intent(in), dimension(:) :: centersDim1 !< Longitude of each grid cell centre.
+    real(dp)      , intent(in), dimension(:) :: centersDim2 !< Latitude of each grid cell centre.
+    real(dp)      , intent(in), dimension(:,:) :: cornersDim1 !< Grid cell corner longitudes, shaped (corners, cells).
+    real(dp)      , intent(in), dimension(:,:) :: cornersDim2 !< Grid cell corner latitudes, shaped (corners, cells).
+    integer(i4)   , intent(in), dimension(:) :: subDimSizes !< Sizes of the grid's logical dimensions.
+    character(256), intent(in) :: units !< Units written on the longitude and latitude variables.
     type(NcDimension) :: ncDim
 
     type(NcDimension)          :: cornerDim, rankDim
@@ -1120,13 +1457,14 @@ contains
 
   end function set_scrip_dimension
 
+  !> \brief Write a coordinate variable and its two bounds per cell.
   subroutine set_1D_coordinate_variable(self, name, ncDim, bounds, referenceArg, ncVar)
     class(NcGroup), intent(in) :: self
-    character(*)  , intent(in) :: name
-    type(NcDimension), intent(in) :: ncDim
-    real(dp)      , intent(in), dimension(:) :: bounds
-    integer(i4)   , intent(in), optional :: referenceArg
-    type(NcVariable), intent(out) :: ncVar
+    character(*)  , intent(in) :: name !< Name of the coordinate variable.
+    type(NcDimension), intent(in) :: ncDim !< Existing dimension indexed by the coordinate.
+    real(dp)      , intent(in), dimension(:) :: bounds !< Cell edges, one more than the dimension length.
+    integer(i4)   , intent(in), optional :: referenceArg !< Coordinate location (0 start, 1 centre by default, 2 end).
+    type(NcVariable), intent(out) :: ncVar !< Handle of the newly created coordinate variable.
     character(len=32000) :: diagnostic_text ! Local reusable diagnostic formatting buffer
 
     type(NcVariable) :: ncVarBounds
@@ -1185,11 +1523,11 @@ contains
 
   end subroutine set_1D_coordinate_variable
 
+  !> \brief Define a NetCDF dimension using a 32-bit length.
   function setDimension(self, name, length) result(ncDim)
     class(NcGroup), intent(in) :: self
-    character(*)  , intent(in) :: name
-    integer(i4), intent(in), optional :: length
-
+    character(*)  , intent(in) :: name !< Name of the dimension to define.
+    integer(i4), intent(in), optional :: length !< Dimension length. Omit it or pass zero or less for unlimited.
     type(NcDimension) :: ncDim
     integer(i4) :: dimLength
     integer(i4) :: id
@@ -1208,11 +1546,11 @@ contains
 
   end function setDimension
 
+  !> \brief Define a NetCDF dimension using a 64-bit length.
   function setDimension64(self, name, length) result(ncDim)
     class(NcGroup), intent(in) :: self
-    character(*)  , intent(in) :: name
-    integer(i8), intent(in), optional :: length
-
+    character(*)  , intent(in) :: name !< Name of the dimension to define.
+    integer(i8), intent(in), optional :: length !< Dimension length. Omit it or pass zero or less for unlimited.
     type(NcDimension) :: ncDim
     integer(i8) :: dimLength
     integer(i4) :: id
@@ -1231,22 +1569,24 @@ contains
 
   end function setDimension64
 
+  !> \brief Define a dimension and optionally write its coordinates or SCRIP grid metadata.
+  !! Provide all six SCRIP arguments (centres, corners, axis sizes, and units) to write a SCRIP grid.
+  !! Otherwise a named dimension is created, with a coordinate variable if bounds are supplied.
   function setCoordinate(self, name, length, bounds, reference, attribute_names, attribute_values, &
                         centersDim1, centersDim2, cornersDim1, cornersDim2, subDimSizes, units) result(ncDim)
     class(NcGroup), intent(in) :: self
-    character(*)  , intent(in) :: name
-    integer(i4), intent(in), optional :: length
-    real(dp)      , intent(in), optional, dimension(:) :: bounds
-    integer(i4)   , intent(in), optional :: reference
-    character(*) , intent(in), optional, dimension(:) :: attribute_names
-    character(*) , intent(in), optional, dimension(:) :: attribute_values
-    real(dp)      , intent(in), optional, dimension(:) :: centersDim1
-    real(dp)      , intent(in), optional, dimension(:) :: centersDim2
-    real(dp)      , intent(in), optional, dimension(:,:) :: cornersDim1
-    real(dp)      , intent(in), optional, dimension(:,:) :: cornersDim2
-    integer(i4)   , intent(in), optional, dimension(:) :: subDimSizes
-    character(*), intent(in), optional :: units
-
+    character(*)  , intent(in) :: name !< Dimension and coordinate name for the one-dimensional case.
+    integer(i4), intent(in), optional :: length !< Dimension length. Omit it or pass zero or less for unlimited.
+    real(dp)      , intent(in), optional, dimension(:) :: bounds !< Optional cell edges, one more than the dimension length.
+    integer(i4)   , intent(in), optional :: reference !< Coordinate location (0 start, 1 centre by default, 2 end).
+    character(*) , intent(in), optional, dimension(:) :: attribute_names !< Attribute names for the coordinate variable.
+    character(*) , intent(in), optional, dimension(:) :: attribute_values !< String values corresponding to attribute_names.
+    real(dp)      , intent(in), optional, dimension(:) :: centersDim1 !< Longitude of each grid cell centre.
+    real(dp)      , intent(in), optional, dimension(:) :: centersDim2 !< Latitude of each grid cell centre.
+    real(dp)      , intent(in), optional, dimension(:,:) :: cornersDim1 !< Grid cell corner longitudes, shaped (corners, cells).
+    real(dp)      , intent(in), optional, dimension(:,:) :: cornersDim2 !< Grid cell corner latitudes, shaped (corners, cells).
+    integer(i4)   , intent(in), optional, dimension(:) :: subDimSizes !< Sizes of the grid's logical dimensions.
+    character(*), intent(in), optional :: units !< Units written on the longitude and latitude variables.
     type(NcDimension) :: ncDim
     type(NcVariable) :: ncVar
     integer(i4) :: iAtt
@@ -1273,43 +1613,53 @@ contains
 
   end function setCoordinate
 
+  !> \brief Check whether a variable name resolves in the group.
   function hasVariable(self, name)
     class(NcGroup), intent(in) :: self
-    character(*), intent(in) :: name
+    character(*), intent(in) :: name !< Name to look up in the group.
     logical :: hasVariable
     integer(i4) :: tmpid
 
     hasVariable = (nf90_inq_varid(self%id, name, tmpid) == NF90_NOERR)
   end function hasVariable
 
+  !> \brief Check whether a dimension name resolves in the group.
   function hasDimension(self, name)
     class(NcGroup), intent(in) :: self
-    character(*), intent(in) :: name
+    character(*), intent(in) :: name !< Name to look up in the group.
     logical :: hasDimension
     integer(i4) :: tmpid
 
     hasDimension = (nf90_inq_dimid(self%id, name, tmpid) == NF90_NOERR)
   end function hasDimension
 
+  !> \brief Check whether a child group name resolves.
   function hasGroup(self, name)
     class(NcGroup), intent(in) :: self
-    character(*), intent(in) :: name
+    character(*), intent(in) :: name !< Name to look up in the group.
     logical :: hasGroup
     integer(i4) :: tmpid
 
     hasGroup = (nf90_inq_ncid(self%id, name, tmpid) == NF90_NOERR)
   end function hasGroup
 
+  !> \brief Define a variable using dimension IDs in Fortran array order.
   function setVariableWithIds(self, name, dtype, dimensions, contiguous, &
           chunksizes, deflate_level, shuffle, fletcher32, endianness, &
           cache_size, cache_nelems, cache_preemption)
     class(NcGroup), intent(in) :: self
-    character(*), intent(in) :: name
-    character(*), intent(in) :: dtype
-    integer(i4), intent(in) :: dimensions(:)
-    logical, intent(in), optional :: contiguous, shuffle, fletcher32
-    integer(i4), intent(in), optional :: endianness, deflate_level, cache_size, &
-            cache_nelems, cache_preemption, chunksizes(:)
+    character(*), intent(in) :: name !< Name of the variable to define.
+    character(*), intent(in) :: dtype !< FORCES data type code such as f64, i32, or char.
+    integer(i4), intent(in) :: dimensions(:) !< Dimension IDs for the variable.
+    logical, intent(in), optional :: contiguous !< Whether to request contiguous storage.
+    logical, intent(in), optional :: shuffle !< Whether to enable the shuffle filter.
+    logical, intent(in), optional :: fletcher32 !< Whether to enable Fletcher32 checksums.
+    integer(i4), intent(in), optional :: endianness !< NetCDF byte-order constant.
+    integer(i4), intent(in), optional :: deflate_level !< NetCDF compression level.
+    integer(i4), intent(in), optional :: cache_size !< Chunk cache size in bytes.
+    integer(i4), intent(in), optional :: cache_nelems !< Number of slots in the chunk cache.
+    integer(i4), intent(in), optional :: cache_preemption !< Chunk cache preemption factor from 0 to 100.
+    integer(i4), intent(in), optional :: chunksizes(:) !< Chunk lengths in Fortran dimension order.
     type(NcVariable) :: setVariableWithIds
     integer(i4) :: varid, status
 
@@ -1320,17 +1670,24 @@ contains
     setVariableWithIds = NcVariable(varid, self)
   end function setVariableWithIds
 
+  !> \brief Define a variable using dimension names in Fortran array order.
   function setVariableWithNames(self, name, dtype, dimensions, contiguous, &
           chunksizes, deflate_level, shuffle, fletcher32, endianness, &
           cache_size, cache_nelems, cache_preemption)
 
     class(NcGroup), intent(in) :: self
-    character(*), intent(in) :: name
-    character(*), intent(in) :: dtype
-    character(*), intent(in) :: dimensions(:)
-    logical, intent(in), optional :: contiguous, shuffle, fletcher32
-    integer(i4), intent(in), optional :: endianness, deflate_level, cache_size, &
-            cache_nelems, cache_preemption, chunksizes(:)
+    character(*), intent(in) :: name !< Name of the variable to define.
+    character(*), intent(in) :: dtype !< FORCES data type code such as f64, i32, or char.
+    character(*), intent(in) :: dimensions(:) !< Names of the dimensions visible in the group.
+    logical, intent(in), optional :: contiguous !< Whether to request contiguous storage.
+    logical, intent(in), optional :: shuffle !< Whether to enable the shuffle filter.
+    logical, intent(in), optional :: fletcher32 !< Whether to enable Fletcher32 checksums.
+    integer(i4), intent(in), optional :: endianness !< NetCDF byte-order constant.
+    integer(i4), intent(in), optional :: deflate_level !< NetCDF compression level.
+    integer(i4), intent(in), optional :: cache_size !< Chunk cache size in bytes.
+    integer(i4), intent(in), optional :: cache_nelems !< Number of slots in the chunk cache.
+    integer(i4), intent(in), optional :: cache_preemption !< Chunk cache preemption factor from 0 to 100.
+    integer(i4), intent(in), optional :: chunksizes(:) !< Chunk lengths in Fortran dimension order.
     type(NcVariable) :: setVariableWithNames
     type(NcDimension) :: dim
     integer(i4) :: i, dimids(size(dimensions))
@@ -1345,16 +1702,23 @@ contains
             cache_size, cache_nelems, cache_preemption)
   end function setVariableWithNames
 
+  !> \brief Define a variable using dimension handles in Fortran array order.
   function setVariableWithTypes(self, name, dtype, dimensions, contiguous, &
           chunksizes, deflate_level, shuffle, fletcher32, endianness, &
           cache_size, cache_nelems, cache_preemption)
     class(NcGroup), intent(in) :: self
-    character(*), intent(in) :: name
-    character(*), intent(in) :: dtype
-    type(NcDimension), intent(in) :: dimensions(:)
-    logical, intent(in), optional :: contiguous, shuffle, fletcher32
-    integer(i4), intent(in), optional :: endianness, deflate_level, cache_size, &
-            cache_nelems, cache_preemption, chunksizes(:)
+    character(*), intent(in) :: name !< Name of the variable to define.
+    character(*), intent(in) :: dtype !< FORCES data type code such as f64, i32, or char.
+    type(NcDimension), intent(in) :: dimensions(:) !< Dimension handles usable in the group.
+    logical, intent(in), optional :: contiguous !< Whether to request contiguous storage.
+    logical, intent(in), optional :: shuffle !< Whether to enable the shuffle filter.
+    logical, intent(in), optional :: fletcher32 !< Whether to enable Fletcher32 checksums.
+    integer(i4), intent(in), optional :: endianness !< NetCDF byte-order constant.
+    integer(i4), intent(in), optional :: deflate_level !< NetCDF compression level.
+    integer(i4), intent(in), optional :: cache_size !< Chunk cache size in bytes.
+    integer(i4), intent(in), optional :: cache_nelems !< Number of slots in the chunk cache.
+    integer(i4), intent(in), optional :: cache_preemption !< Chunk cache preemption factor from 0 to 100.
+    integer(i4), intent(in), optional :: chunksizes(:) !< Chunk lengths in Fortran dimension order.
     type(NcVariable) :: setVariableWithTypes
     type(NcDimension) :: dim
     integer(i4) :: i, dimids(size(dimensions))
@@ -1369,9 +1733,10 @@ contains
             cache_size, cache_nelems, cache_preemption)
   end function setVariableWithTypes
 
+  !> \brief Return a handle for a dimension identified by its NetCDF ID.
   function getDimensionById(self, id)
     class(NcGroup), intent(in) :: self
-    integer(i4) :: id
+    integer(i4) :: id !< NetCDF dimension ID visible in the group.
     type(NcDimension) :: getDimensionById
     character(32) :: msg, name
 
@@ -1381,9 +1746,10 @@ contains
     getDimensionById = NcDimension(id, self)
   end function getDimensionById
 
+  !> \brief Look up a dimension by name.
   function getDimensionByName(self, name)
     class(NcGroup), intent(in) :: self
-    character(*) :: name
+    character(*) :: name !< Name to look up in the group.
     type(NcDimension) :: getDimensionByName
     integer(i4) :: id
 
@@ -1392,9 +1758,10 @@ contains
     getDimensionByName = self%getDimensionById(id)
   end function getDimensionByName
 
+  !> \brief Look up a child group by name.
   function getGroupByName(self, name)
     class(NcGroup), intent(in) :: self
-    character(*), intent(in) :: name
+    character(*), intent(in) :: name !< Name of the child group.
     type(NcGroup) :: getGroupByName
     integer(i4) :: id
 
@@ -1403,9 +1770,10 @@ contains
     getGroupByName = NcGroup(id)
   end function getGroupByName
 
+  !> \brief Look up a variable by name.
   function getVariableByName(self, name)
     class(NcGroup), intent(in) :: self
-    character(*), intent(in) :: name
+    character(*), intent(in) :: name !< Name to look up in the group.
     type(NcVariable) :: getVariableByName
     integer(i4) :: id
 
@@ -1415,6 +1783,7 @@ contains
 
   end function getVariableByName
 
+  !> \brief Return the name of the variable.
   function getVariableName(self)
     class(NcVariable), intent(in) :: self
     character(len = 256) :: getVariableName
@@ -1423,6 +1792,7 @@ contains
             "Could not inquire variable name")
   end function getVariableName
 
+  !> \brief Return the number of dimensions of the variable.
   function getNoDimensions(self)
     class(NcVariable), intent(in) :: self
     integer(i4) :: getNoDimensions
@@ -1431,6 +1801,7 @@ contains
             "Could not inquire variable: " // self%getName())
   end function getNoDimensions
 
+  !> \brief Return the variable's dimension handles in Fortran array order.
   function getVariableDimensions(self) result(variableDimensions)
     class(NcVariable), intent(in) :: self
     type(NcDimension), allocatable :: variableDimensions(:)
@@ -1447,6 +1818,7 @@ contains
     end do
   end function getVariableDimensions
 
+  !> \brief Return the variable's current shape in Fortran order using 32-bit lengths.
   function getVariableShape(self) result(variableShape)
     class(NcVariable), intent(in) :: self
     integer(i4), allocatable :: variableShape(:)
@@ -1462,6 +1834,7 @@ contains
     end do
   end function getVariableShape
 
+  !> \brief Return the variable's current shape in Fortran order using 64-bit lengths.
   function getVariableShape64(self) result(variableShape64)
     class(NcVariable), intent(in) :: self
     integer(i8), allocatable :: variableShape64(:)
@@ -1477,6 +1850,7 @@ contains
     end do
   end function getVariableShape64
 
+  !> \brief Return the rank of the NetCDF variable.
   function getVariableRank(self)
     class(NcVariable), intent(in) :: self
     integer(i4) :: getVariableRank
@@ -1484,6 +1858,7 @@ contains
     getVariableRank = size(self%getDimensions())
   end function getVariableRank
 
+  !> \brief Return the variable's FORCES type code, such as f64 or i32.
   function getVariableDtype(self)
     class(NcVariable), intent(in) :: self
     integer(i4) :: dtype
@@ -1494,6 +1869,7 @@ contains
     getVariableDtype = getDtypeFromInteger(dtype)
   end function getVariableDtype
 
+  !> \brief Check whether any dimension of the variable reports itself as unlimited.
   function isUnlimitedVariable(self)
     class(NcVariable), intent(in) :: self
     logical :: isUnlimitedVariable
@@ -1514,12 +1890,13 @@ contains
     end do
   end function isUnlimitedVariable
 
+  !> \brief Check for an attribute and optionally return its metadata.
   logical function hasAttribute(self, name, xtype, len, attnum)
     class(NcAttributable), intent(in) :: self
-    character(*), intent(in) :: name
-    integer(i4), intent(out), optional :: xtype
-    integer(i4), intent(out), optional :: len
-    integer(i4), intent(out), optional :: attnum
+    character(*), intent(in) :: name !< Attribute name.
+    integer(i4), intent(out), optional :: xtype !< NetCDF type constant, if requested.
+    integer(i4), intent(out), optional :: len !< Number of attribute elements, if requested.
+    integer(i4), intent(out), optional :: attnum !< NetCDF attribute number, if requested.
     integer(i4) :: status
 
     select type (self)
@@ -1532,6 +1909,7 @@ contains
     hasAttribute = (status == NF90_NOERR)
   end function hasAttribute
 
+  !> \brief Return up to 100 attribute names in NetCDF attribute order.
   function getAttributeNames(self) result(attributeNames)
     class(NcAttributable), intent(in) :: self
     character(256), dimension(:), allocatable :: attributeNames
@@ -1589,6 +1967,7 @@ contains
 
 
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_0d_sp(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1601,6 +1980,7 @@ contains
 
   end subroutine setAttribute_0d_sp
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_0d_sp(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1615,6 +1995,7 @@ contains
 
   end subroutine getAttribute_0d_sp
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_1d_sp(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1627,6 +2008,7 @@ contains
 
   end subroutine setAttribute_1d_sp
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_1d_sp(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1641,6 +2023,7 @@ contains
 
   end subroutine getAttribute_1d_sp
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_0d_dp(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1653,6 +2036,7 @@ contains
 
   end subroutine setAttribute_0d_dp
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_0d_dp(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1667,6 +2051,7 @@ contains
 
   end subroutine getAttribute_0d_dp
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_1d_dp(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1679,6 +2064,7 @@ contains
 
   end subroutine setAttribute_1d_dp
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_1d_dp(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1693,6 +2079,7 @@ contains
 
   end subroutine getAttribute_1d_dp
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_0d_i1(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1705,6 +2092,7 @@ contains
 
   end subroutine setAttribute_0d_i1
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_0d_i1(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1719,6 +2107,7 @@ contains
 
   end subroutine getAttribute_0d_i1
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_1d_i1(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1731,6 +2120,7 @@ contains
 
   end subroutine setAttribute_1d_i1
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_1d_i1(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1745,6 +2135,7 @@ contains
 
   end subroutine getAttribute_1d_i1
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_0d_i2(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1757,6 +2148,7 @@ contains
 
   end subroutine setAttribute_0d_i2
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_0d_i2(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1771,6 +2163,7 @@ contains
 
   end subroutine getAttribute_0d_i2
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_1d_i2(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1783,6 +2176,7 @@ contains
 
   end subroutine setAttribute_1d_i2
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_1d_i2(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1797,6 +2191,7 @@ contains
 
   end subroutine getAttribute_1d_i2
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_0d_i4(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1809,6 +2204,7 @@ contains
 
   end subroutine setAttribute_0d_i4
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_0d_i4(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1823,6 +2219,7 @@ contains
 
   end subroutine getAttribute_0d_i4
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_1d_i4(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1835,6 +2232,7 @@ contains
 
   end subroutine setAttribute_1d_i4
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_1d_i4(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1849,6 +2247,7 @@ contains
 
   end subroutine getAttribute_1d_i4
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_0d_i8(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1861,6 +2260,7 @@ contains
 
   end subroutine setAttribute_0d_i8
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_0d_i8(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1875,6 +2275,7 @@ contains
 
   end subroutine getAttribute_0d_i8
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_1d_i8(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1887,6 +2288,7 @@ contains
 
   end subroutine setAttribute_1d_i8
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_1d_i8(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1901,6 +2303,7 @@ contains
 
   end subroutine getAttribute_1d_i8
 
+  !> \brief Write a named NetCDF attribute.
   subroutine setAttribute_0d_char(self, name, data)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1913,6 +2316,7 @@ contains
 
   end subroutine setAttribute_0d_char
 
+  !> \brief Read a named NetCDF attribute.
   subroutine getAttribute_0d_char(self, name, avalue)
     class(NcAttributable), intent(in) :: self
     character(len=*), intent(in) :: name
@@ -1928,6 +2332,7 @@ contains
   end subroutine getAttribute_0d_char
 
 
+  !> \brief Return the group ID and variable or global-attribute ID used for attribute access.
   function getAttributableIds(self) result(attributableIds)
     class(NcAttributable), intent(in) :: self
     integer(i4) :: attributableIds(2)
@@ -1941,23 +2346,27 @@ contains
     end select
   end function getAttributableIds
 
+  !> \brief Rename an existing attribute without changing its value.
   subroutine renameAttribute(self, oldname, newname)
     class(NcAttributable), intent(inout) :: self
-    character(len = *), intent(in) :: oldname, newname
+    character(len = *), intent(in) :: oldname !< Name of the existing attribute.
+    character(len = *), intent(in) :: newname !< New name of the attribute.
     integer(i4) :: ids(2)
     ids = self%getAttributableIds()
     call check(nf90_rename_att(ids(1), ids(2), oldname, newname), "Failed to rename attribute: " // oldname)
   end subroutine renameAttribute
 
+  !> \brief Rename the NetCDF variable associated with this handle.
   subroutine renameVariable(self, name)
     class(NcVariable), intent(inout) :: self
-    character(len = *), intent(in) :: name
+    character(len = *), intent(in) :: name !< New name of the variable.
     call check(nf90_rename_var(self%parent%id, self%id, name), "Failed to rename variable: " // self%getName())
   end subroutine renameVariable
 
+  !> \brief Rename the NetCDF dimension associated with this handle.
   subroutine renameDimension(self, name)
     class(NcDimension), intent(inout) :: self
-    character(len = *), intent(in) :: name
+    character(len = *), intent(in) :: name !< New name of the dimension.
     call check(nf90_rename_dim(self%parent%id, self%id, name), "Failed to rename dimension: " // self%getName())
   end subroutine renameDimension
 
@@ -1970,6 +2379,7 @@ contains
 
 
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_0d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data
@@ -2002,6 +2412,7 @@ contains
 
   end subroutine getData_0d_sp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_0d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data
@@ -2034,6 +2445,7 @@ contains
 
   end subroutine readInto_0d_sp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_0d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values
@@ -2043,6 +2455,7 @@ contains
 
   end subroutine setData_0d_sp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_0d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data
@@ -2075,6 +2488,7 @@ contains
 
   end subroutine getData64_0d_sp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_0d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data
@@ -2107,6 +2521,7 @@ contains
 
   end subroutine readInto64_0d_sp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_0d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values
@@ -2116,6 +2531,7 @@ contains
 
   end subroutine setData64_0d_sp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_1d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:)
@@ -2151,6 +2567,7 @@ contains
 
   end subroutine getData_1d_sp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_1d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:)
@@ -2195,6 +2612,7 @@ contains
 
   end subroutine readInto_1d_sp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_1d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:)
@@ -2204,6 +2622,7 @@ contains
 
   end subroutine setData_1d_sp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_1d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:)
@@ -2239,6 +2658,7 @@ contains
 
   end subroutine getData64_1d_sp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_1d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:)
@@ -2283,6 +2703,7 @@ contains
 
   end subroutine readInto64_1d_sp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_1d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:)
@@ -2292,6 +2713,7 @@ contains
 
   end subroutine setData64_1d_sp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_2d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:,:)
@@ -2327,6 +2749,7 @@ contains
 
   end subroutine getData_2d_sp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_2d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:,:)
@@ -2371,6 +2794,7 @@ contains
 
   end subroutine readInto_2d_sp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_2d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:,:)
@@ -2380,6 +2804,7 @@ contains
 
   end subroutine setData_2d_sp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_2d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:,:)
@@ -2415,6 +2840,7 @@ contains
 
   end subroutine getData64_2d_sp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_2d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:,:)
@@ -2459,6 +2885,7 @@ contains
 
   end subroutine readInto64_2d_sp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_2d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:,:)
@@ -2468,6 +2895,7 @@ contains
 
   end subroutine setData64_2d_sp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_3d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:,:,:)
@@ -2503,6 +2931,7 @@ contains
 
   end subroutine getData_3d_sp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_3d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:,:,:)
@@ -2547,6 +2976,7 @@ contains
 
   end subroutine readInto_3d_sp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_3d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:,:,:)
@@ -2556,6 +2986,7 @@ contains
 
   end subroutine setData_3d_sp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_3d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:,:,:)
@@ -2591,6 +3022,7 @@ contains
 
   end subroutine getData64_3d_sp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_3d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:,:,:)
@@ -2635,6 +3067,7 @@ contains
 
   end subroutine readInto64_3d_sp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_3d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:,:,:)
@@ -2644,6 +3077,7 @@ contains
 
   end subroutine setData64_3d_sp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_4d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:,:,:,:)
@@ -2679,6 +3113,7 @@ contains
 
   end subroutine getData_4d_sp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_4d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:,:,:,:)
@@ -2723,6 +3158,7 @@ contains
 
   end subroutine readInto_4d_sp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_4d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:,:,:,:)
@@ -2732,6 +3168,7 @@ contains
 
   end subroutine setData_4d_sp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_4d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:,:,:,:)
@@ -2767,6 +3204,7 @@ contains
 
   end subroutine getData64_4d_sp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_4d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:,:,:,:)
@@ -2811,6 +3249,7 @@ contains
 
   end subroutine readInto64_4d_sp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_4d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:,:,:,:)
@@ -2820,6 +3259,7 @@ contains
 
   end subroutine setData64_4d_sp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_5d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:,:,:,:,:)
@@ -2855,6 +3295,7 @@ contains
 
   end subroutine getData_5d_sp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_5d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:,:,:,:,:)
@@ -2899,6 +3340,7 @@ contains
 
   end subroutine readInto_5d_sp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_5d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:,:,:,:,:)
@@ -2908,6 +3350,7 @@ contains
 
   end subroutine setData_5d_sp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_5d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:,:,:,:,:)
@@ -2943,6 +3386,7 @@ contains
 
   end subroutine getData64_5d_sp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_5d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:,:,:,:,:)
@@ -2987,6 +3431,7 @@ contains
 
   end subroutine readInto64_5d_sp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_5d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:,:,:,:,:)
@@ -2996,6 +3441,7 @@ contains
 
   end subroutine setData64_5d_sp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_6d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -3031,6 +3477,7 @@ contains
 
   end subroutine getData_6d_sp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_6d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:,:,:,:,:,:)
@@ -3075,6 +3522,7 @@ contains
 
   end subroutine readInto_6d_sp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_6d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:,:,:,:,:,:)
@@ -3084,6 +3532,7 @@ contains
 
   end subroutine setData_6d_sp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_6d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -3119,6 +3568,7 @@ contains
 
   end subroutine getData64_6d_sp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_6d_sp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: data(:,:,:,:,:,:)
@@ -3163,6 +3613,7 @@ contains
 
   end subroutine readInto64_6d_sp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_6d_sp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(sp), intent(in) :: values(:,:,:,:,:,:)
@@ -3172,6 +3623,7 @@ contains
 
   end subroutine setData64_6d_sp
 
+  !> \brief Read the explicit fill value or use the default for the requested kind.
   subroutine getVariableFillValue_sp(self, fvalue)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: fvalue
@@ -3184,6 +3636,7 @@ contains
 
   end subroutine getVariableFillValue_sp
 
+  !> \brief Read validity limits and the fill value, and select the validity test.
   subroutine getCFAttributes_sp(self, minValue, maxValue, fillValue, flagMissing)
     class(NcVariable), intent(in) :: self
     real(sp), intent(out) :: minValue, maxValue, fillValue
@@ -3211,6 +3664,7 @@ contains
 
   end subroutine getCFAttributes_sp
 
+  !> \brief Set the variable fill value if no explicit fill value exists.
   subroutine setVariableFillValue_sp(self, fvalue)
     class(NcVariable), intent(inout) :: self
     real(sp), intent(in) :: fvalue
@@ -3221,6 +3675,7 @@ contains
 
   end subroutine setVariableFillValue_sp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_0d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data
@@ -3253,6 +3708,7 @@ contains
 
   end subroutine getData_0d_dp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_0d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data
@@ -3285,6 +3741,7 @@ contains
 
   end subroutine readInto_0d_dp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_0d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values
@@ -3294,6 +3751,7 @@ contains
 
   end subroutine setData_0d_dp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_0d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data
@@ -3326,6 +3784,7 @@ contains
 
   end subroutine getData64_0d_dp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_0d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data
@@ -3358,6 +3817,7 @@ contains
 
   end subroutine readInto64_0d_dp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_0d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values
@@ -3367,6 +3827,7 @@ contains
 
   end subroutine setData64_0d_dp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_1d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:)
@@ -3402,6 +3863,7 @@ contains
 
   end subroutine getData_1d_dp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_1d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:)
@@ -3446,6 +3908,7 @@ contains
 
   end subroutine readInto_1d_dp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_1d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:)
@@ -3455,6 +3918,7 @@ contains
 
   end subroutine setData_1d_dp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_1d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:)
@@ -3490,6 +3954,7 @@ contains
 
   end subroutine getData64_1d_dp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_1d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:)
@@ -3534,6 +3999,7 @@ contains
 
   end subroutine readInto64_1d_dp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_1d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:)
@@ -3543,6 +4009,7 @@ contains
 
   end subroutine setData64_1d_dp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_2d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:,:)
@@ -3578,6 +4045,7 @@ contains
 
   end subroutine getData_2d_dp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_2d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:,:)
@@ -3622,6 +4090,7 @@ contains
 
   end subroutine readInto_2d_dp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_2d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:,:)
@@ -3631,6 +4100,7 @@ contains
 
   end subroutine setData_2d_dp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_2d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:,:)
@@ -3666,6 +4136,7 @@ contains
 
   end subroutine getData64_2d_dp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_2d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:,:)
@@ -3710,6 +4181,7 @@ contains
 
   end subroutine readInto64_2d_dp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_2d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:,:)
@@ -3719,6 +4191,7 @@ contains
 
   end subroutine setData64_2d_dp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_3d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:,:,:)
@@ -3754,6 +4227,7 @@ contains
 
   end subroutine getData_3d_dp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_3d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:,:,:)
@@ -3798,6 +4272,7 @@ contains
 
   end subroutine readInto_3d_dp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_3d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:,:,:)
@@ -3807,6 +4282,7 @@ contains
 
   end subroutine setData_3d_dp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_3d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:,:,:)
@@ -3842,6 +4318,7 @@ contains
 
   end subroutine getData64_3d_dp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_3d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:,:,:)
@@ -3886,6 +4363,7 @@ contains
 
   end subroutine readInto64_3d_dp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_3d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:,:,:)
@@ -3895,6 +4373,7 @@ contains
 
   end subroutine setData64_3d_dp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_4d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:,:,:,:)
@@ -3930,6 +4409,7 @@ contains
 
   end subroutine getData_4d_dp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_4d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:,:,:,:)
@@ -3974,6 +4454,7 @@ contains
 
   end subroutine readInto_4d_dp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_4d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:,:,:,:)
@@ -3983,6 +4464,7 @@ contains
 
   end subroutine setData_4d_dp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_4d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:,:,:,:)
@@ -4018,6 +4500,7 @@ contains
 
   end subroutine getData64_4d_dp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_4d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:,:,:,:)
@@ -4062,6 +4545,7 @@ contains
 
   end subroutine readInto64_4d_dp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_4d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:,:,:,:)
@@ -4071,6 +4555,7 @@ contains
 
   end subroutine setData64_4d_dp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_5d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:,:,:,:,:)
@@ -4106,6 +4591,7 @@ contains
 
   end subroutine getData_5d_dp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_5d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:,:,:,:,:)
@@ -4150,6 +4636,7 @@ contains
 
   end subroutine readInto_5d_dp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_5d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:,:,:,:,:)
@@ -4159,6 +4646,7 @@ contains
 
   end subroutine setData_5d_dp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_5d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:,:,:,:,:)
@@ -4194,6 +4682,7 @@ contains
 
   end subroutine getData64_5d_dp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_5d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:,:,:,:,:)
@@ -4238,6 +4727,7 @@ contains
 
   end subroutine readInto64_5d_dp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_5d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:,:,:,:,:)
@@ -4247,6 +4737,7 @@ contains
 
   end subroutine setData64_5d_dp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_6d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -4282,6 +4773,7 @@ contains
 
   end subroutine getData_6d_dp
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_6d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:,:,:,:,:,:)
@@ -4326,6 +4818,7 @@ contains
 
   end subroutine readInto_6d_dp
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_6d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:,:,:,:,:,:)
@@ -4335,6 +4828,7 @@ contains
 
   end subroutine setData_6d_dp
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_6d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -4370,6 +4864,7 @@ contains
 
   end subroutine getData64_6d_dp
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_6d_dp(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: data(:,:,:,:,:,:)
@@ -4414,6 +4909,7 @@ contains
 
   end subroutine readInto64_6d_dp
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_6d_dp(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     real(dp), intent(in) :: values(:,:,:,:,:,:)
@@ -4423,6 +4919,7 @@ contains
 
   end subroutine setData64_6d_dp
 
+  !> \brief Read the explicit fill value or use the default for the requested kind.
   subroutine getVariableFillValue_dp(self, fvalue)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: fvalue
@@ -4435,6 +4932,7 @@ contains
 
   end subroutine getVariableFillValue_dp
 
+  !> \brief Read validity limits and the fill value, and select the validity test.
   subroutine getCFAttributes_dp(self, minValue, maxValue, fillValue, flagMissing)
     class(NcVariable), intent(in) :: self
     real(dp), intent(out) :: minValue, maxValue, fillValue
@@ -4462,6 +4960,7 @@ contains
 
   end subroutine getCFAttributes_dp
 
+  !> \brief Set the variable fill value if no explicit fill value exists.
   subroutine setVariableFillValue_dp(self, fvalue)
     class(NcVariable), intent(inout) :: self
     real(dp), intent(in) :: fvalue
@@ -4472,6 +4971,7 @@ contains
 
   end subroutine setVariableFillValue_dp
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_0d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data
@@ -4502,6 +5002,7 @@ contains
 
   end subroutine getData_0d_i1
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_0d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data
@@ -4532,6 +5033,7 @@ contains
 
   end subroutine readInto_0d_i1
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_0d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values
@@ -4541,6 +5043,7 @@ contains
 
   end subroutine setData_0d_i1
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_0d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data
@@ -4571,6 +5074,7 @@ contains
 
   end subroutine getData64_0d_i1
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_0d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data
@@ -4601,6 +5105,7 @@ contains
 
   end subroutine readInto64_0d_i1
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_0d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values
@@ -4610,6 +5115,7 @@ contains
 
   end subroutine setData64_0d_i1
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_1d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:)
@@ -4643,6 +5149,7 @@ contains
 
   end subroutine getData_1d_i1
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_1d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:)
@@ -4685,6 +5192,7 @@ contains
 
   end subroutine readInto_1d_i1
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_1d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:)
@@ -4694,6 +5202,7 @@ contains
 
   end subroutine setData_1d_i1
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_1d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:)
@@ -4727,6 +5236,7 @@ contains
 
   end subroutine getData64_1d_i1
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_1d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:)
@@ -4769,6 +5279,7 @@ contains
 
   end subroutine readInto64_1d_i1
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_1d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:)
@@ -4778,6 +5289,7 @@ contains
 
   end subroutine setData64_1d_i1
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_2d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:,:)
@@ -4811,6 +5323,7 @@ contains
 
   end subroutine getData_2d_i1
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_2d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:,:)
@@ -4853,6 +5366,7 @@ contains
 
   end subroutine readInto_2d_i1
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_2d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:,:)
@@ -4862,6 +5376,7 @@ contains
 
   end subroutine setData_2d_i1
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_2d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:,:)
@@ -4895,6 +5410,7 @@ contains
 
   end subroutine getData64_2d_i1
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_2d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:,:)
@@ -4937,6 +5453,7 @@ contains
 
   end subroutine readInto64_2d_i1
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_2d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:,:)
@@ -4946,6 +5463,7 @@ contains
 
   end subroutine setData64_2d_i1
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_3d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:,:,:)
@@ -4979,6 +5497,7 @@ contains
 
   end subroutine getData_3d_i1
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_3d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:,:,:)
@@ -5021,6 +5540,7 @@ contains
 
   end subroutine readInto_3d_i1
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_3d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:,:,:)
@@ -5030,6 +5550,7 @@ contains
 
   end subroutine setData_3d_i1
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_3d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:,:,:)
@@ -5063,6 +5584,7 @@ contains
 
   end subroutine getData64_3d_i1
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_3d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:,:,:)
@@ -5105,6 +5627,7 @@ contains
 
   end subroutine readInto64_3d_i1
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_3d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:,:,:)
@@ -5114,6 +5637,7 @@ contains
 
   end subroutine setData64_3d_i1
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_4d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:,:,:,:)
@@ -5147,6 +5671,7 @@ contains
 
   end subroutine getData_4d_i1
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_4d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:,:,:,:)
@@ -5189,6 +5714,7 @@ contains
 
   end subroutine readInto_4d_i1
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_4d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:,:,:,:)
@@ -5198,6 +5724,7 @@ contains
 
   end subroutine setData_4d_i1
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_4d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:,:,:,:)
@@ -5231,6 +5758,7 @@ contains
 
   end subroutine getData64_4d_i1
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_4d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:,:,:,:)
@@ -5273,6 +5801,7 @@ contains
 
   end subroutine readInto64_4d_i1
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_4d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:,:,:,:)
@@ -5282,6 +5811,7 @@ contains
 
   end subroutine setData64_4d_i1
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_5d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:,:,:,:,:)
@@ -5315,6 +5845,7 @@ contains
 
   end subroutine getData_5d_i1
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_5d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:,:,:,:,:)
@@ -5357,6 +5888,7 @@ contains
 
   end subroutine readInto_5d_i1
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_5d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:,:,:,:,:)
@@ -5366,6 +5898,7 @@ contains
 
   end subroutine setData_5d_i1
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_5d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:,:,:,:,:)
@@ -5399,6 +5932,7 @@ contains
 
   end subroutine getData64_5d_i1
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_5d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:,:,:,:,:)
@@ -5441,6 +5975,7 @@ contains
 
   end subroutine readInto64_5d_i1
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_5d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:,:,:,:,:)
@@ -5450,6 +5985,7 @@ contains
 
   end subroutine setData64_5d_i1
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_6d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -5483,6 +6019,7 @@ contains
 
   end subroutine getData_6d_i1
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_6d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:,:,:,:,:,:)
@@ -5525,6 +6062,7 @@ contains
 
   end subroutine readInto_6d_i1
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_6d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:,:,:,:,:,:)
@@ -5534,6 +6072,7 @@ contains
 
   end subroutine setData_6d_i1
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_6d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -5567,6 +6106,7 @@ contains
 
   end subroutine getData64_6d_i1
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_6d_i1(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: data(:,:,:,:,:,:)
@@ -5609,6 +6149,7 @@ contains
 
   end subroutine readInto64_6d_i1
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_6d_i1(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(in) :: values(:,:,:,:,:,:)
@@ -5618,6 +6159,7 @@ contains
 
   end subroutine setData64_6d_i1
 
+  !> \brief Read the explicit fill value or use the default for the requested kind.
   subroutine getVariableFillValue_i1(self, fvalue)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: fvalue
@@ -5630,6 +6172,7 @@ contains
 
   end subroutine getVariableFillValue_i1
 
+  !> \brief Read validity limits and the fill value, and select the validity test.
   subroutine getCFAttributes_i1(self, minValue, maxValue, fillValue, flagMissing)
     class(NcVariable), intent(in) :: self
     integer(i1), intent(out) :: minValue, maxValue, fillValue
@@ -5654,6 +6197,7 @@ contains
 
   end subroutine getCFAttributes_i1
 
+  !> \brief Set the variable fill value if no explicit fill value exists.
   subroutine setVariableFillValue_i1(self, fvalue)
     class(NcVariable), intent(inout) :: self
     integer(i1), intent(in) :: fvalue
@@ -5664,6 +6208,7 @@ contains
 
   end subroutine setVariableFillValue_i1
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_0d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data
@@ -5694,6 +6239,7 @@ contains
 
   end subroutine getData_0d_i2
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_0d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data
@@ -5724,6 +6270,7 @@ contains
 
   end subroutine readInto_0d_i2
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_0d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values
@@ -5733,6 +6280,7 @@ contains
 
   end subroutine setData_0d_i2
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_0d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data
@@ -5763,6 +6311,7 @@ contains
 
   end subroutine getData64_0d_i2
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_0d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data
@@ -5793,6 +6342,7 @@ contains
 
   end subroutine readInto64_0d_i2
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_0d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values
@@ -5802,6 +6352,7 @@ contains
 
   end subroutine setData64_0d_i2
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_1d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:)
@@ -5835,6 +6386,7 @@ contains
 
   end subroutine getData_1d_i2
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_1d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:)
@@ -5877,6 +6429,7 @@ contains
 
   end subroutine readInto_1d_i2
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_1d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:)
@@ -5886,6 +6439,7 @@ contains
 
   end subroutine setData_1d_i2
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_1d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:)
@@ -5919,6 +6473,7 @@ contains
 
   end subroutine getData64_1d_i2
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_1d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:)
@@ -5961,6 +6516,7 @@ contains
 
   end subroutine readInto64_1d_i2
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_1d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:)
@@ -5970,6 +6526,7 @@ contains
 
   end subroutine setData64_1d_i2
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_2d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:,:)
@@ -6003,6 +6560,7 @@ contains
 
   end subroutine getData_2d_i2
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_2d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:,:)
@@ -6045,6 +6603,7 @@ contains
 
   end subroutine readInto_2d_i2
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_2d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:,:)
@@ -6054,6 +6613,7 @@ contains
 
   end subroutine setData_2d_i2
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_2d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:,:)
@@ -6087,6 +6647,7 @@ contains
 
   end subroutine getData64_2d_i2
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_2d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:,:)
@@ -6129,6 +6690,7 @@ contains
 
   end subroutine readInto64_2d_i2
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_2d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:,:)
@@ -6138,6 +6700,7 @@ contains
 
   end subroutine setData64_2d_i2
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_3d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:,:,:)
@@ -6171,6 +6734,7 @@ contains
 
   end subroutine getData_3d_i2
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_3d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:,:,:)
@@ -6213,6 +6777,7 @@ contains
 
   end subroutine readInto_3d_i2
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_3d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:,:,:)
@@ -6222,6 +6787,7 @@ contains
 
   end subroutine setData_3d_i2
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_3d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:,:,:)
@@ -6255,6 +6821,7 @@ contains
 
   end subroutine getData64_3d_i2
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_3d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:,:,:)
@@ -6297,6 +6864,7 @@ contains
 
   end subroutine readInto64_3d_i2
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_3d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:,:,:)
@@ -6306,6 +6874,7 @@ contains
 
   end subroutine setData64_3d_i2
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_4d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:,:,:,:)
@@ -6339,6 +6908,7 @@ contains
 
   end subroutine getData_4d_i2
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_4d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:,:,:,:)
@@ -6381,6 +6951,7 @@ contains
 
   end subroutine readInto_4d_i2
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_4d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:,:,:,:)
@@ -6390,6 +6961,7 @@ contains
 
   end subroutine setData_4d_i2
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_4d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:,:,:,:)
@@ -6423,6 +6995,7 @@ contains
 
   end subroutine getData64_4d_i2
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_4d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:,:,:,:)
@@ -6465,6 +7038,7 @@ contains
 
   end subroutine readInto64_4d_i2
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_4d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:,:,:,:)
@@ -6474,6 +7048,7 @@ contains
 
   end subroutine setData64_4d_i2
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_5d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:,:,:,:,:)
@@ -6507,6 +7082,7 @@ contains
 
   end subroutine getData_5d_i2
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_5d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:,:,:,:,:)
@@ -6549,6 +7125,7 @@ contains
 
   end subroutine readInto_5d_i2
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_5d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:,:,:,:,:)
@@ -6558,6 +7135,7 @@ contains
 
   end subroutine setData_5d_i2
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_5d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:,:,:,:,:)
@@ -6591,6 +7169,7 @@ contains
 
   end subroutine getData64_5d_i2
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_5d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:,:,:,:,:)
@@ -6633,6 +7212,7 @@ contains
 
   end subroutine readInto64_5d_i2
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_5d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:,:,:,:,:)
@@ -6642,6 +7222,7 @@ contains
 
   end subroutine setData64_5d_i2
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_6d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -6675,6 +7256,7 @@ contains
 
   end subroutine getData_6d_i2
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_6d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:,:,:,:,:,:)
@@ -6717,6 +7299,7 @@ contains
 
   end subroutine readInto_6d_i2
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_6d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:,:,:,:,:,:)
@@ -6726,6 +7309,7 @@ contains
 
   end subroutine setData_6d_i2
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_6d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -6759,6 +7343,7 @@ contains
 
   end subroutine getData64_6d_i2
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_6d_i2(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: data(:,:,:,:,:,:)
@@ -6801,6 +7386,7 @@ contains
 
   end subroutine readInto64_6d_i2
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_6d_i2(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(in) :: values(:,:,:,:,:,:)
@@ -6810,6 +7396,7 @@ contains
 
   end subroutine setData64_6d_i2
 
+  !> \brief Read the explicit fill value or use the default for the requested kind.
   subroutine getVariableFillValue_i2(self, fvalue)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: fvalue
@@ -6822,6 +7409,7 @@ contains
 
   end subroutine getVariableFillValue_i2
 
+  !> \brief Read validity limits and the fill value, and select the validity test.
   subroutine getCFAttributes_i2(self, minValue, maxValue, fillValue, flagMissing)
     class(NcVariable), intent(in) :: self
     integer(i2), intent(out) :: minValue, maxValue, fillValue
@@ -6846,6 +7434,7 @@ contains
 
   end subroutine getCFAttributes_i2
 
+  !> \brief Set the variable fill value if no explicit fill value exists.
   subroutine setVariableFillValue_i2(self, fvalue)
     class(NcVariable), intent(inout) :: self
     integer(i2), intent(in) :: fvalue
@@ -6856,6 +7445,7 @@ contains
 
   end subroutine setVariableFillValue_i2
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_0d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data
@@ -6886,6 +7476,7 @@ contains
 
   end subroutine getData_0d_i4
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_0d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data
@@ -6916,6 +7507,7 @@ contains
 
   end subroutine readInto_0d_i4
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_0d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values
@@ -6925,6 +7517,7 @@ contains
 
   end subroutine setData_0d_i4
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_0d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data
@@ -6955,6 +7548,7 @@ contains
 
   end subroutine getData64_0d_i4
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_0d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data
@@ -6985,6 +7579,7 @@ contains
 
   end subroutine readInto64_0d_i4
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_0d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values
@@ -6994,6 +7589,7 @@ contains
 
   end subroutine setData64_0d_i4
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_1d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:)
@@ -7027,6 +7623,7 @@ contains
 
   end subroutine getData_1d_i4
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_1d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:)
@@ -7069,6 +7666,7 @@ contains
 
   end subroutine readInto_1d_i4
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_1d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:)
@@ -7078,6 +7676,7 @@ contains
 
   end subroutine setData_1d_i4
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_1d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:)
@@ -7111,6 +7710,7 @@ contains
 
   end subroutine getData64_1d_i4
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_1d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:)
@@ -7153,6 +7753,7 @@ contains
 
   end subroutine readInto64_1d_i4
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_1d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:)
@@ -7162,6 +7763,7 @@ contains
 
   end subroutine setData64_1d_i4
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_2d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:,:)
@@ -7195,6 +7797,7 @@ contains
 
   end subroutine getData_2d_i4
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_2d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:,:)
@@ -7237,6 +7840,7 @@ contains
 
   end subroutine readInto_2d_i4
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_2d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:,:)
@@ -7246,6 +7850,7 @@ contains
 
   end subroutine setData_2d_i4
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_2d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:,:)
@@ -7279,6 +7884,7 @@ contains
 
   end subroutine getData64_2d_i4
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_2d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:,:)
@@ -7321,6 +7927,7 @@ contains
 
   end subroutine readInto64_2d_i4
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_2d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:,:)
@@ -7330,6 +7937,7 @@ contains
 
   end subroutine setData64_2d_i4
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_3d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:,:,:)
@@ -7363,6 +7971,7 @@ contains
 
   end subroutine getData_3d_i4
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_3d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:,:,:)
@@ -7405,6 +8014,7 @@ contains
 
   end subroutine readInto_3d_i4
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_3d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:,:,:)
@@ -7414,6 +8024,7 @@ contains
 
   end subroutine setData_3d_i4
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_3d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:,:,:)
@@ -7447,6 +8058,7 @@ contains
 
   end subroutine getData64_3d_i4
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_3d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:,:,:)
@@ -7489,6 +8101,7 @@ contains
 
   end subroutine readInto64_3d_i4
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_3d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:,:,:)
@@ -7498,6 +8111,7 @@ contains
 
   end subroutine setData64_3d_i4
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_4d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:,:,:,:)
@@ -7531,6 +8145,7 @@ contains
 
   end subroutine getData_4d_i4
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_4d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:,:,:,:)
@@ -7573,6 +8188,7 @@ contains
 
   end subroutine readInto_4d_i4
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_4d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:,:,:,:)
@@ -7582,6 +8198,7 @@ contains
 
   end subroutine setData_4d_i4
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_4d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:,:,:,:)
@@ -7615,6 +8232,7 @@ contains
 
   end subroutine getData64_4d_i4
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_4d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:,:,:,:)
@@ -7657,6 +8275,7 @@ contains
 
   end subroutine readInto64_4d_i4
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_4d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:,:,:,:)
@@ -7666,6 +8285,7 @@ contains
 
   end subroutine setData64_4d_i4
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_5d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:,:,:,:,:)
@@ -7699,6 +8319,7 @@ contains
 
   end subroutine getData_5d_i4
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_5d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:,:,:,:,:)
@@ -7741,6 +8362,7 @@ contains
 
   end subroutine readInto_5d_i4
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_5d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:,:,:,:,:)
@@ -7750,6 +8372,7 @@ contains
 
   end subroutine setData_5d_i4
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_5d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:,:,:,:,:)
@@ -7783,6 +8406,7 @@ contains
 
   end subroutine getData64_5d_i4
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_5d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:,:,:,:,:)
@@ -7825,6 +8449,7 @@ contains
 
   end subroutine readInto64_5d_i4
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_5d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:,:,:,:,:)
@@ -7834,6 +8459,7 @@ contains
 
   end subroutine setData64_5d_i4
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_6d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -7867,6 +8493,7 @@ contains
 
   end subroutine getData_6d_i4
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_6d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:,:,:,:,:,:)
@@ -7909,6 +8536,7 @@ contains
 
   end subroutine readInto_6d_i4
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_6d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:,:,:,:,:,:)
@@ -7918,6 +8546,7 @@ contains
 
   end subroutine setData_6d_i4
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_6d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -7951,6 +8580,7 @@ contains
 
   end subroutine getData64_6d_i4
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_6d_i4(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: data(:,:,:,:,:,:)
@@ -7993,6 +8623,7 @@ contains
 
   end subroutine readInto64_6d_i4
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_6d_i4(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(in) :: values(:,:,:,:,:,:)
@@ -8002,6 +8633,7 @@ contains
 
   end subroutine setData64_6d_i4
 
+  !> \brief Read the explicit fill value or use the default for the requested kind.
   subroutine getVariableFillValue_i4(self, fvalue)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: fvalue
@@ -8014,6 +8646,7 @@ contains
 
   end subroutine getVariableFillValue_i4
 
+  !> \brief Read validity limits and the fill value, and select the validity test.
   subroutine getCFAttributes_i4(self, minValue, maxValue, fillValue, flagMissing)
     class(NcVariable), intent(in) :: self
     integer(i4), intent(out) :: minValue, maxValue, fillValue
@@ -8038,6 +8671,7 @@ contains
 
   end subroutine getCFAttributes_i4
 
+  !> \brief Set the variable fill value if no explicit fill value exists.
   subroutine setVariableFillValue_i4(self, fvalue)
     class(NcVariable), intent(inout) :: self
     integer(i4), intent(in) :: fvalue
@@ -8048,6 +8682,7 @@ contains
 
   end subroutine setVariableFillValue_i4
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_0d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data
@@ -8078,6 +8713,7 @@ contains
 
   end subroutine getData_0d_i8
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_0d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data
@@ -8108,6 +8744,7 @@ contains
 
   end subroutine readInto_0d_i8
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_0d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values
@@ -8117,6 +8754,7 @@ contains
 
   end subroutine setData_0d_i8
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_0d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data
@@ -8147,6 +8785,7 @@ contains
 
   end subroutine getData64_0d_i8
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_0d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data
@@ -8177,6 +8816,7 @@ contains
 
   end subroutine readInto64_0d_i8
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_0d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values
@@ -8186,6 +8826,7 @@ contains
 
   end subroutine setData64_0d_i8
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_1d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:)
@@ -8219,6 +8860,7 @@ contains
 
   end subroutine getData_1d_i8
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_1d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:)
@@ -8261,6 +8903,7 @@ contains
 
   end subroutine readInto_1d_i8
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_1d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:)
@@ -8270,6 +8913,7 @@ contains
 
   end subroutine setData_1d_i8
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_1d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:)
@@ -8303,6 +8947,7 @@ contains
 
   end subroutine getData64_1d_i8
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_1d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:)
@@ -8345,6 +8990,7 @@ contains
 
   end subroutine readInto64_1d_i8
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_1d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:)
@@ -8354,6 +9000,7 @@ contains
 
   end subroutine setData64_1d_i8
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_2d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:,:)
@@ -8387,6 +9034,7 @@ contains
 
   end subroutine getData_2d_i8
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_2d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:,:)
@@ -8429,6 +9077,7 @@ contains
 
   end subroutine readInto_2d_i8
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_2d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:,:)
@@ -8438,6 +9087,7 @@ contains
 
   end subroutine setData_2d_i8
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_2d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:,:)
@@ -8471,6 +9121,7 @@ contains
 
   end subroutine getData64_2d_i8
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_2d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:,:)
@@ -8513,6 +9164,7 @@ contains
 
   end subroutine readInto64_2d_i8
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_2d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:,:)
@@ -8522,6 +9174,7 @@ contains
 
   end subroutine setData64_2d_i8
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_3d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:,:,:)
@@ -8555,6 +9208,7 @@ contains
 
   end subroutine getData_3d_i8
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_3d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:,:,:)
@@ -8597,6 +9251,7 @@ contains
 
   end subroutine readInto_3d_i8
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_3d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:,:,:)
@@ -8606,6 +9261,7 @@ contains
 
   end subroutine setData_3d_i8
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_3d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:,:,:)
@@ -8639,6 +9295,7 @@ contains
 
   end subroutine getData64_3d_i8
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_3d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:,:,:)
@@ -8681,6 +9338,7 @@ contains
 
   end subroutine readInto64_3d_i8
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_3d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:,:,:)
@@ -8690,6 +9348,7 @@ contains
 
   end subroutine setData64_3d_i8
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_4d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:,:,:,:)
@@ -8723,6 +9382,7 @@ contains
 
   end subroutine getData_4d_i8
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_4d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:,:,:,:)
@@ -8765,6 +9425,7 @@ contains
 
   end subroutine readInto_4d_i8
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_4d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:,:,:,:)
@@ -8774,6 +9435,7 @@ contains
 
   end subroutine setData_4d_i8
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_4d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:,:,:,:)
@@ -8807,6 +9469,7 @@ contains
 
   end subroutine getData64_4d_i8
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_4d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:,:,:,:)
@@ -8849,6 +9512,7 @@ contains
 
   end subroutine readInto64_4d_i8
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_4d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:,:,:,:)
@@ -8858,6 +9522,7 @@ contains
 
   end subroutine setData64_4d_i8
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_5d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:,:,:,:,:)
@@ -8891,6 +9556,7 @@ contains
 
   end subroutine getData_5d_i8
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_5d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:,:,:,:,:)
@@ -8933,6 +9599,7 @@ contains
 
   end subroutine readInto_5d_i8
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_5d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:,:,:,:,:)
@@ -8942,6 +9609,7 @@ contains
 
   end subroutine setData_5d_i8
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_5d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:,:,:,:,:)
@@ -8975,6 +9643,7 @@ contains
 
   end subroutine getData64_5d_i8
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_5d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:,:,:,:,:)
@@ -9017,6 +9686,7 @@ contains
 
   end subroutine readInto64_5d_i8
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_5d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:,:,:,:,:)
@@ -9026,6 +9696,7 @@ contains
 
   end subroutine setData64_5d_i8
 
+  !> \brief Read the selected variable data, allocating array results.
   subroutine getData_6d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -9059,6 +9730,7 @@ contains
 
   end subroutine getData_6d_i8
 
+  !> \brief Read the selected variable data into an existing scalar or array.
   subroutine readInto_6d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:,:,:,:,:,:)
@@ -9101,6 +9773,7 @@ contains
 
   end subroutine readInto_6d_i8
 
+  !> \brief Write data to the selected variable slice.
   subroutine setData_6d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:,:,:,:,:,:)
@@ -9110,6 +9783,7 @@ contains
 
   end subroutine setData_6d_i8
 
+  !> \brief Read the selected variable data using 64-bit slice indices, allocating array results.
   subroutine getData64_6d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out), allocatable :: data(:,:,:,:,:,:)
@@ -9143,6 +9817,7 @@ contains
 
   end subroutine getData64_6d_i8
 
+  !> \brief Read into existing storage using 64-bit slice indices.
   subroutine readInto64_6d_i8(self, data, start, cnt, stride, map, mask)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: data(:,:,:,:,:,:)
@@ -9185,6 +9860,7 @@ contains
 
   end subroutine readInto64_6d_i8
 
+  !> \brief Write data to the selected variable slice using 64-bit indices.
   subroutine setData64_6d_i8(self, values, start, cnt, stride, map)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(in) :: values(:,:,:,:,:,:)
@@ -9194,6 +9870,7 @@ contains
 
   end subroutine setData64_6d_i8
 
+  !> \brief Read the explicit fill value or use the default for the requested kind.
   subroutine getVariableFillValue_i8(self, fvalue)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: fvalue
@@ -9206,6 +9883,7 @@ contains
 
   end subroutine getVariableFillValue_i8
 
+  !> \brief Read validity limits and the fill value, and select the validity test.
   subroutine getCFAttributes_i8(self, minValue, maxValue, fillValue, flagMissing)
     class(NcVariable), intent(in) :: self
     integer(i8), intent(out) :: minValue, maxValue, fillValue
@@ -9230,6 +9908,7 @@ contains
 
   end subroutine getCFAttributes_i8
 
+  !> \brief Set the variable fill value if no explicit fill value exists.
   subroutine setVariableFillValue_i8(self, fvalue)
     class(NcVariable), intent(inout) :: self
     integer(i8), intent(in) :: fvalue
@@ -9241,9 +9920,12 @@ contains
   end subroutine setVariableFillValue_i8
 
 
+  !> \brief Compute the requested slice shape using 32-bit indices.
   function getSlicingShape(self, instart, incnt, instride) result(out)
     class(NcVariable), intent(in) :: self
-    integer(i4), intent(in), optional :: instart(:), incnt(:), instride(:)
+    integer(i4), intent(in), optional :: instart(:) !< One-based starting index for each supplied axis, used when count is absent.
+    integer(i4), intent(in), optional :: incnt(:) !< Explicit element counts for the supplied axes.
+    integer(i4), intent(in), optional :: instride(:) !< Stride for each supplied axis, used when count is absent.
     integer(i4), allocatable :: out(:)
 
     out = self%getShape()
@@ -9262,9 +9944,12 @@ contains
 
   end function getSlicingShape
 
+  !> \brief Compute the requested slice shape using 64-bit indices.
   function getSlicingShape64(self, instart, incnt, instride) result(out)
     class(NcVariable), intent(in) :: self
-    integer(i8), intent(in), optional :: instart(:), incnt(:), instride(:)
+    integer(i8), intent(in), optional :: instart(:) !< One-based starting index for each supplied axis, used when count is absent.
+    integer(i8), intent(in), optional :: incnt(:) !< Explicit element counts for the supplied axes.
+    integer(i8), intent(in), optional :: instride(:) !< Stride for each supplied axis, used when count is absent.
     integer(i8), allocatable :: out(:)
 
     out = self%getShape64()
@@ -9282,9 +9967,11 @@ contains
 
   end function getSlicingShape64
 
+  !> \brief Match 32-bit slice lengths to the requested output rank.
+  !! Keep matching ranks as supplied. If needed, drop singleton axes to match the output rank.
   function getReadShape(slcshape, outrank) result(out)
-    integer(i4), intent(in) :: slcshape(:)
-    integer(i4), intent(in) :: outrank
+    integer(i4), intent(in) :: slcshape(:) !< Lengths of the sliced axes.
+    integer(i4), intent(in) :: outrank !< Requested number of output axes.
     integer(i4) :: naxis
     integer(i4), allocatable :: out(:)
 
@@ -9306,9 +9993,11 @@ contains
     end if
   end function getReadShape
 
+  !> \brief Match 64-bit slice lengths to the requested output rank.
+  !! Keep matching ranks as supplied. If needed, drop singleton axes to match the output rank.
   function getReadShape64(slcshape, outrank) result(out)
-    integer(i8), intent(in) :: slcshape(:)
-    integer(i4), intent(in) :: outrank
+    integer(i8), intent(in) :: slcshape(:) !< Lengths of the sliced axes.
+    integer(i4), intent(in) :: outrank !< Requested number of output axes.
     integer(i4) :: naxis
     integer(i8), allocatable :: out(:)
 
@@ -9328,11 +10017,11 @@ contains
     end if
   end function getReadShape64
 
+  !> \brief Translate a supported FORCES type code to a NetCDF type constant.
   function getDtypeFromString(dtype)
     character(len=32000) :: diagnostic_text ! Local reusable diagnostic formatting buffer
     integer(i4) :: getDtypeFromString
-    character(*)         :: dtype
-
+    character(*)         :: dtype !< FORCES type code.
     select case(dtype)
     case("f32")
        getDtypeFromString = NF90_FLOAT
@@ -9354,11 +10043,11 @@ contains
     end select
   end function getDtypeFromString
 
+  !> \brief Translate a supported NetCDF type constant to a FORCES type code.
   function getDtypeFromInteger(dtype)
     character(len=32000) :: diagnostic_text ! Local reusable diagnostic formatting buffer
     character(4) :: getDtypeFromInteger
-    integer(i4) :: dtype
-
+    integer(i4) :: dtype !< NetCDF type constant.
     select case(dtype)
     case(NF90_FLOAT)
        getDtypeFromInteger = "f32"
@@ -9380,8 +10069,10 @@ contains
     end select
   end function getDtypeFromInteger
 
+  !> \brief Translate a file creation mode name to its NetCDF flag.
+  !! Mode names are case-sensitive.
   function getCreationMode(cmode)
-    character(*), intent(in), optional :: cmode
+    character(*), intent(in), optional :: cmode !< Format name (NETCDF4 by default, SHARE, CLASSIC, HDF5, 64BIT_OFFSET).
     integer(i4) :: getCreationMode
     character(256) :: mode
 
@@ -9408,10 +10099,10 @@ contains
 
   end function getCreationMode
 
+  !> \brief Report a NetCDF error with its caller-supplied context.
   subroutine check(status, msg)
-    integer(i4), intent(in) :: status
-    character(*), intent(in) :: msg
-
+    integer(i4), intent(in) :: status !< Status returned by the NetCDF operation.
+    character(*), intent(in) :: msg !< Context describing the attempted operation.
     if (status /= NF90_NOERR) &
       call error_message(trim(msg), ': ', trim(nf90_strerror(status)))
   end subroutine check
