@@ -1,4 +1,4 @@
-!> \file mo_sce.f90
+!> \file mo_sce.F90
 !> \copydoc mo_sce
 
 !> \brief Shuffled Complex Evolution optimization algorithm.
@@ -395,11 +395,11 @@ CONTAINS
     character(512) :: format_str2        ! format string
     ! for random numbers
     real(dp) :: rand               ! random number
-    integer(i8), dimension(:), allocatable :: iseed              ! initial random seed
+    integer(i8) :: base_seed                                     ! shared base seed for the streams
+    integer(i8), dimension(:), allocatable :: iseed              ! retained for checkpoint layout compatibility
     integer(i8), dimension(:, :), allocatable :: save_state_unif    ! save state of uniform stream
     integer(i8), dimension(:, :), allocatable :: save_state_gauss   ! save state of gaussian stream
     type(rng_t), dimension(:), allocatable :: uniform_rng, gaussian_rng
-    real(dp), dimension(:), allocatable :: rand_tmp           ! random number
     integer(i4) :: ithread, n_threads ! OMP or not
     real(dp), dimension(:, :), allocatable :: xtmp               ! tmp array for complex reduction
     real(dp), dimension(:), allocatable :: ftmp               !            %
@@ -470,7 +470,6 @@ CONTAINS
       end if
 
       ! One random number chain per OpenMP thread
-      allocate(rand_tmp(n_threads))
       allocate(iseed(n_threads))
       allocate(save_state_unif(rng_state_size, n_threads))
       allocate(save_state_gauss(rng_state_size, n_threads))
@@ -540,13 +539,10 @@ CONTAINS
       end if
       if (present(myseed)) then
         if (myseed .lt. 1_i8) &
-          call error_message('mo_sce: seed should be non-negative')
-        forall(ii = 1 : n_threads) iseed(ii) = myseed + (ii - 1) * 1000_i8
+          call error_message('mo_sce: seed should be positive')
+        base_seed = myseed
       else
-        call get_timeseed(iseed(1))
-        do ii = 2_i4, n_threads
-          iseed(ii) = iseed(ii - 1_i4) + 1000_i8
-        end do
+        call get_timeseed(base_seed)
       end if
       if (present(myngs)) then
         if (myngs .lt. 1_i4) &
@@ -627,7 +623,7 @@ CONTAINS
         open(999, file = trim(adjustl(istmp_file)), action = 'write', status = 'unknown')
         write(999, *) '# settings :: general'
         write(999, *) '# nIterations    seed'
-        write(999, *) maxn, iseed
+        write(999, *) maxn, base_seed
         write(999, *) '# settings :: sce specific'
         write(999, *) '# sce_ngs    sce_npg    sce_nps'
         write(999, *) ngs, npg, nps
@@ -694,19 +690,15 @@ CONTAINS
       !
       !  Print seed
       if (iprint .lt. 2) then
-        write(diagnostic_text, *) ' Seeds used : ', iseed
+        write(diagnostic_text, *) ' Base seed used : ', base_seed
         call message(trim(diagnostic_text))
       end if
-      !  initialize random number generator: Uniform
+      ! Preserve the uniform offsets and give each Gaussian stream its own offset.
       do ii = 1_i4, n_threads
-        call uniform_rng(ii)%initialize(iseed(ii))
-        call uniform_rng(ii)%uniform(rand_tmp(ii))
-      end do
-      !  initialize random number generator: Gaussian
-      iseed = iseed + 1000_i8
-      do ii = 1_i4, n_threads
-        call gaussian_rng(ii)%initialize(iseed(ii))
-        call gaussian_rng(ii)%normal(rand_tmp(ii))
+        call uniform_rng(ii)%initialize(base_seed, stream_id = 1000_i8 * int(ii - 1_i4, i8))
+        call gaussian_rng(ii)%initialize(base_seed, stream_id = 1000_i8 * int(ii - 1_i4, i8) + 1_i8)
+        call uniform_rng(ii)%uniform(rand)
+        call gaussian_rng(ii)%normal(rand)
       end do
       iseed = 0_i8
       !
@@ -1015,7 +1007,6 @@ CONTAINS
       xx = dummy_xx(1 : size(pini, 1))
 
       ! allocate global arrays
-      allocate(rand_tmp(n_threads))
       allocate(iseed(n_threads))
       allocate(save_state_unif(rng_state_size, n_threads))
       allocate(save_state_gauss(rng_state_size, n_threads))

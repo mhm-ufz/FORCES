@@ -221,7 +221,7 @@ CONTAINS
               sdate(5) * 3600000_i8 + sdate(6) * 60000_i8 + sdate(7) * 1000_i8 + sdate(8)
     end if
     call uniform_rng%initialize(iseed)
-    call normal_rng%initialize(iseed)
+    call normal_rng%initialize(iseed, stream_id = 1_i8)
 
     ! Temporal file writing
     if(present(tmp_file)) then
@@ -505,7 +505,7 @@ CONTAINS
               sdate(5) * 3600000_i8 + sdate(6) * 60000_i8 + sdate(7) * 1000_i8 + sdate(8)
     end if
     call uniform_rng%initialize(iseed)
-    call normal_rng%initialize(iseed)
+    call normal_rng%initialize(iseed, stream_id = 1_i8)
 
     ! Masked parameters
     if (present(mask)) then
