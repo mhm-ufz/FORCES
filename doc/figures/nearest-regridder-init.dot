@@ -1,0 +1,21 @@
+digraph nearest_regridder_init {
+  node [shape=box, fontname="Helvetica", fontsize=10];
+  edge [fontname="Helvetica", fontsize=10];
+
+  select_space [label="Select coordinate space"];
+  matching [shape=diamond, label="Matching grids in\nnative coordinates?"];
+  direct [label="Intersect masks if requested,\nthen map by index with nearest-source fallback"];
+  lookup [label="Build source index and find\nnearest active source cells"];
+  derive [shape=diamond, label="Derive target mask?"];
+  filter [label="Keep target centres inside active\nsource cells and repack the map"];
+  ready [shape=oval, label="Target-to-source map ready"];
+
+  select_space -> matching;
+  matching -> direct [label="Yes"];
+  matching -> lookup [label="No"];
+  lookup -> derive;
+  derive -> filter [label="Yes"];
+  derive -> ready [label="No"];
+  direct -> ready;
+  filter -> ready;
+}

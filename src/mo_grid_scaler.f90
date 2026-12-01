@@ -893,11 +893,12 @@ contains
     !$omp end parallel do
   end subroutine scaler_pack_equal_fraction_1d
 
-  !> \brief Setup nearest-neighbor regridder from source and target grids.
-  !> \details Builds a transient spatial index over the active source cells and
-  !! stores the nearest source cell id for every active target cell. When
-  !! `derive_target_mask=.true.`, the target grid mask is first reduced by
-  !! local source-cell containment before the final active-cell mapping is built.
+  !> \brief Set up nearest-neighbor regridding between source and target grids.
+  !! The resulting map stores one source cell ID per active target cell for
+  !! reuse by `execute`. With mask derivation enabled, initialization can
+  !! modify the supplied target grid in place.
+  !!
+  !! \dotfile nearest-regridder-init.dot "Nearest-neighbor regridder initialization"
   subroutine nearest_regridder_init(this, source_grid, target_grid, use_aux, derive_target_mask)
     class(nearest_regridder_t), intent(inout) :: this
     type(grid_t), pointer, intent(in) :: source_grid

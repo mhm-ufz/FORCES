@@ -75,6 +75,8 @@ copied unchanged under `doc/doxygen-awesome-css/`. The header displays the proje
 version from `version.txt`. Local and GitLab builds retain Doxygen's local search.
 The HTML member overview groups the specific procedures of each type-bound
 generic into an expandable list. Each overload retains its Doxygen detail link.
+Use `\callgraph` or `\callergraph` on individual routines that benefit from a
+graph.
 
 ## GitLab publishing
 

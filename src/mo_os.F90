@@ -534,6 +534,7 @@ contains
   !!   - make head and tail optional
   !>\author Nicola Doering
   !>\date Aug 2020
+  !! \callergraph
   subroutine path_split(path, head, tail)
 
     implicit none
