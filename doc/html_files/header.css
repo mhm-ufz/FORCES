@@ -7,13 +7,26 @@
   width: 100%;
 }
 
-/* Named member groups retain Doxygen's fixed light-mode colors in the theme. */
-.contents div.groupHeader {
+/* Let named group headings and descriptions sit between the striped rows. */
+.contents table.memberdecls tr.groupHeader > td,
+.contents table.memberdecls tr.groupHeader + tr > td.ititle {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.contents table.memberdecls div.groupHeader {
   color: var(--page-foreground-color);
-  box-shadow: 13px 0 var(--page-background-color),
-              -13px 0 var(--page-background-color),
-               13px 1px var(--separator-color),
-              -13px 1px var(--separator-color);
+  box-shadow: none;
+}
+
+.contents .memberdecls tr[hidden] {
+  display: none;
+}
+
+.contents .memberdecls td.memItemRight > details > summary {
+  cursor: pointer;
 }
 
 /* Hide only Doxygen's outer project row; retain its children and tree logic. */

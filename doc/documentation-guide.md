@@ -73,6 +73,8 @@ standard renderer. The manual retains its source listings and index.
 The vendored theme is [doxygen-awesome v2.5.0](https://github.com/jothepro/doxygen-awesome-css/releases/tag/v2.5.0),
 copied unchanged under `doc/doxygen-awesome-css/`. The header displays the project
 version from `version.txt`. Local and GitLab builds retain Doxygen's local search.
+The HTML member overview groups the specific procedures of each type-bound
+generic into an expandable list. Each overload retains its Doxygen detail link.
 
 ## GitLab publishing
 
