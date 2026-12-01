@@ -122,6 +122,10 @@ The [README](README.md) provides the quick start.
   declaration and describe individual arguments in its specific procedures.
   If Doxygen exposes a private first routine after `contains`, use `\private`
   on its documentation and check any public type-bound alias.
+- List explicit public re-exports in the exporting module's
+  `\par Public re-exports` section. Link each name with `\ref` to its original
+  qualified declaration, label it with the name callers can import, and state
+  any feature requirements. Update the list when the public exports change.
 - Examples need matching `\file` and `\example` paths relative to `examples/`,
   each with `\copydoc` pointing to the program's documented name. Document input
   files, outputs, and optional dependencies; run fixture-based examples from the

@@ -6,6 +6,11 @@
 !!          a structured grid. A point set stores only coordinates; mesh
 !!          topology and point identifiers are intentionally not part of this
 !!          representation.
+!!
+!! \par Public re-exports
+!! Import the coordinate-system selectors \ref mo_grid_constants::cartesian "cartesian"
+!! and \ref mo_grid_constants::spherical "spherical" directly from `mo_points`.
+!!
 !! \par Examples
 !! - \ref 01_points_io.f90 : \copybrief 01_points_io.f90
 !! - \ref 02_points_nearest.f90 : \copybrief 02_points_nearest.f90

@@ -368,6 +368,22 @@ functional topics independent of the physical source layout. Attach C helpers
 and headers to the relevant topic, and preserve public module memberships in
 generated fallbacks as well as their templates.
 
+When a module makes a name imported with `use` public, list it in a
+`\par Public re-exports` section on that module's page. Doxygen indexes the
+original declaration. Use its qualified name as the link target and the
+name callers can import as the link label. For example, callers can use
+`use mo_grid, only: read_ascii_grid`, and the `mo_grid` documentation links
+to the routine in `mo_grid_helper`.
+
+```fortran
+!! \par Public re-exports
+!! For ASCII grid I/O, use \ref mo_grid_helper::read_ascii_grid "read_ascii_grid".
+```
+
+Keep the section in sync with the public exports. State any feature
+requirements, such as NetCDF support, and use the local public name as the
+label when the import is renamed.
+
 An example needs three linked descriptions: `\file` and `\example` blocks each
 copy the program's documentation, while the program block describes what it does:
 

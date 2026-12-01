@@ -6,6 +6,27 @@
 !!          This means, the grids have a constant cell size along axis and are assumed to be 2D.
 !!          In contrast to ascii grids, data will be assumed to follow xy axis order and increasing axis.
 !!          Ascii grids actually represent data with a decreasing y-axis and in yx order.
+!!
+!! \par Public re-exports
+!! The following names can also be imported directly from `mo_grid`.
+!! - Choose the coordinate system and row order with \ref mo_grid_constants::cartesian "cartesian",
+!!   \ref mo_grid_constants::spherical "spherical", \ref mo_grid_constants::keep_y "keep_y",
+!!   \ref mo_grid_constants::top_down "top_down", and \ref mo_grid_constants::bottom_up "bottom_up".
+!! - Select a cell area method with \ref mo_grid_constants::area_sum "area_sum",
+!!   \ref mo_grid_constants::area_full "area_full", and \ref mo_grid_constants::area_count "area_count".
+!! - Grid geometry helpers include \ref mo_grid_helper::coarse_ij "coarse_ij", \ref mo_grid_helper::id_bounds "id_bounds",
+!!   \ref mo_grid_helper::dist_latlon "dist_latlon", and \ref mo_grid_helper::check_factor "check_factor".
+!! - For ASCII grid I/O, use \ref mo_grid_helper::read_ascii_header "read_ascii_header",
+!!   \ref mo_grid_helper::read_ascii_grid "read_ascii_grid", and
+!!   \ref mo_grid_helper::write_ascii_grid "write_ascii_grid".
+!! - Store arrays in the \ref mo_grid_helper::data_t "data_t" container.
+!! - With NetCDF enabled, check axes with \ref mo_grid_helper::is_x_axis "is_x_axis",
+!!   \ref mo_grid_helper::is_y_axis "is_y_axis", \ref mo_grid_helper::is_z_axis "is_z_axis",
+!!   \ref mo_grid_helper::is_t_axis "is_t_axis", \ref mo_grid_helper::is_lon_coord "is_lon_coord",
+!!   \ref mo_grid_helper::is_lat_coord "is_lat_coord", and \ref mo_grid_helper::check_uniform_axis "check_uniform_axis".
+!! - With NetCDF enabled, extract data and masks with \ref mo_grid_helper::data_from_var "data_from_var"
+!!   and \ref mo_grid_helper::mask_from_var "mask_from_var".
+!!
 !! \par Examples
 !! - \ref 01_regridding.f90 : \copybrief 01_regridding.f90
 !!   \include 01_regridding.f90

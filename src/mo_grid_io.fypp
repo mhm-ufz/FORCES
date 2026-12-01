@@ -683,6 +683,20 @@
 
 !> \brief Creates NetCDF input or output files for gridded 2D data.
 !> \details NetCDF is first initialized and later on variables are put to the NetCDF.
+!!
+!! \par Public re-exports
+!! The following names can also be imported directly from `mo_grid_io`.
+!! - For variable metadata, use \ref mo_netcdf_utils::var "var", \ref mo_netcdf_utils::add_var "add_var",
+!!   and \ref mo_netcdf_utils::var_index "var_index".
+!! - To work with NetCDF time coordinates, use \ref mo_netcdf_utils::time_stepping "time_stepping",
+!!   \ref mo_datetime::time_units_delta "time_units_delta", and \ref mo_datetime::time_values "time_values".
+!! - Time-step selectors are \ref mo_datetime::hourly "hourly", \ref mo_datetime::daily "daily",
+!!   \ref mo_datetime::monthly "monthly", \ref mo_datetime::yearly "yearly",
+!!   \ref mo_datetime::varying "varying", and \ref mo_datetime::no_time "no_time".
+!! - Choose the timestamp location with \ref mo_datetime::start_timestamp "start_timestamp",
+!!   \ref mo_datetime::center_timestamp "center_timestamp", \ref mo_datetime::end_timestamp "end_timestamp",
+!!   and \ref mo_datetime::instant_timestamp "instant_timestamp".
+!!
 !! \par Examples
 !! - \ref 02_nc_output.f90 : \copybrief 02_nc_output.f90
 !!   \include 02_nc_output.f90

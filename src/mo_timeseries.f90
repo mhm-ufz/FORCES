@@ -6,6 +6,16 @@
 !!          reusable resampler for caller-owned time-series arrays. Datetime
 !!          objects are used at API boundaries, while resampling calculations
 !!          use integer time offsets.
+!!
+!! \par Public re-exports
+!! The following selectors from \ref mo_datetime can also be imported from `mo_timeseries`.
+!! - Time-step selectors are \ref mo_datetime::hourly "hourly", \ref mo_datetime::daily "daily",
+!!   \ref mo_datetime::monthly "monthly", \ref mo_datetime::yearly "yearly",
+!!   \ref mo_datetime::varying "varying", and \ref mo_datetime::no_time "no_time".
+!! - Choose the timestamp location with \ref mo_datetime::start_timestamp "start_timestamp",
+!!   \ref mo_datetime::center_timestamp "center_timestamp", \ref mo_datetime::end_timestamp "end_timestamp",
+!!   and \ref mo_datetime::instant_timestamp "instant_timestamp".
+!!
 !! \par Examples
 !! - \ref 04_points_timeseries_resample.f90 : \copybrief 04_points_timeseries_resample.f90
 !!   \include 04_points_timeseries_resample.f90

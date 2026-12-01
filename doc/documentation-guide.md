@@ -83,6 +83,9 @@ graph.
 The Read the Docs Doxygen configuration generates `html/forces.tag`. Each
 published version serves `forces.tag` beside its `index.html`. Consumers pair
 the tag with the HTML from that same version in their `TAGFILES` setting.
+For a re-exported name, use the original qualified declaration in downstream
+`\ref` commands. For example, use `mo_grid_helper::read_ascii_grid` for the
+routine that callers can import from `mo_grid`.
 
 ## GitLab publishing
 

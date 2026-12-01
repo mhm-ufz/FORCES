@@ -6,6 +6,11 @@
 !!          Data variables use either a time-slice layout or a station time-series
 !!          layout. The module intentionally does not encode
 !!          UGRID mesh topology; topology can be composed around point sets later.
+!!
+!! \par Public re-exports
+!! Import the variable metadata type \ref mo_netcdf_utils::var "var" and
+!! the append routine \ref mo_netcdf_utils::add_var "add_var" directly from `mo_points_io`.
+!!
 !> \authors Sebastian Müller
 !> \date Jun 2026
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
