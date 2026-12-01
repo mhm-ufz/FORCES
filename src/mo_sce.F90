@@ -228,7 +228,7 @@ CONTAINS
     use mo_orderpack, only : sort
     use mo_string_utils, only : num2str, compress
     use mo_rng, only : get_timeseed, rng_state_size, rng_t
-    !$ use omp_lib,      only: OMP_GET_THREAD_NUM, OMP_GET_NUM_THREADS
+    !$ use omp_lib, only : omp_get_max_threads, omp_get_thread_num
     use iso_fortran_env, only : output_unit, error_unit
     use mo_utils, only : is_finite, special_value
 #ifdef MPI
@@ -355,7 +355,7 @@ CONTAINS
     real(dp), dimension(:, :), allocatable :: x           ! coordinates of points in the population
     real(dp), dimension(:), allocatable :: xf          ! function values of x
     real(dp), dimension(size(pini, 1)) :: xx          ! coordinates of a single point in x
-    real(dp), dimension(1000) :: dummy_xx    ! dummy xx (only for namelist)
+    real(dp), dimension(1000) :: dummy_xx    ! unused field retained for checkpoint compatibility
     real(dp), dimension(:, :), allocatable :: cx          ! coordinates of points in a complex
     real(dp), dimension(:), allocatable :: cf          ! function values of cx
     real(dp), dimension(:, :), allocatable :: s           ! coordinates of points in the current sub-complex simplex
@@ -455,19 +455,14 @@ CONTAINS
       end if
 #endif
 
-      if (parall) then
-        ! OpenMP or not
-        n_threads = 1
-        !$  call message('--------------------------------------------------')
-        !$OMP parallel
-        !$    n_threads = OMP_GET_NUM_THREADS()
-        !$OMP end parallel
-        !$  write(diagnostic_text, *) '   SCE is parellel with ',n_threads,' threads'
-        !$  call message(trim(diagnostic_text))
-        !$  call message('--------------------------------------------------')
-      else
-        n_threads = 1
-      end if
+      n_threads = 1_i4
+      !$ if (parall) then
+      !$   n_threads = omp_get_max_threads()
+      !$   call message('--------------------------------------------------')
+      !$   write(diagnostic_text, *) '   SCE uses up to ', n_threads, ' threads'
+      !$   call message(trim(diagnostic_text))
+      !$   call message('--------------------------------------------------')
+      !$ end if
 
       ! One random number chain per OpenMP thread
       allocate(iseed(n_threads))
@@ -680,6 +675,7 @@ CONTAINS
       !  compute the total number of points in initial population
       npt = ngs * npg
       ngs1 = ngs
+      ngs2 = ngs
       npt1 = npt
       !
       if (iprint .lt. 2) then
@@ -791,10 +787,10 @@ CONTAINS
         !  generate npt1-1 random points distributed uniformly in the parameter
         !  space, and compute the corresponding function values
         ithread = 1
-        !$OMP parallel default(shared) private(ii,jj,ithread,xx)
+        !$OMP parallel num_threads(n_threads) default(shared) private(ii,jj,ithread,xx)
         !$OMP do
         do ii = 2, npt1
-          !$ ithread = OMP_GET_THREAD_NUM() + 1
+          !$ ithread = omp_get_thread_num() + 1_i4
           call getpnt(1, bl(1 : nn), bu(1 : nn), unit(1 : nn), pini(1 : nn), maskpara, &
                   uniform_rng(ithread), xx)
           do jj = 1, nn
@@ -975,7 +971,6 @@ CONTAINS
       dummy_bu = -9999.0_dp
       dummy_bu(1 : size(pini, 1)) = bu
       dummy_xx = -9999.0_dp
-      dummy_xx(1 : size(pini, 1)) = xx
       !
       do ii = 1, n_threads
         call uniform_rng(ii)%get_state(save_state_unif(:, ii))
@@ -1004,7 +999,6 @@ CONTAINS
       maskpara = dummy_maskpara(1 : size(pini, 1))
       bl = dummy_bl(1 : size(pini, 1))
       bu = dummy_bu(1 : size(pini, 1))
-      xx = dummy_xx(1 : size(pini, 1))
 
       ! allocate global arrays
       allocate(iseed(n_threads))
@@ -1041,7 +1035,6 @@ CONTAINS
       maskpara = dummy_maskpara(1 : size(pini, 1))
       bl = dummy_bl(1 : size(pini, 1))
       bu = dummy_bu(1 : size(pini, 1))
-      xx = dummy_xx(1 : size(pini, 1))
       !
       nloop = nloop + 1
       !
@@ -1061,7 +1054,7 @@ CONTAINS
         ! -----------------------------------------------------------------------
 
         ithread = 1
-        !$OMP parallel default(shared) &
+        !$OMP parallel num_threads(n_threads) default(shared) &
         !$OMP private(igs, loop, ithread, kk, k1, k2, jj, lpos_ok, lpos, rand, cx, cf, lcs, s, sf) &
         !$OMP private(icall_merk, iicall, ihistory_tmp, large)
         allocate(cx(npg, nn))
@@ -1072,7 +1065,7 @@ CONTAINS
         allocate(ihistory_tmp(maxn + 3 * ngs * nspl))
         !$OMP do
         comploop_omp : do igs = 1, ngs1
-          !$ ithread = OMP_GET_THREAD_NUM() + 1
+          !$ ithread = omp_get_thread_num() + 1_i4
           !
           !  assign points into complexes
           do k1 = 1, npg
@@ -1136,10 +1129,13 @@ CONTAINS
               large = merge(1.1_dp * large, 0.9_dp * large, large>0._dp)
             end if
             !
-            !  use the sub-complex to generate new point(s)
+            ! Snapshot the shared counter and best value before evaluating outside the lock.
+            !$OMP critical(sce_history)
             icall_merk = icall
-            iicall = icall
-            ihistory_tmp = history_tmp
+            ihistory_tmp(icall_merk) = history_tmp(icall_merk)
+            !$OMP end critical(sce_history)
+            if (icall_merk >= maxn) exit subcomploop_omp
+            iicall = icall_merk
 #ifdef MPI
             call cce(s(1 : nps, 1 : nn), sf(1 : nps), bl(1 : nn), bu(1 : nn), maskpara, xnstd(1 : nn), &
                     iicall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, ihistory_tmp, idot, comm)
@@ -1147,8 +1143,17 @@ CONTAINS
             call cce(s(1 : nps, 1 : nn), sf(1 : nps), bl(1 : nn), bu(1 : nn), maskpara, xnstd(1 : nn), &
                     iicall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, ihistory_tmp, idot)
 #endif
-            history_tmp(icall + 1 : icall + (iicall - icall_merk)) = ihistory_tmp(icall_merk + 1 : iicall)
+            ! Account for any improvements recorded by other complexes during evaluation.
+            !$OMP critical(sce_history)
+            if (maxit) then
+              history_tmp(icall + 1 : icall + (iicall - icall_merk)) = &
+                      max(history_tmp(icall), ihistory_tmp(icall_merk + 1 : iicall))
+            else
+              history_tmp(icall + 1 : icall + (iicall - icall_merk)) = &
+                      min(history_tmp(icall), ihistory_tmp(icall_merk + 1 : iicall))
+            end if
             icall = icall + (iicall - icall_merk)
+            !$OMP end critical(sce_history)
             !
             !  if the sub-complex is accepted, replace the new sub-complex
             !  into the complex
@@ -1452,7 +1457,6 @@ CONTAINS
       dummy_bu = -9999.0_dp
       dummy_bu(1 : size(pini, 1)) = bu
       dummy_xx = -9999.0_dp
-      dummy_xx(1 : size(pini, 1)) = xx
       !
       do ii = 1, n_threads
         call uniform_rng(ii)%get_state(save_state_unif(:, ii))
