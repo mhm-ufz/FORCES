@@ -405,12 +405,10 @@ contains
 
   !> \brief Create a log file and redirect all logging output to that file
   !> \details Formatted records use an explicit length of 65536. Opening failure restores stdout/stderr routing.
-  !> \param log_file_path Path to the log file to create
-  !> \param append If true, append to existing file; if false, overwrite
   subroutine log_redirect_to_file(log_file_path, append)
     use mo_kind, only: i4
-    character(len=*), intent(in) :: log_file_path !< Path to the log file
-    logical, intent(in), optional :: append !< Whether to append to existing file
+    character(len=*), intent(in) :: log_file_path !< Path to the log file to create.
+    logical, intent(in), optional :: append !< Append to the file if true, or overwrite it if false.
     logical :: append_flag
     integer :: ios
 

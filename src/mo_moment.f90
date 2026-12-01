@@ -64,8 +64,8 @@ MODULE mo_moment
   !!    See also example in pf_tests directory.
 
 
-  !>    \param[in]  "real(sp/dp) :: dat(:)"               1D-array with input numbers.
-  !>    \param[in]  "logical, optional :: mask(:)"        1D-array of logical values with `size(dat)`.
+  !>    \param[in]  dat               1D-array with input numbers.
+  !>    \param[in]  mask        1D-array of logical values with `size(dat)`.
   !!                                                      If present, only those locations in `vec`
   !!                                                      corresponding to the true values in mask are used.
   !>    \retval     "real(sp/dp) :: absdev"               Mean absolute deviations from average.
@@ -101,12 +101,12 @@ MODULE mo_moment
   !!
   !!    See also example in pf_tests directory.
 
-  !>    \param[in]  "real(sp/dp) :: dat(:)"         1D-array with input numbers
+  !>    \param[in]  dat         1D-array with input numbers
 
   !>    \retval     "real(sp/dp) :: average"        Average of all elements in dat
 
 
-  !>    \param[in]  "logical, optional :: mask(:)"  1D-array of logical values with `size(dat)`.
+  !>    \param[in]  mask  1D-array of logical values with `size(dat)`.
   !!                                                If present, only those locations in dat
   !!                                                corresponding to the true values in mask are used.
 
@@ -147,9 +147,9 @@ MODULE mo_moment
   !!    1.  LH Benedict & RD Gould, _Towards better uncertainty estimates for turbulence statistics_.
   !!        Experiments in Fluids 22, 129-136, 1996
   !!
-  !>    \param[in]  "real(sp/dp) :: dat(:)"         1D-array with input numbers.
-  !>    \param[in]  "integer(i4) :: r"              Order of the central moment, i.e. r=2 is variance.
-  !>    \param[in]  "logical, optional :: mask(:)"  1D-array of logical values with size(dat).
+  !>    \param[in]  dat         1D-array with input numbers.
+  !>    \param[in]  r              Order of the central moment, i.e. r=2 is variance.
+  !>    \param[in]  mask  1D-array of logical values with size(dat).
   !!                                                If present, only those locations in `dat`
   !!                                                corresponding to the true values in mask are used.
   !>    \retval "real(sp/dp) :: central_moment"     R-th central moment of elements in `dat`.
@@ -187,9 +187,9 @@ MODULE mo_moment
   !!    1.  LH Benedict & RD Gould, _Towards better uncertainty estimates for turbulence statistics_,
   !!        Experiments in Fluids 22, 129-136, 1996
   !!
-  !>    \param[in]  "real(sp/dp) :: dat(:)"                 1D-array with input numbers.
-  !>    \param[in]  "integer(i4) :: r"                      Order of the central moment, i.e. r=2 is variance.
-  !>    \param[in]  "logical, optional :: mask(:)"          1D-array of logical values with `size(dat)`.
+  !>    \param[in]  dat                 1D-array with input numbers.
+  !>    \param[in]  r                      Order of the central moment, i.e. r=2 is variance.
+  !>    \param[in]  mask          1D-array of logical values with `size(dat)`.
   !!                                                        If present, only those locations in dat
   !!                                                        corresponding to the true values in mask are used.
   !>    \retval     "real(sp/dp) :: central_moment_var"     Sampling variance of r-th central moment of elements in dat
@@ -222,10 +222,10 @@ MODULE mo_moment
   !!
   !!    See also example in pf_tests directory.
 
-  !>    \param[in]  "real(sp/dp) :: x(:)"           First 1D-array with input numbers.
-  !>    \param[in]  "real(sp/dp) :: y(:)"           Second 1D-array with input numbers.
+  !>    \param[in]  x           First 1D-array with input numbers.
+  !>    \param[in]  y           Second 1D-array with input numbers.
   !>    \retval     "real(sp/dp) :: correlation"    Correlation between \f$x\f$ and \f$y\f$.
-  !>    \param[in]  "logical, optional :: mask(:)"  1D-array of logical values with `size(x)`.
+  !>    \param[in]  mask  1D-array of logical values with `size(x)`.
   !!                                                If present, only those locations in dat
   !!                                                corresponding to the true values in mask are used.
 
@@ -234,7 +234,7 @@ MODULE mo_moment
   !>    \author Matthias Cuntz
   !>    \date Nov 2011
   !>    \date Dec 2011
-  !!        - covariance as <(x-<x>)(y-<y>)> instead of <xy>-<x><y>
+  !!        - covariance as \f$\langle(x-\langle x\rangle)(y-\langle y\rangle)\rangle\f$
 
   ! ------------------------------------------------------------------
 
@@ -262,9 +262,9 @@ MODULE mo_moment
   !!
   !!    See also example in test directory.
 
-  !>    \param[in]  "real(sp/dp) :: x(:)"           First 1D-array with input numbers.
-  !>    \param[in]  "real(sp/dp) :: y(:)"           Second 1D-array with input numbers.
-  !>    \param[in]  "logical, optional :: mask(:)"  1D-array of logical values with size(x).
+  !>    \param[in]  x           First 1D-array with input numbers.
+  !>    \param[in]  y           Second 1D-array with input numbers.
+  !>    \param[in]  mask  1D-array of logical values with size(x).
   !!                                                If present, only those locations in dat
   !!                                                corresponding to the true values in mask are used.
   !>    \retval     "real(sp/dp) :: covariance"     Covariance between x and y.
@@ -274,7 +274,7 @@ MODULE mo_moment
   !>    \author Matthias Cuntz
   !>    \date Nov 2011
   !>    \date Dec 2011
-  !!        - covariance as <(x-<x>)(y-<y>)> instead of <xy>-<x><y>
+  !!        - covariance as \f$\langle(x-\langle x\rangle)(y-\langle y\rangle)\rangle\f$
 
   ! ------------------------------------------------------------------
 
@@ -303,8 +303,8 @@ MODULE mo_moment
   !!    See also example in test directory.
 
 
-  !>    \param[in]  "real(sp/dp) :: dat(:)"         1D-array with input numbers.
-  !>    \param[in]  "logical, optional :: mask(:)"  1D-array of logical values with `size(dat)`.
+  !>    \param[in]  dat         1D-array with input numbers.
+  !>    \param[in]  mask  1D-array of logical values with `size(dat)`.
   !!                                                If present, only those locations in dat
   !!                                                corresponding to the true values in mask are used.
   !>    \retval     "real(sp/dp) :: kurtosis"       Kurtosis of all elements in dat.
@@ -339,8 +339,8 @@ MODULE mo_moment
   !!    \endcode
   !!    See also example in test directory.
   !!
-  !>    \param[in]  "real(sp/dp) :: dat(:)"           1D-array with input numbers.
-  !>    \param[in]  "logical, optional :: mask(:)"    1D-array of logical values with `size(dat)`.
+  !>    \param[in]  dat           1D-array with input numbers.
+  !>    \param[in]  mask    1D-array of logical values with `size(dat)`.
   !!                                                  If present, only those locations in dat
   !!                                                  corresponding to the true values in mask are used.
   !>    \retval     "real(sp/dp) :: mean"             Average of all elements in dat.
@@ -383,11 +383,11 @@ MODULE mo_moment
   !!    1. LH Benedict & RD Gould, _Towards better uncertainty estimates for turbulence statistics_,
   !!            Experiments in Fluids 22, 129-136, 1996
   !!
-  !>    \param[in]  "real(sp/dp) :: x(:)"                 First 1D-array
-  !>    \param[in]  "real(sp/dp) :: y(:)"                 Second 1D-array
-  !>    \param[in]  "integer(i4) :: r"                    Order of x
-  !>    \param[in]  "integer(i4) :: s"                    Order of y
-  !>    \param[in]  "logical, optional :: mask(:)"        1D-array of logical values with size(x).
+  !>    \param[in]  x                 First 1D-array
+  !>    \param[in]  y                 Second 1D-array
+  !>    \param[in]  r                    Order of x
+  !>    \param[in]  s                    Order of y
+  !>    \param[in]  mask        1D-array of logical values with size(x).
   !!                                                      If present, only those locations in dat
   !!                                                      corresponding to the true values in mask are used.
   !>    \retval     "real(sp/dp) :: mixed_central_moment" r,s-th mixed central moment between x and y
@@ -428,11 +428,11 @@ MODULE mo_moment
   !!    1. LH Benedict & RD Gould, _Towards better uncertainty estimates for turbulence statistics_,
   !!            Experiments in Fluids 22, 129-136, 1996
   !!
-  !>    \param[in]  "real(sp/dp) :: x(:)"                       First 1D-array
-  !>    \param[in]  "real(sp/dp) :: y(:)"                       Second 1D-array
-  !>    \param[in]  "integer(i4) :: r"                          Order of x
-  !>    \param[in]  "integer(i4) :: s"                          Order of y
-  !>    \param[in]  "logical, optional :: mask(:)"              1D-array of logical values with size(x).
+  !>    \param[in]  x                       First 1D-array
+  !>    \param[in]  y                       Second 1D-array
+  !>    \param[in]  r                          Order of x
+  !>    \param[in]  s                          Order of y
+  !>    \param[in]  mask              1D-array of logical values with size(x).
   !!                                                            If present, only those locations in dat
   !!                                                            corresponding to the true values in mask are used.
   !>    \retval     "real(sp/dp) :: mixed_central_moment_var"   Sampling variance of r,s-th mixed central moment between x and y
@@ -466,21 +466,21 @@ MODULE mo_moment
   !!                    mean=mean, stddev=stddev, absdev=absdev, mask=mask, sample=sample)
   !!         --> average = 3.5
 
-  !>    \param[in]  "real(sp/dp) :: dat(:)"               1D-array with input numbers.
-  !>    \param[in]  "logical, optional :: mask(:)"        1D-array of logical values with `size(dat)`.
+  !>    \param[in]  dat               1D-array with input numbers.
+  !>    \param[in]  mask        1D-array of logical values with `size(dat)`.
   !!                                                      If present, only those locations in vec
   !!                                                      corresponding to the true values in mask are used.
-  !>    \param[in]  "logical, optional :: sample"         Logical value.
+  !>    \param[in]  sample         Logical value.
   !!                                                      If present and False, the population variance and
   !!                                                      std-dev will be calculated (divide by n).
 
-  !>    \param[out] "real(sp/dp), optional :: average"    Average of input vector.
-  !>    \param[out] "real(sp/dp), optional :: variance"   Sample variance of input vector (either a sample or pupulation moment).
-  !>    \param[out] "real(sp/dp), optional :: skewness"   Skewness of input vector.
-  !>    \param[out] "real(sp/dp), optional :: kurtosis"   Excess kurtosis of input vector.
-  !>    \param[out] "real(sp/dp), optional :: mean"       Same as average.
-  !>    \param[out] "real(sp/dp), optional :: stddev"     Sqaure root of variance (either a sample or pupulation moment).
-  !>    \param[out] "real(sp/dp), optional :: absdev"     Mean absolute deviations from average.
+  !>    \param[out] average    Average of input vector.
+  !>    \param[out] variance   Sample variance of input vector (either a sample or pupulation moment).
+  !>    \param[out] skewness   Skewness of input vector.
+  !>    \param[out] kurtosis   Excess kurtosis of input vector.
+  !>    \param[out] mean       Same as average.
+  !>    \param[out] stddev     Sqaure root of variance (either a sample or pupulation moment).
+  !>    \param[out] absdev     Mean absolute deviations from average.
 
   !>    \note  Input values must be floating points. Inpt and all optional outputs must have same kind.
 
@@ -516,8 +516,8 @@ MODULE mo_moment
   !!    See also example in test directory.
 
 
-  !>    \param[in]  "real(sp/dp) :: dat(:)"               1D-array with input numbers.
-  !>    \param[in]  "logical, optional :: mask(:)"        1D-array of logical values with `size(dat)`.
+  !>    \param[in]  dat               1D-array with input numbers.
+  !>    \param[in]  mask        1D-array of logical values with `size(dat)`.
   !!                                                      If present, only those locations in vec
   !!                                                      corresponding to the true values in mask are used.
   !>    \retval     "real(sp/dp) :: skewness"             Skewness of all elements in dat.
@@ -549,8 +549,8 @@ MODULE mo_moment
   !!
   !!    See also example in test directory
 
-  !>    \param[in]  "real(sp/dp) :: dat(:)"               1D-array with input numbers.
-  !>    \param[in]  "logical, optional :: mask(:)"        1D-array of logical values with `size(dat)`.
+  !>    \param[in]  dat               1D-array with input numbers.
+  !>    \param[in]  mask        1D-array of logical values with `size(dat)`.
   !!                                                      If present, only those locations in vec
   !!                                                      corresponding to the true values in mask are used.
   !>    \retval     "real(sp/dp) :: stddev"               Sample standard deviation of all elements in dat.
@@ -589,8 +589,8 @@ MODULE mo_moment
   !!
   !!    See also example in test directory
 
-  !>    \param[in]  "real(sp/dp) :: dat(:)"               1D-array with input numbers.
-  !>    \param[in]  "logical, optional :: mask(:)"        1D-array of logical values with `size(dat)`.
+  !>    \param[in]  dat               1D-array with input numbers.
+  !>    \param[in]  mask        1D-array of logical values with `size(dat)`.
   !!                                                      If present, only those locations in vec
   !!                                                      corresponding to the true values in mask are used.
   !>    \retval     "real(sp/dp) :: variance"             Sample variance of all elements in dat.

@@ -191,7 +191,6 @@ module mo_datetime
   integer(i4), parameter :: MIN_YEAR = 1_i4 !< minimum for year
   integer(i4), parameter :: MAX_YEAR = 9999_i4 !< maximum for year
 
-  !> \class   puredate
   !> \brief   This is a container to hold only a date.
   type puredate
     integer(i4), public :: year = 1_i4                     !< 1 <= year <= 9999
@@ -222,26 +221,38 @@ module mo_datetime
     procedure, public :: year_start => d_year_start
     procedure, public :: month_start => d_month_start
     procedure, public :: week_start => d_week_start
+    !> \name Comparisons and date arithmetic
+    !! @{
+
     procedure, private :: d_eq, d_eq_dt
+    !> \brief Test whether a date is equal to another date or datetime.
     generic, public :: operator(==) => d_eq, d_eq_dt
     procedure, private :: d_neq, d_neq_dt
+    !> \brief Test whether a date is different from another date or datetime.
     generic, public :: operator(/=) => d_neq, d_neq_dt
     procedure, private :: d_lt, d_lt_dt
+    !> \brief Test whether a date is earlier than another date or datetime.
     generic, public :: operator(<) => d_lt, d_lt_dt
     procedure, private :: d_gt, d_gt_dt
+    !> \brief Test whether a date is later than another date or datetime.
     generic, public :: operator(>) => d_gt, d_gt_dt
     procedure, private :: d_leq, d_leq_dt
+    !> \brief Test whether a date is earlier than or equal to another date or datetime.
     generic, public :: operator(<=) => d_leq, d_leq_dt
     procedure, private :: d_geq, d_geq_dt
+    !> \brief Test whether a date is later than or equal to another date or datetime.
     generic, public :: operator(>=) => d_geq, d_geq_dt
     procedure, private :: d_add_td
     procedure, pass(this), private :: td_add_d
+    !> \brief Shift a date forward by a duration.
     generic, public :: operator(+) => d_add_td, td_add_d
     procedure, private :: d_sub_td, d_sub_d, d_sub_dt
+    !> \brief Shift a date backward by a duration or return the difference from another date or datetime.
     generic, public :: operator(-) => d_sub_td, d_sub_d, d_sub_dt
+    !> @}
+
   end type puredate
 
-  !> \class   puretime
   !> \brief   This is a container to hold only a time.
   type puretime
     integer(i4), public :: hour = 0_i4                     !< 0 <= hour < 24
@@ -264,28 +275,41 @@ module mo_datetime
     procedure, public :: previous_new_minute => t_previous_new_minute
     procedure, public :: hour_start => t_hour_start
     procedure, public :: minute_start => t_minute_start
+    !> \name Assignment, comparisons, and time arithmetic
+    !! @{
+
     procedure, private :: t_copy
+    !> \brief Copy a time of day.
     generic, public :: assignment(=) => t_copy
     procedure, private :: t_eq
+    !> \brief Test whether a time of day is equal to another time of day.
     generic, public :: operator(==) => t_eq
     procedure, private :: t_neq
+    !> \brief Test whether a time of day is different from another time of day.
     generic, public :: operator(/=) => t_neq
     procedure, private :: t_lt
+    !> \brief Test whether a time of day is earlier than another time of day.
     generic, public :: operator(<) => t_lt
     procedure, private :: t_gt
+    !> \brief Test whether a time of day is later than another time of day.
     generic, public :: operator(>) => t_gt
     procedure, private :: t_leq
+    !> \brief Test whether a time of day is earlier than or equal to another time of day.
     generic, public :: operator(<=) => t_leq
     procedure, private :: t_geq
+    !> \brief Test whether a time of day is later than or equal to another time of day.
     generic, public :: operator(>=) => t_geq
     procedure, private :: t_add_td
     procedure, pass(this), private :: td_add_t
+    !> \brief Shift a time of day forward by a duration.
     generic, public :: operator(+) => t_add_td, td_add_t
     procedure, private :: t_sub_td, t_sub_t
+    !> \brief Shift a time of day backward by a duration or return the difference between two times.
     generic, public :: operator(-) => t_sub_td, t_sub_t
+    !> @}
+
   end type puretime
 
-  !> \class   datetime
   !> \brief   This is a container to hold a date-time.
   type datetime
     integer(i4), public :: year = 1_i4                     !< 1 <= year <= 9999
@@ -332,28 +356,41 @@ module mo_datetime
     procedure, public :: minute_start => dt_minute_start
     procedure, public :: add => dt_add
     procedure, public :: sub => dt_sub
+    !> \name Assignment, comparisons, and datetime arithmetic
+    !! @{
+
     procedure, private :: dt_copy_dt, dt_copy_d
+    !> \brief Copy a datetime or initialize it from a date at midnight.
     generic, public :: assignment(=) => dt_copy_dt, dt_copy_d
     procedure, private :: dt_eq, dt_eq_d
+    !> \brief Test whether a datetime is equal to another datetime or date.
     generic, public :: operator(==) => dt_eq, dt_eq_d
     procedure, private :: dt_neq, dt_neq_d
+    !> \brief Test whether a datetime is different from another datetime or date.
     generic, public :: operator(/=) => dt_neq, dt_neq_d
     procedure, private :: dt_lt, dt_lt_d
+    !> \brief Test whether a datetime is earlier than another datetime or date.
     generic, public :: operator(<) => dt_lt, dt_lt_d
     procedure, private :: dt_gt, dt_gt_d
+    !> \brief Test whether a datetime is later than another datetime or date.
     generic, public :: operator(>) => dt_gt, dt_gt_d
     procedure, private :: dt_leq, dt_leq_d
+    !> \brief Test whether a datetime is earlier than or equal to another datetime or date.
     generic, public :: operator(<=) => dt_leq, dt_leq_d
     procedure, private :: dt_geq, dt_geq_d
+    !> \brief Test whether a datetime is later than or equal to another datetime or date.
     generic, public :: operator(>=) => dt_geq, dt_geq_d
     procedure, private :: dt_add_td
     procedure, pass(this), private :: td_add_dt
+    !> \brief Shift a datetime forward by a duration.
     generic, public :: operator(+) => dt_add_td, td_add_dt
     procedure, private :: dt_sub_td, dt_sub_dt, dt_sub_d
+    !> \brief Shift a datetime backward by a duration or return the difference from another datetime or date.
     generic, public :: operator(-) => dt_sub_td, dt_sub_dt, dt_sub_d
+    !> @}
+
   end type datetime
 
-  !> \class   timedelta
   !> \brief   This is a container to hold a defined time span.
   type timedelta
     integer(i4), public :: days = 0_i4                     !< days of the time-span
@@ -361,29 +398,45 @@ module mo_datetime
   contains
     procedure, public :: abs => td_abs
     procedure, public :: total_seconds => td_total_seconds
+    !> \name Assignment, comparisons, and duration arithmetic
+    !! @{
+
     procedure, private :: td_copy
+    !> \brief Copy a duration.
     generic, public :: assignment(=) => td_copy
     procedure, private :: td_eq
+    !> \brief Test whether a duration is equal to another duration.
     generic, public :: operator(==) => td_eq
     procedure, private :: td_neq
+    !> \brief Test whether a duration is different from another duration.
     generic, public :: operator(/=) => td_neq
     procedure, private :: td_lt
+    !> \brief Test whether a duration is shorter than another duration.
     generic, public :: operator(<) => td_lt
     procedure, private :: td_gt
+    !> \brief Test whether a duration is longer than another duration.
     generic, public :: operator(>) => td_gt
     procedure, private :: td_leq
+    !> \brief Test whether a duration is shorter than or equal to another duration.
     generic, public :: operator(<=) => td_leq
     procedure, private :: td_geq
+    !> \brief Test whether a duration is longer than or equal to another duration.
     generic, public :: operator(>=) => td_geq
     procedure, private :: td_add, td_pos
+    !> \brief Add two durations or apply unary plus to a duration.
     generic, public :: operator(+) => td_add, td_pos
     procedure, private :: td_sub, td_neg
+    !> \brief Subtract two durations or reverse the sign of a duration.
     generic, public :: operator(-) => td_sub, td_neg
     procedure, private :: td_mul1, td_mul1_dp
     procedure, pass(this), private :: td_mul2, td_mul2_dp
+    !> \brief Scale a duration by an integer or double-precision factor.
     generic, public :: operator(*) => td_mul1, td_mul2, td_mul1_dp, td_mul2_dp
     procedure, private :: td_div, td_div_dp, td_div_td
+    !> \brief Divide a duration by a scalar or return the real ratio of two durations.
     generic, public :: operator(/) => td_div, td_div_dp, td_div_td
+    !> @}
+
   end type timedelta
 
   ! constructor interface for date

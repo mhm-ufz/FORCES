@@ -47,8 +47,8 @@ MODULE mo_string_utils
   !!    \endcode
   !!    See also example in test directory.
 
-  !>    \param[in] "integer(i4/i8)/real(sp/dp)/logical :: num"  Number or logical
-  !>    \param[in] "character(len=*), optional :: form"         Format string\n
+  !>    \param[in] num  Number or logical
+  !>    \param[in] form         Format string\n
   !!                                                            Defaults are:\n
   !!                                                            i4    - '(I10)'\n
   !!                                                            i8    - '(I20)'\n
@@ -98,7 +98,7 @@ MODULE mo_string_utils
   !!    str = numarray2str(num)
   !!    \endcode
 
-  !>    \param[in] "integer(i4/i8)/real(sp/dp)/logical :: num(:)"    Array of numbers or logicals
+  !>    \param[in] num    Array of numbers or logicals
   !>    \retval "character(len=X) :: str"                            String of formatted input number or logical\n
 
   !>    \author Matthias Cuntz
@@ -146,8 +146,8 @@ CONTAINS
   !!    noSpaces = whiteSpaces = compress('H a l l o')
   !!    \endcode
 
-  !>     \param[in] "character(len=*) :: whiteSpaces"             String
-  !>     \param[out] "integer(i4), optional :: n"                 Integer
+  !>     \param[in] whiteSpaces             String
+  !>     \param[out] n                 Integer
   !>     \retval "character(len = len(whiteSpaces)) :: compress"  String where all all whitespace (spaces and tabs) are removed
 
   !>     \author Giovanni Dalmasso
@@ -197,11 +197,15 @@ CONTAINS
 
     end function compress
 
-    ! replaces text
-    ! e.g. replace_text('our hour', 'our', 'their') --> 'their htheir'
+    !> \brief Replace occurrences of a substring, including within words.
+    !! The search uses the trimmed substring and restarts after each replacement.
+    !! Use a nonempty search string and a replacement that does not reintroduce
+    !! the search string. Equal search and replacement strings leave the input unchanged.
     function replace_text (s,text,rep)  result(outs)
-      character(*)        :: s,text,rep
-      character(len(s)+100) :: outs     ! provide outs with extra 100 char len
+      character(*) :: s !< Input string.
+      character(*) :: text !< Substring to replace.
+      character(*) :: rep !< Replacement text, with trailing spaces ignored.
+      character(len(s)+100) :: outs !< Result buffer. Longer replacement results are truncated.
       integer             :: i, nt, nr
 
       outs = s ; nt = len_trim(text) ; nr = len_trim(rep)
@@ -310,9 +314,9 @@ CONTAINS
   !!    divide_string('I want to test this routine!', ' ', strArr(:))
   !!    \endcode
 
-  !>    \param[in] "CHARACTER(len=*), INTENT(IN) :: string"     - string to be divided
-  !>    \param[in] "CHARACTER(len=*), INTENT(IN) :: delim"      - delimiter specifying places for division
-  !>    \param[out] "CHARACTER(len=*), DIMENSION(:), ALLOCATABLE,  INTENT(OUT) :: strArr"
+  !>    \param[in] string     - string to be divided
+  !>    \param[in] delim      - delimiter specifying places for division
+  !>    \param[out] strArr
   !!                 Array of substrings, has to be allocateable and is handed to the routine unallocated
 
   !>    \note
@@ -380,8 +384,8 @@ CONTAINS
   !!    isequal = equalString(string1,string2)
   !!    \endcode
 
-  !>    \param[in] "character(len=*) :: string1"    String
-  !>    \param[in] "character(len=*) :: string2"    String
+  !>    \param[in] string1    String
+  !>    \param[in] string2    String
   !>    \retval "logical :: eq" Logical value if string equal
 
   !>    \author David Schaefer
@@ -424,7 +428,7 @@ CONTAINS
   !!    if (nonull(str)) write(*,*) trim(str)
   !!    \endcode
 
-  !>    \param[in] "character(len=*) :: str"    String
+  !>    \param[in] str    String
   !>    \retval "logical :: used"               .true.: string was already set; .false.: string still in initialised state
 
   !>    \author Matthias Cuntz
@@ -457,8 +461,8 @@ CONTAINS
   !!    string_parts = splitString(string,delim)
   !!    \endcode
 
-  !>    \param[in] "character(len=*) :: string"    String
-  !>    \param[in] "character(len=*) :: delim"     String
+  !>    \param[in] string    String
+  !>    \param[in] delim     String
   !>    \retval "character(len=245) :: out(:)"     Array of splitted strings
 
   !>    \author David Schaefer
@@ -564,7 +568,7 @@ CONTAINS
   !!    low = tolower('Hallo')
   !!    \endcode
 
-  !>    \param[in] "character(len=*) :: upper"                String
+  !>    \param[in] upper                String
   !>    \retval    "character(len=len_trim(upper)) :: low"    String where all uppercase in input is converted to lowercase
 
   !>    \author Matthias Cuntz
@@ -605,7 +609,7 @@ CONTAINS
   !!    up = toupper('Hallo')
   !!    \endcode
 
-  !>    \param[in] "character(len=*) :: lower"            String
+  !>    \param[in] lower            String
   !>    \retval "character(len=len_trim(lower)) :: up"    String where all lowercase in input is converted to uppercase
 
   !>    \author Matthias Cuntz
@@ -749,7 +753,7 @@ CONTAINS
   !!    num = str2num(string)
   !!    \endcode
 
-  !>    \param[in] "character(len=*) :: string"    String
+  !>    \param[in] string    String
   !>    \retval "integer  :: out(:)"               Numerical array of letters
 
   !>    \author David Schaefer

@@ -21,14 +21,12 @@ MODULE mo_opt_eval_utils
 
   private
 
-  !> \class   config_t
   !> \brief   Type to hold the configuration of an evaluation function.
   type config_t
     real(dp),    dimension(:), allocatable :: parameters  !< parameters for the evaluation function
     integer(i4), dimension(:), allocatable :: opti_indices  !< optimization indices for the evaluation function (used for MPI)
   end type config_t
 
-  !> \class   sim_data_t
   !> \brief   Type to hold all the simulated data of an evaluation function.
   type sim_data_t
     type(sim_var_t), dimension(:), allocatable :: variables  !< array of all simulated variables
@@ -43,6 +41,7 @@ MODULE mo_opt_eval_utils
     procedure, private :: sim_data_set_pointer_3d
     procedure, private :: sim_data_set_pointer_4d
     procedure, private :: sim_data_set_pointer_5d
+    !> \brief Associate a caller's pointer with the stored simulation data for a named variable.
     generic, public   :: set_pointer => sim_data_set_pointer_1d, sim_data_set_pointer_2d, &
       sim_data_set_pointer_3d, sim_data_set_pointer_4d, sim_data_set_pointer_5d
     procedure, private :: sim_data_set_data_1d
@@ -50,11 +49,11 @@ MODULE mo_opt_eval_utils
     procedure, private :: sim_data_set_data_3d
     procedure, private :: sim_data_set_data_4d
     procedure, private :: sim_data_set_data_5d
+    !> \brief Copy simulation values into the stored array for a named variable.
     generic, public   :: set_data => sim_data_set_data_1d, sim_data_set_data_2d, &
       sim_data_set_data_3d, sim_data_set_data_4d, sim_data_set_data_5d
     end type sim_data_t
 
-  !> \class   sim_var_t
   !> \brief   Type to hold a single simulated variable of an evaluation function.
   !> \details Can hold data with 1 to 5 dimensions.
   type sim_var_t

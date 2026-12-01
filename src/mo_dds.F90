@@ -67,25 +67,23 @@ CONTAINS
   !!            _Dynamically dimensioned search algorithm for computationally efficient watershed
   !!            model calibration_, Water Resour. Res., 43, W01413, doi:10.1029/2005WR004723.
   !!
-  !>        \param[inout] "class(optimizee) :: objective"               Objective to search the optimum
-  !>        \param[in] "real(dp) :: pini(:)"                 inital value of decision variables
-  !>        \param[in] "real(dp) :: prange(size(pini),2)"    Min/max range of decision variables
-  !>        \param[in] "real(dp), optional           :: r"                 DDS perturbation parameter\n
+  !>        \param[inout] objective               Objective to search the optimum
+  !>        \param[in] pini                 inital value of decision variables
+  !>        \param[in] prange    Min/max range of decision variables
+  !>        \param[in] r                 DDS perturbation parameter\n
   !!                                                                       (default: 0.2)
-  !>        \param[in] "integer(i8), optional        :: seed"              User seed to initialise the random number generator
+  !>        \param[in] seed              User seed to initialise the random number generator
   !!                                                                       (default: None)
-  !>        \param[in] "integer(i8), optional        :: maxiter"           Maximum number of iteration or function evaluation
+  !>        \param[in] maxiter           Maximum number of iteration or function evaluation
   !!                                                                       (default: 1000)
-  !>        \param[in] "logical, optional            :: maxit"             Maximization (.True.) or
+  !>        \param[in] maxit             Maximization (.True.) or
   !!                                                                       minimization (.False.) of function
   !!                                                                       (default: .False.)
-  !>        \param[in] "logical, optional            :: mask(size(pini))"  parameter to be optimized (true or false)
+  !>        \param[in] mask  parameter to be optimized (true or false)
   !!                                                                       (default: .True.)
-  !>        \param[in]  "character(len=*) , optional :: tmp_file"          file with temporal output
-  !>        \param[in] "type(MPI_Comm), optional :: comm" MPI worker communicator in MPI builds.
-  !!                  Omit it for local objective evaluation. A supplied communicator requires caller-managed active MPI.
-  !>        \param[out] "real(dp), optional              :: funcbest"    the best value of the function.
-  !>        \param[out] "real(dp), optional, allocatable :: history(:)"  the history of best function values,
+  !>        \param[in]  tmp_file          file with temporal output
+  !>        \param[out] funcbest    the best value of the function.
+  !>        \param[out] history  the history of best function values,
   !!                                                                     history(maxiter)=funcbest\n
   !!                                          allocatable only to be in correspondance with other optimization routines
   !>        \retval "real(dp) :: DDS"   The parameters of the point which is estimated to minimize the function.
@@ -136,7 +134,7 @@ CONTAINS
     logical, dimension(:), optional, intent(in) :: mask     ! parameter to be optimized (true or false)
     character(len = *), optional, intent(in) :: tmp_file    ! file for temporal output
 #ifdef MPI
-    type(MPI_Comm), optional, intent(in) :: comm !< MPI worker communicator, valid during this call
+    type(MPI_Comm), optional, intent(in) :: comm !< Optional MPI worker communicator. The caller must keep MPI active during this call.
 #endif
     real(dp), optional, intent(out) :: funcbest ! Best value of the function.
     real(dp), dimension(:), optional, intent(out), &
@@ -394,21 +392,21 @@ CONTAINS
   !!       MDDS extents normal DDS by a continuous reduction of the DDS pertubation parameter r from 0.3 to 0.05,
   !!       and by allowing a larger function value with a certain probablity.
 
-  !>        \param[inout] "class(optimizee) :: objective"               Objective to search the optimum
-  !>        \param[in] "real(dp) :: pini(:)"                 inital value of decision variables
-  !>        \param[in] "real(dp) :: prange(size(pini),2)"    Min/max range of decision variables
-  !>        \param[in] "integer(i8), optional        :: seed"              User seed to initialise the random number generator
+  !>        \param[inout] objective               Objective to search the optimum
+  !>        \param[in] pini                 inital value of decision variables
+  !>        \param[in] prange    Min/max range of decision variables
+  !>        \param[in] seed              User seed to initialise the random number generator
   !!                                                                       (default: None)
-  !>        \param[in] "integer(i8), optional        :: maxiter"           Maximum number of iteration or function evaluation
+  !>        \param[in] maxiter           Maximum number of iteration or function evaluation
   !!                                                                       (default: 1000)
-  !>        \param[in] "logical, optional            :: maxit"             Maximization (.True.) or
+  !>        \param[in] maxit             Maximization (.True.) or
   !!                                                                       minimization (.False.) of function
   !!                                                                       (default: .False.)
-  !>        \param[in] "logical, optional            :: mask(size(pini))"  parameter to be optimized (true or false)
+  !>        \param[in] mask  parameter to be optimized (true or false)
   !!                                                                       (default: .True.)
-  !>        \param[in]  "character(len=*) , optional :: tmp_file"          file with temporal output
-  !>        \param[out] "real(dp), optional              :: funcbest"    the best value of the function.
-  !>        \param[out] "real(dp), optional, allocatable :: history(:)"  the history of best function values,
+  !>        \param[in]  tmp_file          file with temporal output
+  !>        \param[out] funcbest    the best value of the function.
+  !>        \param[out] history  the history of best function values,
   !!                                                                      history(maxiter)=funcbest\n
   !!                                          allocatable only to be in correspondance with other optimization routines
   !>        \return real(dp) :: MDDS  &mdash;  The parameters of the point which is estimated to minimize the function.

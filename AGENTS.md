@@ -115,8 +115,13 @@ The [README](README.md) provides the quick start.
 
 - Group C helper files and headers with their related functionality. Document C
   arguments, results, buffer ownership, truncation, and platform differences.
-- Document types with `!> \class type_name`, procedures with `\brief`, and
-  non-obvious assumptions with short block comments.
+- Put a `!> \brief` immediately before a derived type or procedure. Use
+  `\name` member groups when they help readers navigate a long type declaration.
+  Document dummies on their declarations with `!<`, including in abstract
+  interfaces. Document a generic interface's shared behavior at the generic
+  declaration and describe individual arguments in its specific procedures.
+  If Doxygen exposes a private first routine after `contains`, use `\private`
+  on its documentation and check any public type-bound alias.
 - Examples need matching `\file` and `\example` paths relative to `examples/`,
   each with `\copydoc` pointing to the program's documented name. Document input
   files, outputs, and optional dependencies; run fixture-based examples from the

@@ -852,9 +852,23 @@ contains
   function path_join_char_opt(p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16) result(join)
     use mo_string_utils, only : endswith
     implicit none
-    character(len=*), intent(in)           :: p1 !< initial path
-    character(len=*), intent(in), optional :: p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16 ! given paths
-    character(:), allocatable              :: join !< joined paths
+    character(len=*), intent(in)           :: p1  !< Initial path segment.
+    character(len=*), intent(in), optional :: p2  !< Second path segment.
+    character(len=*), intent(in), optional :: p3  !< Third path segment.
+    character(len=*), intent(in), optional :: p4  !< Fourth path segment.
+    character(len=*), intent(in), optional :: p5  !< Fifth path segment.
+    character(len=*), intent(in), optional :: p6  !< Sixth path segment.
+    character(len=*), intent(in), optional :: p7  !< Seventh path segment.
+    character(len=*), intent(in), optional :: p8  !< Eighth path segment.
+    character(len=*), intent(in), optional :: p9  !< Ninth path segment.
+    character(len=*), intent(in), optional :: p10 !< Tenth path segment.
+    character(len=*), intent(in), optional :: p11 !< Eleventh path segment.
+    character(len=*), intent(in), optional :: p12 !< Twelfth path segment.
+    character(len=*), intent(in), optional :: p13 !< Thirteenth path segment.
+    character(len=*), intent(in), optional :: p14 !< Fourteenth path segment.
+    character(len=*), intent(in), optional :: p15 !< Fifteenth path segment.
+    character(len=*), intent(in), optional :: p16 !< Sixteenth path segment.
+    character(:), allocatable              :: join !< Joined path.
 
     join = path_as_posix(p1)
     if (present(p2)) join = path_join_char(join, p2)

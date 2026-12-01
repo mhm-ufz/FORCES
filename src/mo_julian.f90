@@ -65,7 +65,7 @@ MODULE mo_julian
   !!    call caldat(1)
   !!    \endcode
 
-  !>    \param[in] "character(len=*)/integer(i4) :: selector"     {"julian"/1|"365day"/2|"360day"/3}
+  !>    \param[in] selector     {"julian"/1|"365day"/2|"360day"/3}
 
   !>    \author David Schaefer
   !>    \date Jan 2015
@@ -116,7 +116,7 @@ CONTAINS
   !!    idx = selectCalendar(3)
   !!    \endcode
 
-  !>    \param[in] "integer(i4), optional :: selector"     Calendar selector {1|2|3}
+  !>    \param[in] selector     Calendar selector {1|2|3}
 
   !>    \author David Schaefer
   !>    \date Jan 2015
@@ -152,11 +152,11 @@ CONTAINS
   !!    call caldat(julday, dd, mm, yy)
   !!    \endcode
 
-  !>    \param[in] "integer(i4) :: julday"     Julian day
-  !>    \param[out] "integer(i4) :: dd"        Day in month of Julian day
-  !>    \param[out] "integer(i4) :: mm"        Month in year of Julian day
-  !>    \param[out] "integer(i4) :: yy"        Year of Julian day
-  !>    \param[in] "integer(i4) :: calendar"   The calendar to use, the global calendar
+  !>    \param[in] julian     Julian day
+  !>    \param[out] dd        Day in month of Julian day
+  !>    \param[out] mm        Month in year of Julian day
+  !>    \param[out] yy        Year of Julian day
+  !>    \param[in] calendar   The calendar to use, the global calendar
   !!                                           will be used by default
 
   !>    \author David Schaefer
@@ -198,15 +198,15 @@ CONTAINS
   !!    call dec2date(fJulian, dd, mm, yy, hh, nn, ss)
   !!    \endcode
 
-  !>    \param[in] "real(dp) :: fJulian"                  fractional Julian day
-  !>    \param[in] "integer(i4), optional :: calendar"    The calendar to use, the global calendar
+  !>    \param[in] julian                  fractional Julian day
+  !>    \param[in] calendar    The calendar to use, the global calendar
   !!                                                      will be used by default
-  !>    \param[out] "integer(i4), optional :: dd"         Day in month of Julian day
-  !>    \param[out] "integer(i4), optional :: mm"         Month in year of Julian day
-  !>    \param[out] "integer(i4), optional :: yy"         Year of Julian day
-  !>    \param[out] "integer(i4), optional :: hh"         Hour of Julian day
-  !>    \param[out] "integer(i4), optional :: nn"         Minute in hour of Julian day
-  !>    \param[out] "integer(i4), optional :: ss"         Second in minute of hour of Julian day
+  !>    \param[out] dd         Day in month of Julian day
+  !>    \param[out] mm         Month in year of Julian day
+  !>    \param[out] yy         Year of Julian day
+  !>    \param[out] hh         Hour of Julian day
+  !>    \param[out] nn         Minute in hour of Julian day
+  !>    \param[out] ss         Second in minute of hour of Julian day
 
 
   !     HISTORY
@@ -248,13 +248,13 @@ CONTAINS
   !!    date2dec = date2dec(dd, mm, yy, hh, nn, ss)
   !!    \endcode
 
-  !>    \param[in] "integer(i4), optional :: dd"         Day in month of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: mm"         Month in year of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: yy"         Year of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: hh"         Hours of Julian day (default: 0)
-  !>    \param[in] "integer(i4), optional :: nn"         Minutes of hour of Julian day (default: 0)
-  !>    \param[in] "integer(i4), optional :: ss"         Secondes of minute of hour of Julian day (default: 0)
-  !>    \param[in] "integer(i4), optional :: calendar"   The calendar to use, the global calendar
+  !>    \param[in] dd         Day in month of Julian day (default: 1)
+  !>    \param[in] mm         Month in year of Julian day (default: 1)
+  !>    \param[in] yy         Year of Julian day (default: 1)
+  !>    \param[in] hh         Hours of Julian day (default: 0)
+  !>    \param[in] nn         Minutes of hour of Julian day (default: 0)
+  !>    \param[in] ss         Secondes of minute of hour of Julian day (default: 0)
+  !>    \param[in] calendar   The calendar to use, the global calendar
   !!                                                     will be used by default
   !>    \retval "real(dp) :: date2dec"                   Fractional Julian day
 
@@ -297,10 +297,10 @@ CONTAINS
   !!    date2dec = date2dec(dd, mm, yy)
   !!    \endcode
 
-  !>    \param[in] "integer(i4) :: dd"                    Day in month of Julian day
-  !>    \param[in] "integer(i4) :: mm"                    Month in year of Julian day
-  !>    \param[in] "integer(i4) :: yy"                    Year of Julian day
-  !>    \param[in] "integer(i4), optional :: calendar"    The calendar to use, the global calendar
+  !>    \param[in] dd                    Day in month of Julian day
+  !>    \param[in] mm                    Month in year of Julian day
+  !>    \param[in] yy                    Year of Julian day
+  !>    \param[in] calendar    The calendar to use, the global calendar
   !!                                                      will be used by default
 
   !>    \retval "integer(i4) :: julian"                   Julian day
@@ -355,10 +355,10 @@ CONTAINS
   !!        It is essentially the same as Numerical Recipes but uses astronomical instead of historical units.
 
 
-  !>    \param[in] "integer(i4) :: Julday"     Julian day
-  !>    \param[out] "integer(i4) :: dd"         Day in month of Julian day
-  !>    \param[out] "integer(i4) :: mm"         Month in year of Julian day
-  !>    \param[out] "integer(i4) :: yy"         Year of Julian day
+  !>    \param[in] julian     Julian day
+  !>    \param[out] dd         Day in month of Julian day
+  !>    \param[out] mm         Month in year of Julian day
+  !>    \param[out] yy         Year of Julian day
 
   !>    \note Julian day definition starts at noon of the 1st January 4713 BC.\n
   !!    Here, the astronomical definition is used,
@@ -453,12 +453,12 @@ CONTAINS
   !!        Numerical regulation of fractions is after \n
   !!    3.  IDL routine julday.pro. Copyright (c) 1988-2011, ITT Visual Information Solutions.
 
-  !>    \param[in] "integer(i4), optional :: dd"         Day in month of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: mm"         Month in year of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: yy"         Year of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: hh"         Hours of Julian day (default: 0)
-  !>    \param[in] "integer(i4), optional :: nn"         Minutes of hour of Julian day (default: 0)
-  !>    \param[in] "integer(i4), optional :: ss"         Secondes of minute of hour of Julian day (default: 0)
+  !>    \param[in] dd         Day in month of Julian day (default: 1)
+  !>    \param[in] mm         Month in year of Julian day (default: 1)
+  !>    \param[in] yy         Year of Julian day (default: 1)
+  !>    \param[in] hh         Hours of Julian day (default: 0)
+  !>    \param[in] nn         Minutes of hour of Julian day (default: 0)
+  !>    \param[in] ss         Secondes of minute of hour of Julian day (default: 0)
   !>    \retval "real(dp) :: date2dec"                   Fractional Julian day
 
   !>    \note Julian day definition starts at noon of the 1st January 4713 BC.\n
@@ -578,13 +578,13 @@ CONTAINS
   !!        It is essentially the same as Numerical Recipes but uses astronomical instead of historical units.
   !!        Here the sometimes 60 sec as output are corrected at the end.
 
-  !>    \param[in] "real(dp) :: fJulian"                  fractional Julian day
-  !>    \param[out] "integer(i4), optional :: dd"         Day in month of Julian day
-  !>    \param[out] "integer(i4), optional :: mm"         Month in year of Julian day
-  !>    \param[out] "integer(i4), optional :: yy"         Year of Julian day
-  !>    \param[out] "integer(i4), optional :: hh"         Hour of Julian day
-  !>    \param[out] "integer(i4), optional :: nn"         Minute in hour of Julian day
-  !>    \param[out] "integer(i4), optional :: ss"         Second in minute of hour of Julian day
+  !>    \param[in] fJulian                  fractional Julian day
+  !>    \param[out] dd         Day in month of Julian day
+  !>    \param[out] mm         Month in year of Julian day
+  !>    \param[out] yy         Year of Julian day
+  !>    \param[out] hh         Hour of Julian day
+  !>    \param[out] nn         Minute in hour of Julian day
+  !>    \param[out] ss         Second in minute of hour of Julian day
 
   !>    \note Julian day definition starts at noon of the 1st January 4713 BC.\n
   !!    Here, the astronomical definition is used,
@@ -715,9 +715,9 @@ CONTAINS
   !!    2.  http://en.wikipedia.org/wiki/Julian_day
   !!        It is essentially the same as Numerical Recipes but uses astronomical instead of historical units.
 
-  !>    \param[in] "integer(i4) :: dd"         Day in month of Julian day
-  !>    \param[in] "integer(i4) :: mm"         Month in year of Julian day
-  !>    \param[in] "integer(i4) :: yy"         Year of Julian day
+  !>    \param[in] dd         Day in month of Julian day
+  !>    \param[in] mm         Month in year of Julian day
+  !>    \param[in] yy         Year of Julian day
   !>    \retval "integer(i4) :: julian"        Julian day
 
   !>    \note Julian day definition starts at noon of the 1st January 4713 BC.\n
@@ -795,9 +795,9 @@ CONTAINS
   !!    \endcode
   !!    See also example in test directory
 
-  !>    \param[in] "integer(i4) :: dd"         Day in month of IMSL Julian day
-  !>    \param[in] "integer(i4) :: mm"         Month in year of IMSL Julian day
-  !>    \param[in] "integer(i4) :: yy"         Year of IMSL Julian day
+  !>    \param[in] dd         Day in month of IMSL Julian day
+  !>    \param[in] mm         Month in year of IMSL Julian day
+  !>    \param[in] yy         Year of IMSL Julian day
   !>    \retval "integer(i4) :: julian"        IMSL Julian day, i.e. days before or after 01.01.1900
 
   !>    \author Matthias Cuntz
@@ -834,10 +834,10 @@ CONTAINS
   !!    \endcode
   !!    See also example in test directory
 
-  !>    \param[in] "integer(i4) :: julian"     IMSL Julian day, i.e. days before or after 01.01.1900
-  !>    \param[out] "integer(i4) :: dd"         Day in month of IMSL Julian day
-  !>    \param[out] "integer(i4) :: mm"         Month in year of IMSL Julian day
-  !>    \param[out] "integer(i4) :: yy"         Year of IMSL Julian day
+  !>    \param[in] julian     IMSL Julian day, i.e. days before or after 01.01.1900
+  !>    \param[out] dd         Day in month of IMSL Julian day
+  !>    \param[out] mm         Month in year of IMSL Julian day
+  !>    \param[out] yy         Year of IMSL Julian day
 
   !>    \author Matthias Cuntz
   !>    \date Dec 2011
@@ -871,10 +871,10 @@ CONTAINS
   !!    call caldat360(julday, dd, mm, yy)
   !!    \endcode
 
-  !>    \param[in] "integer(i4) :: julday"     Julian day
-  !>    \param[out] "integer(i4) :: dd"         Day in month of Julian day
-  !>    \param[out] "integer(i4) :: mm"         Month in year of Julian day
-  !>    \param[out] "integer(i4) :: yy"         Year of Julian day
+  !>    \param[in] julday     Julian day
+  !>    \param[out] dd         Day in month of Julian day
+  !>    \param[out] mm         Month in year of Julian day
+  !>    \param[out] yy         Year of Julian day
 
   !>    \author  David Schaefer
   !>    \date Oct 2015
@@ -909,9 +909,9 @@ CONTAINS
   !!    julian = julday360(dd, mm, yy)
   !!    \endcode
 
-  !>    \param[in] "integer(i4) :: dd"         Day in month of Julian day
-  !>    \param[in] "integer(i4) :: mm"         Month in year of Julian day
-  !>    \param[in] "integer(i4) :: yy"         Year of Julian day
+  !>    \param[in] dd         Day in month of Julian day
+  !>    \param[in] mm         Month in year of Julian day
+  !>    \param[in] yy         Year of Julian day
   !>    \retval "integer(i4) :: julian"        Julian day
 
   !>    \author David Schaefer
@@ -945,13 +945,13 @@ CONTAINS
   !!    call dec2date360(fJulian, dd, mm, yy, hh, nn, ss)
   !!    \endcode
 
-  !>    \param[in] "real(dp) :: fJulian"     fractional Julian day
-  !>    \param[out] "integer(i4), optional :: dd"         Day in month of Julian day
-  !>    \param[out] "integer(i4), optional :: mm"         Month in year of Julian day
-  !>    \param[out] "integer(i4), optional :: yy"         Year of Julian day
-  !>    \param[out] "integer(i4), optional :: hh"         Hour of Julian day
-  !>    \param[out] "integer(i4), optional :: nn"         Minute in hour of Julian day
-  !>    \param[out] "integer(i4), optional :: ss"         Second in minute of hour of Julian day
+  !>    \param[in] fJulian     fractional Julian day
+  !>    \param[out] dd         Day in month of Julian day
+  !>    \param[out] mm         Month in year of Julian day
+  !>    \param[out] yy         Year of Julian day
+  !>    \param[out] hh         Hour of Julian day
+  !>    \param[out] nn         Minute in hour of Julian day
+  !>    \param[out] ss         Second in minute of hour of Julian day
 
   !>    \author David Schaefer
   !>    \date Oct 2015
@@ -1013,12 +1013,12 @@ CONTAINS
   !!    date2dec360 = date2dec360(dd, mm, yy, hh, nn, ss)
   !!    \endcode
 
-  !>    \param[in] "integer(i4), optional :: dd"         Day in month of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: mm"         Month in year of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: yy"         Year of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: hh"         Hours of Julian day (default: 0)
-  !>    \param[in] "integer(i4), optional :: nn"         Minutes of hour of Julian day (default: 0)
-  !>    \param[in] "integer(i4), optional :: ss"         Secondes of minute of hour of Julian day (default: 0)
+  !>    \param[in] dd         Day in month of Julian day (default: 1)
+  !>    \param[in] mm         Month in year of Julian day (default: 1)
+  !>    \param[in] yy         Year of Julian day (default: 1)
+  !>    \param[in] hh         Hours of Julian day (default: 0)
+  !>    \param[in] nn         Minutes of hour of Julian day (default: 0)
+  !>    \param[in] ss         Secondes of minute of hour of Julian day (default: 0)
   !>    \retval "real(dp) :: date2dec360"                 Fractional Julian day
 
   !>    \author David Schaefer
@@ -1076,10 +1076,10 @@ CONTAINS
   !!    call caldat365(julday, dd, mm, yy)
   !!    \endcode
 
-  !>    \param[in] "integer(i4) :: julday"     Julian day
-  !>    \param[out] "integer(i4) :: dd"         Day in month of Julian day
-  !>    \param[out] "integer(i4) :: mm"         Month in year of Julian day
-  !>    \param[out] "integer(i4) :: yy"         Year of Julian day
+  !>    \param[in] julday     Julian day
+  !>    \param[out] dd         Day in month of Julian day
+  !>    \param[out] mm         Month in year of Julian day
+  !>    \param[out] yy         Year of Julian day
 
   !>    \author David Schaefer
   !>    \date Dec 2015
@@ -1122,9 +1122,9 @@ CONTAINS
   !!    julian = julday365(dd, mm, yy)
   !!    \endcode
 
-  !>    \param[in] "integer(i4) :: dd"         Day in month of Julian day
-  !>    \param[in] "integer(i4) :: mm"         Month in year of Julian day
-  !>    \param[in] "integer(i4) :: yy"         Year of Julian day
+  !>    \param[in] dd         Day in month of Julian day
+  !>    \param[in] mm         Month in year of Julian day
+  !>    \param[in] yy         Year of Julian day
   !>    \retval "integer(i4) :: julian"        Julian day
 
   !>    \author David Schaefer
@@ -1160,13 +1160,13 @@ CONTAINS
   !!    call dec2date365(fJulian, dd, mm, yy, hh, nn, ss)
   !!    \endcode
 
-  !>    \param[in] "real(dp) :: fJulian"                  fractional Julian day
-  !>    \param[out] "integer(i4), optional :: dd"         Day in month of Julian day
-  !>    \param[out] "integer(i4), optional :: mm"         Month in year of Julian day
-  !>    \param[out] "integer(i4), optional :: yy"         Year of Julian day
-  !>    \param[out] "integer(i4), optional :: hh"         Hour of Julian day
-  !>    \param[out] "integer(i4), optional :: nn"         Minute in hour of Julian day
-  !>    \param[out] "integer(i4), optional :: ss"         Second in minute of hour of Julian day
+  !>    \param[in] fJulian                  fractional Julian day
+  !>    \param[out] dd         Day in month of Julian day
+  !>    \param[out] mm         Month in year of Julian day
+  !>    \param[out] yy         Year of Julian day
+  !>    \param[out] hh         Hour of Julian day
+  !>    \param[out] nn         Minute in hour of Julian day
+  !>    \param[out] ss         Second in minute of hour of Julian day
 
   !>    \author David Schaefer
   !>    \date Dec 2015
@@ -1228,12 +1228,12 @@ CONTAINS
   !!    date2dec365 = date2dec365(dd, mm, yy, hh, nn, ss)
   !!    \endcode
 
-  !>    \param[in] "integer(i4), optional :: dd"        Day in month of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: mm"        Month in year of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: yy"        Year of Julian day (default: 1)
-  !>    \param[in] "integer(i4), optional :: hh"        Hours of Julian day (default: 0)
-  !>    \param[in] "integer(i4), optional :: nn"        Minutes of hour of Julian day (default: 0)
-  !>    \param[in] "integer(i4), optional :: ss"        Secondes of minute of hour of Julian day (default: 0)
+  !>    \param[in] dd        Day in month of Julian day (default: 1)
+  !>    \param[in] mm        Month in year of Julian day (default: 1)
+  !>    \param[in] yy        Year of Julian day (default: 1)
+  !>    \param[in] hh        Hours of Julian day (default: 0)
+  !>    \param[in] nn        Minutes of hour of Julian day (default: 0)
+  !>    \param[in] ss        Secondes of minute of hour of Julian day (default: 0)
   !>    \retval "real(dp) :: date2dec365"               Fractional Julian day
 
   !>    \author David Schaefer

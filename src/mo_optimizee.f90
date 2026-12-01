@@ -150,6 +150,7 @@ contains
   end subroutine evaluate_multi_function
 
   !> \brief Implementation of the evaluate procedure for a simple function
+  !! \private
   function evaluate_function(self, parameters, sigma, stddev_new, likeli_new) result(value)
       class(function_optimizee), intent(inout) :: self
       real(dp), dimension(:), intent(in) :: parameters !< parameter set

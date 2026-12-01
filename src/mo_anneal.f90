@@ -317,7 +317,7 @@ CONTAINS
           result(parabest)
 
     IMPLICIT NONE
-    class(optimizee), intent(inout) :: objective                         !< objective to optimize
+    class(optimizee), intent(inout) :: objective                         !< Objective evaluated during the annealing search.
     procedure(parameter_range), optional :: prange_func                  !< parameter bounds at the current point
     real(dp), dimension(:), intent(in) :: para                         !< initial parameter
 
@@ -921,7 +921,7 @@ CONTAINS
   !> \brief Estimate temperature from the requested number of valid samples.
   real(dp) function GetTemperature_dp(objective, paraset, acc_goal, prange, prange_func, &
           samplesize, maskpara, seeds, printflag, weight, maxit, undef_funcval) result(temperature)
-    class(optimizee), intent(inout) :: objective !< objective to sample
+    class(optimizee), intent(inout) :: objective !< Objective evaluated to estimate the starting temperature.
     real(dp), intent(in) :: paraset(:) !< valid starting point
     real(dp), intent(in) :: acc_goal !< target acceptance ratio
     real(dp), optional, intent(in) :: prange(size(paraset), 2) !< lower and upper bound per parameter
