@@ -50,6 +50,27 @@ if(PFUNIT_FOUND)
     list(APPEND testnames ${testname})
   endforeach()
 
+  if(TARGET test_mo_string)
+    add_executable(string_cases string_cases.f90)
+    target_link_libraries(string_cases PRIVATE ${LIB_NAME})
+    add_dependencies(test_mo_string string_cases)
+    add_test(NAME test_mo_string_fatal_get
+      COMMAND ${CMAKE_COMMAND}
+        "-DPROGRAM=$<TARGET_FILE:string_cases>"
+        "-DCASE=string-fatal-get"
+        "-DEXPECTED_EXIT=1"
+        "-DEXPECTED=string%get (dp): invalid syntax"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/expect_logging_case.cmake")
+    add_test(NAME test_mo_string_recover_get
+      COMMAND ${CMAKE_COMMAND}
+        "-DPROGRAM=$<TARGET_FILE:string_cases>"
+        "-DCASE=string-recover-get"
+        "-DEXPECTED_EXIT=0"
+        "-DEXPECTED="
+        "-DFORBIDDEN=[forces]"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/expect_logging_case.cmake")
+  endif()
+
   if(TARGET test_mo_message OR TARGET test_mo_forces_message OR TARGET test_mo_logging OR TARGET test_mo_cli)
     add_executable(logging_cases logging_cases.F90)
     target_link_libraries(logging_cases PRIVATE ${LIB_NAME})
