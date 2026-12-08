@@ -26,6 +26,6 @@ program string_values
   call fields%get(ids, stat=stat, errmsg=errmsg)
   do i = 1, size(labels)
     if (stat(i) /= STRING_OK) call error_message(labels(i)%char(), ': ', trim(errmsg(i)))
-    write(*, '(a,1x,i0)') labels(i)%char(), ids(i)
+    write(*, '(dt,1x,i0)') labels(i), ids(i)
   end do
 end program string_values

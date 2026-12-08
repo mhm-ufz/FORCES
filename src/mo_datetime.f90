@@ -11,6 +11,9 @@
 !!          These type can be used in arithmetic operations (+, -, *, /) and can be compared (<, >, <=, >=, ==, /=)
 !!          where it makes sense.
 !!
+!!          Plain DT writes the `%str()` value of a `puredate`, `puretime`, or `datetime`.
+!!          List-directed output uses character formatting. Namelist output and DT options report an I/O error.
+!!
 !!          The following example demonstrates the functionality:
 !!          \code{.f90}
 !!          program main
@@ -24,7 +27,7 @@
 !!            ! create dates add time-deltas
 !!            date1 = datetime(2000, 2, 28)
 !!            date2 = date1 + one_day()
-!!            print*, date2%str()
+!!            print '(dt)', date2
 !!            date3 = date1 + 2 * one_day()
 !!            print*, date3%str()
 !!
@@ -196,6 +199,8 @@ module mo_datetime
     procedure, public :: to_datetime
     procedure, public :: to_ordinal
     procedure, public :: str => d_str
+    procedure, private :: d_write_formatted
+    generic, public :: write(formatted) => d_write_formatted
     procedure, public :: julian => d_julian
     procedure, public :: weekday => d_weekday
     procedure, public :: doy => d_doy
@@ -242,6 +247,8 @@ module mo_datetime
     procedure, public :: replace => t_replace
     procedure, public, pass(in_time) :: with_date => dt_from_date_time
     procedure, public :: str => t_str
+    procedure, private :: t_write_formatted
+    generic, public :: write(formatted) => t_write_formatted
     procedure, public :: day_second => t_day_second
     procedure, public :: is_midnight => t_is_new_day
     procedure, public :: is_new_day => t_is_new_day
@@ -288,6 +295,8 @@ module mo_datetime
     procedure, public :: date => get_date
     procedure, public :: time => get_time
     procedure, public :: str => dt_str
+    procedure, private :: dt_write_formatted
+    generic, public :: write(formatted) => dt_write_formatted
     procedure, public :: julian => dt_julian
     procedure, public :: weekday => dt_weekday
     procedure, public :: doy => dt_doy
@@ -1186,6 +1195,37 @@ contains
     dt_str = d_str(this%date()) // " " // t_str(this%time())
   end function dt_str
 
+  !> \brief Write a timestamp in YYYY-MM-DD HH:MM:SS format.
+  subroutine dt_write_formatted(this, unit, iotype, v_list, iostat, iomsg)
+    class(datetime), intent(in) :: this
+    integer, intent(in) :: unit !< Unit supplied by the parent write statement.
+    character(*), intent(in) :: iotype !< Formatting mode supplied by the parent write statement.
+    integer, intent(in) :: v_list(:) !< Optional DT edit descriptor parameters.
+    integer, intent(out) :: iostat !< I/O status returned to the parent write statement.
+    character(*), intent(inout) :: iomsg !< Diagnostic on failure.
+
+    call write_datetime_text(this%str(), unit, iotype, v_list, iostat, iomsg)
+  end subroutine dt_write_formatted
+
+  !> \brief Write the date or time text using the parent's formatted unit.
+  subroutine write_datetime_text(text, unit, iotype, v_list, iostat, iomsg)
+    character(*), intent(in) :: text !< Formatted date or time value.
+    integer, intent(in) :: unit !< Unit supplied by the parent write statement.
+    character(*), intent(in) :: iotype !< Formatting mode supplied by the parent write statement.
+    integer, intent(in) :: v_list(:) !< Optional DT edit descriptor parameters.
+    integer, intent(out) :: iostat !< I/O status returned to the parent write statement.
+    character(*), intent(inout) :: iomsg !< Diagnostic on failure.
+
+    if (iotype == 'DT' .and. size(v_list) == 0) then
+      write(unit, '(a)', iostat=iostat, iomsg=iomsg) text
+    else if (iotype == 'LISTDIRECTED') then
+      write(unit, *, iostat=iostat, iomsg=iomsg) text
+    else
+      iostat = 1
+      iomsg = 'date and time output supports plain DT and list-directed formatting'
+    end if
+  end subroutine write_datetime_text
+
   !> \brief datetime as fractional julian day
   pure real(dp) function dt_julian(this, calendar)
     implicit none
@@ -1741,6 +1781,18 @@ contains
     write(d_str, "(i4.4, '-' ,i2.2, '-', i2.2)") this%year, this%month, this%day
   end function d_str
 
+  !> \brief Write a date in YYYY-MM-DD format.
+  subroutine d_write_formatted(this, unit, iotype, v_list, iostat, iomsg)
+    class(puredate), intent(in) :: this
+    integer, intent(in) :: unit !< Unit supplied by the parent write statement.
+    character(*), intent(in) :: iotype !< Formatting mode supplied by the parent write statement.
+    integer, intent(in) :: v_list(:) !< Optional DT edit descriptor parameters.
+    integer, intent(out) :: iostat !< I/O status returned to the parent write statement.
+    character(*), intent(inout) :: iomsg !< Diagnostic on failure.
+
+    call write_datetime_text(this%str(), unit, iotype, v_list, iostat, iomsg)
+  end subroutine d_write_formatted
+
   !> \brief date as fractional julian day
   pure real(dp) function d_julian(this, calendar)
     implicit none
@@ -2127,6 +2179,18 @@ contains
     class(puretime), intent(in) :: this
     write(t_str, "(i2.2, ':', i2.2, ':', i2.2)") this%hour, this%minute, this%second
   end function t_str
+
+  !> \brief Write a time in HH:MM:SS format.
+  subroutine t_write_formatted(this, unit, iotype, v_list, iostat, iomsg)
+    class(puretime), intent(in) :: this
+    integer, intent(in) :: unit !< Unit supplied by the parent write statement.
+    character(*), intent(in) :: iotype !< Formatting mode supplied by the parent write statement.
+    integer, intent(in) :: v_list(:) !< Optional DT edit descriptor parameters.
+    integer, intent(out) :: iostat !< I/O status returned to the parent write statement.
+    character(*), intent(inout) :: iomsg !< Diagnostic on failure.
+
+    call write_datetime_text(this%str(), unit, iotype, v_list, iostat, iomsg)
+  end subroutine t_write_formatted
 
   !> \brief time to second of the day
   pure integer(i4) function t_day_second(this)

@@ -12,6 +12,8 @@
 !! Character construction, operators, and most bindings apply element by element to arrays.
 !! Typed conversion supports integers, single- and double-precision reals, logicals,
 !! and FORCES datetime values. Real and logical conversion follows mo_string_conversion.
+!! Use `write(unit, '(DT)') value` to write the exact text. List-directed output
+!! uses character formatting. Namelist output and DT options report an I/O error.
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_core
@@ -63,6 +65,9 @@ module mo_string
     generic, public :: set => string_set_char, string_set_i1, string_set_i2, string_set_i4, string_set_i8, &
       string_set_sp, string_set_dp, string_set_lgt, string_set_datetime
     generic, public :: assignment(=) => string_set_char
+
+    procedure, private :: string_write_formatted
+    generic, public :: write(formatted) => string_write_formatted
 
     procedure, private :: string_equals_char, string_equals_string
     generic, public :: equals => string_equals_char, string_equals_string
@@ -141,6 +146,25 @@ contains
       text = ''
     end if
   end function string_char
+
+  !> \brief Write the string using the parent's formatted unit.
+  subroutine string_write_formatted(this, unit, iotype, v_list, iostat, iomsg)
+    class(string), intent(in) :: this
+    integer, intent(in) :: unit !< Unit supplied by the parent write statement.
+    character(*), intent(in) :: iotype !< Formatting mode supplied by the parent write statement.
+    integer, intent(in) :: v_list(:) !< Optional DT edit descriptor parameters.
+    integer, intent(out) :: iostat !< I/O status returned to the parent write statement.
+    character(*), intent(inout) :: iomsg !< Diagnostic on failure.
+
+    if (iotype == 'DT' .and. size(v_list) == 0) then
+      write(unit, '(a)', iostat=iostat, iomsg=iomsg) this%char()
+    else if (iotype == 'LISTDIRECTED') then
+      write(unit, *, iostat=iostat, iomsg=iomsg) this%char()
+    else
+      iostat = 1
+      iomsg = 'string output supports plain DT and list-directed formatting'
+    end if
+  end subroutine string_write_formatted
 
   !> \brief Return the text as a character expression safe for intrinsic operations.
   pure function string_text(this) result(text)

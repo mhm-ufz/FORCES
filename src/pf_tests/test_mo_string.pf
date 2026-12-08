@@ -15,6 +15,29 @@ module test_mo_string
 contains
 
   @test
+  subroutine test_formatted_output()
+    type(string) :: values(3)
+    character(32) :: output, errmsg
+    integer :: stat
+
+    values(1) = ' a  '
+    values(2) = ''
+    write(output, '(a,3(dt,a),i0)', iostat=stat) '[', values(1), '][', values(2), '][', values(3), ']', 42
+    @assertEqual(0, stat)
+    @assertEqual('[ a  ][][]42', trim(output))
+
+    values(1) = 'two words'
+    write(output, *, iostat=stat) values(1)
+    @assertEqual(0, stat)
+    @assertEqual('two words', trim(adjustl(output)))
+
+    errmsg = ''
+    write(output, '(dt(4))', iostat=stat, iomsg=errmsg) values(1)
+    @assertTrue(stat > 0)
+    @assertTrue(len_trim(errmsg) > 0)
+  end subroutine test_formatted_output
+
+  @test
   subroutine test_exact_storage()
     type(string) :: value, duplicate
     character(:), allocatable :: chars

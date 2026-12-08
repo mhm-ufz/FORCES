@@ -14,8 +14,42 @@ module test_mo_datetime
 
   public :: test_datetime_types
   public :: test_checked_datetime
+  public :: test_formatted_output
 
 contains
+
+  @test
+  subroutine test_formatted_output()
+    use mo_string, only: string
+
+    type(datetime) :: timestamp
+    type(puredate) :: date
+    type(puretime) :: time
+    type(string) :: label
+    character(64) :: output, errmsg
+    character(8) :: short_output
+    integer :: stat
+
+    timestamp = datetime(2000_i4, 2_i4, 29_i4, 1_i4, 2_i4, 3_i4)
+    date = timestamp%date()
+    time = timestamp%time()
+    label = 'start'
+    write(output, '(dt,1x,dt,1x,dt,1x,dt)', iostat=stat) label, date, time, timestamp
+    @assertEqual(0, stat)
+    @assertEqual('start 2000-02-29 01:02:03 2000-02-29 01:02:03', trim(output))
+
+    write(output, *, iostat=stat) timestamp
+    @assertEqual(0, stat)
+    @assertEqual('2000-02-29 01:02:03', trim(adjustl(output)))
+
+    errmsg = ''
+    write(output, '(dt"custom")', iostat=stat, iomsg=errmsg) date
+    @assertTrue(stat > 0)
+    @assertTrue(len_trim(errmsg) > 0)
+
+    write(short_output, '(dt)', iostat=stat, iomsg=errmsg) timestamp
+    @assertTrue(stat > 0)
+  end subroutine test_formatted_output
 
   @test
   subroutine test_checked_datetime()
