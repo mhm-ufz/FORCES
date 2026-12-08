@@ -27,7 +27,7 @@ contains
     type(puretime) :: time
     type(string) :: label
     character(64) :: output, errmsg
-    character(8) :: short_output
+    character(19) :: timestamp_text
     integer :: stat
 
     timestamp = datetime(2000_i4, 2_i4, 29_i4, 1_i4, 2_i4, 3_i4)
@@ -42,13 +42,14 @@ contains
     @assertEqual(0, stat)
     @assertEqual('2000-02-29 01:02:03', trim(adjustl(output)))
 
+    write(timestamp_text, '(dt)', iostat=stat) timestamp
+    @assertEqual(0, stat)
+    @assertEqual('2000-02-29 01:02:03', timestamp_text)
+
     errmsg = ''
     write(output, '(dt"custom")', iostat=stat, iomsg=errmsg) date
     @assertTrue(stat > 0)
     @assertTrue(len_trim(errmsg) > 0)
-
-    write(short_output, '(dt)', iostat=stat, iomsg=errmsg) timestamp
-    @assertTrue(stat > 0)
   end subroutine test_formatted_output
 
   @test
