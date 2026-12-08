@@ -6,13 +6,14 @@
 !! Parsing ignores surrounding ASCII spaces and tabs. Integer and real inputs use decimal syntax.
 !! Real conversions use nearest rounding and accept finite values only. A nonzero
 !! input rounded to zero yields a range error. Subnormals are retained when supported
-!! under the caller's underflow mode. Real conversions temporarily suspend IEEE traps
+!! under the caller's underflow mode. Negative zero is written as `-0` and reads back with its sign.
+!! Real conversions temporarily suspend IEEE traps
 !! and restore the caller's floating-point status. The integer and logical specifics are pure.
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_core
 module mo_string_conversion
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  use, intrinsic :: ieee_arithmetic, only: ieee_class, ieee_is_finite, ieee_negative_zero, ieee_value, operator(==)
   use, intrinsic :: ieee_exceptions, only: ieee_all, ieee_get_status, ieee_set_status, ieee_status_type, &
     ieee_set_halting_mode, ieee_support_halting
   use mo_kind, only: i1, i2, i4, i8, sp, dp, lgt
@@ -331,7 +332,7 @@ contains
       else
         ! A zero significand stays zero even if the exponent is outside the runtime's integer range.
         value = 0.0_sp
-        if (text(first:first) == '-') value = -0.0_sp
+        if (text(first:first) == '-') value = ieee_value(0.0_sp, ieee_negative_zero)
         stat = STRING_OK
       end if
     else
@@ -361,7 +362,10 @@ contains
       if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
     end do
     stat = STRING_ERR_RANGE
-    if (ieee_is_finite(value)) then
+    if (ieee_class(value) == ieee_negative_zero) then
+      ! Some formatted I/O implementations omit the sign of a negative zero.
+      call copy_text('-0', text, stat)
+    else if (ieee_is_finite(value)) then
       write(scratch, '(es16.8e2)', iostat=io_stat, decimal='point', round='nearest') value
       stat = STRING_ERR_FORMAT
       if (io_stat == 0) then
@@ -404,7 +408,7 @@ contains
       else
         ! A zero significand stays zero even if the exponent is outside the runtime's integer range.
         value = 0.0_dp
-        if (text(first:first) == '-') value = -0.0_dp
+        if (text(first:first) == '-') value = ieee_value(0.0_dp, ieee_negative_zero)
         stat = STRING_OK
       end if
     else
@@ -434,7 +438,10 @@ contains
       if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
     end do
     stat = STRING_ERR_RANGE
-    if (ieee_is_finite(value)) then
+    if (ieee_class(value) == ieee_negative_zero) then
+      ! Some formatted I/O implementations omit the sign of a negative zero.
+      call copy_text('-0', text, stat)
+    else if (ieee_is_finite(value)) then
       write(scratch, '(es24.16e3)', iostat=io_stat, decimal='point', round='nearest') value
       stat = STRING_ERR_FORMAT
       if (io_stat == 0) then

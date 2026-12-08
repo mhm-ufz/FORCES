@@ -294,12 +294,6 @@ contains
     call text%get(double, stat)
     @assertEqual(STRING_OK, stat)
     @assertTrue(double == largest)
-    call text%set(-0.0_dp, stat)
-    @assertEqual(STRING_OK, stat)
-    call text%get(double, stat)
-    @assertEqual(STRING_OK, stat)
-    @assertTrue(ieee_is_negative(double))
-
     if (ieee_support_denormal(0.0_dp)) then
       controls_underflow = ieee_support_underflow_control(0.0_dp)
       if (controls_underflow) then
@@ -329,6 +323,28 @@ contains
     call text%get(double, stat)
     @assertEqual(STRING_ERR_RANGE, stat)
   end subroutine test_real_round_trips
+
+  @test
+  subroutine test_signed_zero_round_trips()
+    type(string) :: text
+    real(sp) :: single
+    real(dp) :: double
+    integer :: stat
+
+    text = '-0.0e1000'
+    call text%get(single, stat)
+    @assertEqual(STRING_OK, stat)
+    @assertTrue(single == 0.0_sp .and. ieee_is_negative(single))
+    call text%set(single, stat)
+    @assertEqual(STRING_OK, stat)
+    @assertTrue(text%equals('-0'))
+    call text%get(double, stat)
+    @assertEqual(STRING_OK, stat)
+    @assertTrue(double == 0.0_dp .and. ieee_is_negative(double))
+    call text%set(double, stat)
+    @assertEqual(STRING_OK, stat)
+    @assertTrue(text%equals('-0'))
+  end subroutine test_signed_zero_round_trips
 
   @test
   subroutine test_checked_real_with_traps()
