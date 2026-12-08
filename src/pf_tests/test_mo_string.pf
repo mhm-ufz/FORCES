@@ -228,10 +228,13 @@ contains
     character(0) :: zero_width
     character(:), allocatable :: buffer
 
-    text = reshape([string(achar(9) // '1.25 '), string('1 2'), string('+5.D-1'), string('1,2')], [2, 2])
+    text(1,1) = achar(9) // '1.25 '
+    text(2,1) = '1 2'
+    text(1,2) = '+5.D-1'
+    text(2,2) = '1,2'
     errmsg = 'stale'
     call text%get(results, stat, errmsg)
-    @assertTrue(all(stat == reshape([STRING_OK, STRING_ERR_SYNTAX, STRING_OK, STRING_ERR_SYNTAX], [2, 2])))
+    @assertEqual([STRING_OK, STRING_ERR_SYNTAX, STRING_OK, STRING_ERR_SYNTAX], reshape(stat, [4]))
     @assertTrue(results(1,1) == 1.25_dp .and. results(1,2) == 0.5_dp)
     @assertEqual('', errmsg(1,1))
     @assertEqual('invalid syntax', errmsg(2,1))
