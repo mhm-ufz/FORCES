@@ -1,0 +1,107 @@
+spec:
+  inputs:
+    toolchain:
+      description: Toolchain name used in job names and after eve. in the module-load script.
+    profile:
+      options: [release-only, standard, native]
+      default: standard
+      description: Select serial Release and examples, standard checks, or standard checks plus native OpenMP.
+---
+
+.compiler_test: &compiler_test
+  stage: test
+  script:
+    - source $MODULE_LOAD_SCRIPT
+    - cmake -B $BUILD_DIR $CMAKE_FLAGS
+    - cmake --build $BUILD_DIR --parallel 4
+    - cmake --build $BUILD_DIR --parallel 4 --target $BUILD_TARGET
+    - $POST_RUN_CMD
+  artifacts:
+    when: always
+    paths:
+      - $BUILD_DIR/$ARTIFACT_PATH
+
+"test-$[[ inputs.toolchain ]]-release":
+  <<: *compiler_test
+  variables:
+    <<: &test_variables
+      MODULE_LOAD_SCRIPT: &module_load_script hpc-module-loads/eve.$[[ inputs.toolchain ]]
+      BUILD_TARGET: test
+      ARTIFACT_PATH: Testing/Temporary
+    BUILD_DIR: build_release
+    CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release'
+
+"test-$[[ inputs.toolchain ]]-debug":
+  <<: *compiler_test
+  rules: &standard_checks
+    - if: '"$[[ inputs.profile ]]" == "release-only"'
+      when: never
+    - when: on_success
+  variables:
+    <<: *test_variables
+    BUILD_DIR: build_debug
+    CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug'
+
+"test-$[[ inputs.toolchain ]]-release-omp": &release_omp
+  <<: *compiler_test
+  stage: openmp
+  rules: *standard_checks
+  needs:
+    - &release_test
+      job: "test-$[[ inputs.toolchain ]]-release"
+      artifacts: false
+  variables:
+    <<: &omp_variables
+      <<: *test_variables
+      OMP_NUM_THREADS: 4
+    BUILD_DIR: build_omp_release
+    CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release -DFORCES_WITH_OpenMP=ON'
+
+"test-$[[ inputs.toolchain ]]-debug-omp":
+  <<: *compiler_test
+  stage: openmp
+  rules: *standard_checks
+  needs:
+    - &debug_test
+      job: "test-$[[ inputs.toolchain ]]-debug"
+      artifacts: false
+  variables:
+    <<: *omp_variables
+    BUILD_DIR: build_omp_debug
+    CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug -DFORCES_WITH_OpenMP=ON'
+
+"test-$[[ inputs.toolchain ]]-release-omp-native":
+  <<: *release_omp
+  rules:
+    - if: '"$[[ inputs.profile ]]" == "native"'
+  variables:
+    <<: *omp_variables
+    BUILD_DIR: build_omp_release_native
+    CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release -DFORCES_WITH_OpenMP=ON -DFORCES_ENABLE_NATIVE=ON'
+
+"examples-$[[ inputs.toolchain ]]":
+  stage: examples
+  needs:
+    - *release_test
+    # Release-only environments omit the Debug job.
+    - <<: *debug_test
+      optional: true
+  variables:
+    MODULE_LOAD_SCRIPT: *module_load_script
+    BUILD_DIR: build_examples
+    CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Debug'
+  script:
+    - source $MODULE_LOAD_SCRIPT
+    - EXAMPLE_FILES="$(find examples -type f -name '*.f90' | sort)"
+    - |
+      if [ -z "$EXAMPLE_FILES" ]; then
+        echo "FORCES: no Fortran examples found under examples/"
+        exit 1
+      fi
+    - |
+      for example in $EXAMPLE_FILES; do
+        echo "FORCES: building and running example ${example}"
+        cmake -B "$BUILD_DIR" $CMAKE_FLAGS -DFORCES_EXE="$example"
+        cmake --build "$BUILD_DIR" --parallel 4
+        ./$BUILD_DIR/main
+      done
