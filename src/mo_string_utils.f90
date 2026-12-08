@@ -571,7 +571,7 @@ CONTAINS
   !>    \date Dec 2011
   !!        - modified from Echam5, (C) MPI-MET, Hamburg, Germany
 
-  FUNCTION tolower(upper)
+  PURE FUNCTION tolower(upper)
 
     IMPLICIT NONE
 
@@ -579,12 +579,12 @@ CONTAINS
     CHARACTER(LEN=LEN_TRIM(upper))            :: tolower
 
     INTEGER            :: i
-    INTEGER ,PARAMETER :: idel = ICHAR('a')-ICHAR('A')
+    INTEGER ,PARAMETER :: idel = IACHAR('a')-IACHAR('A')
 
     DO i=1,LEN_TRIM(upper)
-       IF (ICHAR(upper(i:i)) >= ICHAR('A') .AND. &
-            ICHAR(upper(i:i)) <= ICHAR('Z')) THEN
-          tolower(i:i) = CHAR( ICHAR(upper(i:i)) + idel )
+       IF (IACHAR(upper(i:i)) >= IACHAR('A') .AND. &
+            IACHAR(upper(i:i)) <= IACHAR('Z')) THEN
+          tolower(i:i) = ACHAR( IACHAR(upper(i:i)) + idel )
        ELSE
           tolower(i:i) = upper(i:i)
        END IF
@@ -612,7 +612,7 @@ CONTAINS
   !>    \date Dec 2011
   !!        - modified from Echam5, (C) MPI-MET, Hamburg, Germany
 
-  FUNCTION toupper (lower)
+  PURE FUNCTION toupper (lower)
 
     IMPLICIT NONE
 
@@ -620,12 +620,12 @@ CONTAINS
     CHARACTER(LEN=LEN_TRIM(lower))            :: toupper
 
     INTEGER            :: i
-    INTEGER, PARAMETER :: idel = ICHAR('A')-ICHAR('a')
+    INTEGER, PARAMETER :: idel = IACHAR('A')-IACHAR('a')
 
     DO i=1,LEN_TRIM(lower)
-       IF (ICHAR(lower(i:i)) >= ICHAR('a') .AND. &
-            ICHAR(lower(i:i)) <= ICHAR('z')) THEN
-          toupper(i:i) = CHAR( ICHAR(lower(i:i)) + idel )
+       IF (IACHAR(lower(i:i)) >= IACHAR('a') .AND. &
+            IACHAR(lower(i:i)) <= IACHAR('z')) THEN
+          toupper(i:i) = ACHAR( IACHAR(lower(i:i)) + idel )
        ELSE
           toupper(i:i) = lower(i:i)
        END IF

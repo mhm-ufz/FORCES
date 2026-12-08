@@ -1,0 +1,288 @@
+#:include "common.fypp"
+#:set VALUE_KINDS_TYPES = INT_KINDS_TYPES + REAL_KINDS_TYPES + [('lgt', 'logical(lgt)')]
+#:def suspend_real_traps(width)
+#:set indent = ' ' * int(width)
+${indent}$! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
+${indent}$state%raised = .false.
+${indent}$state%halting = .false.
+${indent}$do flag = 1, size(ieee_all)
+${indent}$  if (ieee_support_flag(ieee_all(flag))) call ieee_get_flag(ieee_all(flag), state%raised(flag))
+${indent}$  if (ieee_support_halting(ieee_all(flag))) then
+${indent}$    call ieee_get_halting_mode(ieee_all(flag), state%halting(flag))
+${indent}$    if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .false.)
+${indent}$  end if
+${indent}$end do
+#:enddef
+#:def restore_real_traps(width)
+#:set indent = ' ' * int(width)
+${indent}$! Restore caller flags before re-enabling any caller traps.
+${indent}$do flag = 1, size(ieee_all)
+${indent}$  if (ieee_support_flag(ieee_all(flag))) call ieee_set_flag(ieee_all(flag), state%raised(flag))
+${indent}$end do
+${indent}$do flag = 1, size(ieee_all)
+${indent}$  if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .true.)
+${indent}$end do
+#:enddef
+!> \file mo_string_conversion.f90
+!> \copydoc mo_string_conversion
+
+!> \brief Checked conversions between default character and intrinsic scalar values.
+!> \details These subroutines always return a status and use optional caller-owned diagnostic buffers.
+!! Parsing ignores surrounding ASCII spaces and tabs. Integer and real inputs use decimal syntax.
+!! Real conversions use nearest rounding and accept finite values only. A nonzero
+!! input rounded to zero yields a range error. Subnormals are retained when supported
+!! under the caller's underflow mode.
+!> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
+!! FORCES is released under the LGPLv3+ license \license_note
+!> \ingroup f_core
+module mo_string_conversion
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  use, intrinsic :: ieee_exceptions, only: ieee_all, ieee_get_flag, ieee_get_halting_mode, ieee_set_flag, &
+    ieee_set_halting_mode, ieee_support_flag, ieee_support_halting
+  use mo_kind, only: i1, i2, i4, i8, sp, dp, lgt
+  use mo_string_utils, only: tolower
+
+  implicit none
+  private
+
+  integer, parameter, public :: STRING_OK = 0         !< Conversion succeeded.
+  integer, parameter, public :: STRING_ERR_SYNTAX = 1 !< Input does not match the target grammar.
+  integer, parameter, public :: STRING_ERR_RANGE = 2  !< Value is outside the supported numeric or calendar range.
+  integer, parameter, public :: STRING_ERR_FORMAT = 3 !< An internal formatting operation failed.
+  integer, parameter, public :: STRING_ERR_ALLOC = 4  !< An explicit result allocation failed.
+
+  character(*), parameter :: ascii_space = ' ' // achar(9)
+  character(*), parameter :: digits = '0123456789'
+
+  !> \class real_exception_state
+  !> \brief Per-call snapshot of the supported IEEE exceptions.
+  type :: real_exception_state
+    logical :: raised(size(ieee_all)) !< Exception flags on entry.
+    logical :: halting(size(ieee_all)) !< Modes that had halting enabled on entry.
+  end type real_exception_state
+
+  public :: parse_value, format_value, copy_text, ascii_token_bounds, string_status_message
+
+  !> \brief Parse a complete token into the requested type and kind.
+  interface parse_value
+    #:for kind, dtype in VALUE_KINDS_TYPES
+    module procedure parse_value_${kind}$
+    #:endfor
+  end interface parse_value
+
+  !> \brief Format a scalar value as an exact-length character allocation.
+  interface format_value
+    #:for kind, dtype in VALUE_KINDS_TYPES
+    module procedure format_value_${kind}$
+    #:endfor
+  end interface format_value
+
+contains
+
+  !> \brief Return the diagnostic associated with a conversion status.
+  pure function string_status_message(stat) result(message)
+    integer, intent(in) :: stat !< Conversion status.
+    character(48) :: message
+
+    select case (stat)
+    case (STRING_OK)
+      message = ''
+    case (STRING_ERR_SYNTAX)
+      message = 'invalid syntax'
+    case (STRING_ERR_RANGE)
+      message = 'value out of range'
+    case (STRING_ERR_FORMAT)
+      message = 'formatting failed'
+    case (STRING_ERR_ALLOC)
+      message = 'text allocation failed'
+    case default
+      message = 'unknown conversion error'
+    end select
+  end function string_status_message
+
+  !> \brief Locate the first and last characters beyond surrounding ASCII spaces and tabs.
+  pure subroutine ascii_token_bounds(text, first, last)
+    character(*), intent(in) :: text !< Input character sequence.
+    integer, intent(out) :: first !< First token position, or 1 for an empty token.
+    integer, intent(out) :: last !< Last token position, or 0 for an empty token.
+
+    first = verify(text, ascii_space)
+    last = verify(text, ascii_space, back=.true.)
+    if (first == 0) first = 1
+  end subroutine ascii_token_bounds
+
+  !> \brief Copy characters into a checked exact-length allocation, including empty text.
+  pure subroutine copy_text(text, value, stat)
+    character(*), intent(in) :: text !< Characters to copy.
+    character(:), allocatable, intent(out) :: value !< Allocated copy on success, unallocated on failure.
+    integer, intent(out) :: stat !< Conversion status.
+    integer :: alloc_stat
+
+    allocate(character(len(text)) :: value, stat=alloc_stat)
+    stat = STRING_ERR_ALLOC
+    if (alloc_stat /= 0) return
+    value(:) = text
+    stat = STRING_OK
+  end subroutine copy_text
+
+  !> \brief Return the first position after an optional leading sign.
+  pure integer function skip_sign(text, first) result(next)
+    character(*), intent(in) :: text !< Token being inspected.
+    integer, intent(in) :: first !< Starting position.
+
+    next = first
+    if (first > len(text)) return
+    if (text(first:first) == '+' .or. text(first:first) == '-') next = first + 1
+  end function skip_sign
+
+  !> \brief Return the first position after a consecutive run of decimal digits.
+  pure integer function skip_digits(text, first) result(next)
+    character(*), intent(in) :: text !< Token being inspected.
+    integer, intent(in) :: first !< Starting position.
+
+    next = first
+    do while (next <= len(text))
+      if (index(digits, text(next:next)) == 0) exit
+      next = next + 1
+    end do
+  end function skip_digits
+
+  !> \brief Check a real token and report whether its significand contains a nonzero digit.
+  pure subroutine real_syntax(text, valid, nonzero)
+    character(*), intent(in) :: text !< Token with surrounding whitespace removed.
+    logical, intent(out) :: valid !< Whether the entire token matches decimal real syntax.
+    logical, intent(out) :: nonzero !< Whether the significand represents a nonzero magnitude.
+    integer :: first, point, next, exponent
+    logical :: has_digit
+
+    valid = .false.
+    nonzero = .false.
+    first = skip_sign(text, 1)
+    next = skip_digits(text, first)
+    has_digit = next > first
+    if (next <= len(text)) then
+      if (text(next:next) == '.') then
+        point = next
+        next = skip_digits(text, point + 1)
+        has_digit = has_digit .or. next > point + 1
+      end if
+    end if
+    if (.not. has_digit) return
+    nonzero = scan(text(first:next-1), '123456789') /= 0
+    if (next <= len(text)) then
+      if (index('eEdD', text(next:next)) == 0) return
+      exponent = skip_sign(text, next + 1)
+      next = skip_digits(text, exponent)
+      if (next == exponent) return
+    end if
+    valid = next > len(text)
+  end subroutine real_syntax
+
+  #:for kind, dtype in VALUE_KINDS_TYPES
+  !> \brief Parse one ${kind}$ value with a mandatory conversion status.
+  pure elemental subroutine parse_value_${kind}$(text, value, stat, errmsg)
+    character(*), intent(in) :: text !< Input character sequence.
+    ${dtype}$, intent(out) :: value !< Parsed value, usable on success.
+    integer, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    integer :: first, last
+    #:if kind in INT_KINDS
+    integer :: start, next, io_stat
+    #:elif kind in REAL_KINDS
+    integer :: start, io_stat, flag
+    logical :: valid, nonzero
+    type(real_exception_state) :: state
+    #:endif
+
+    call ascii_token_bounds(text, first, last)
+    stat = STRING_ERR_SYNTAX
+    #:if kind in INT_KINDS
+    start = skip_sign(text(:last), first)
+    next = skip_digits(text(:last), start)
+    if (next > start .and. next > last) then
+      read(text(first:last), *, iostat=io_stat) value
+      stat = STRING_ERR_RANGE
+      if (io_stat == 0) stat = STRING_OK
+    end if
+    #:elif kind in REAL_KINDS
+    call real_syntax(text(first:last), valid, nonzero)
+    if (valid) then
+      if (nonzero) then
+@:suspend_real_traps(8)
+        read(text(first:last), *, iostat=io_stat, decimal='point', round='nearest') value
+        stat = STRING_ERR_RANGE
+        if (io_stat == 0) then
+          if (ieee_is_finite(value)) then
+            if (value /= 0.0_${kind}$) stat = STRING_OK
+          end if
+        end if
+@:restore_real_traps(8)
+      else
+        ! A zero significand stays zero even if the exponent is outside the runtime's integer range.
+        value = 0.0_${kind}$
+        if (text(first:first) == '-') value = -0.0_${kind}$
+        stat = STRING_OK
+      end if
+    else
+      start = skip_sign(text(:last), first)
+      select case (tolower(text(start:last)))
+      case ('nan', 'inf', 'infinity')
+        stat = STRING_ERR_RANGE
+      end select
+    end if
+    #:else
+    select case (tolower(text(first:last)))
+    case ('true', '.true.')
+      value = .true._lgt
+      stat = STRING_OK
+    case ('false', '.false.')
+      value = .false._lgt
+      stat = STRING_OK
+    end select
+    #:endif
+    if (present(errmsg)) errmsg = string_status_message(stat)
+  end subroutine parse_value_${kind}$
+
+  !> \brief Format one ${kind}$ value with a mandatory conversion status.
+  pure subroutine format_value_${kind}$(value, text, stat, errmsg)
+    ${dtype}$, intent(in) :: value !< Value to format.
+    character(:), allocatable, intent(out) :: text !< Exact-length result on success.
+    integer, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    #:if kind != 'lgt'
+    character(32) :: scratch
+    integer :: io_stat
+    #:endif
+    #:if kind in REAL_KINDS
+    integer :: flag
+    type(real_exception_state) :: state
+    #:set real_format = {'sp': 'es16.8e2', 'dp': 'es24.16e3'}[kind]
+    #:endif
+
+    #:if kind in INT_KINDS
+    write(scratch, '(i0)', iostat=io_stat) value
+    stat = STRING_ERR_FORMAT
+    if (io_stat == 0) call copy_text(trim(scratch), text, stat)
+    #:elif kind in REAL_KINDS
+@:suspend_real_traps(4)
+    stat = STRING_ERR_RANGE
+    if (ieee_is_finite(value)) then
+      write(scratch, '(${real_format}$)', iostat=io_stat, decimal='point', round='nearest') value
+      stat = STRING_ERR_FORMAT
+      if (io_stat == 0) then
+        if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
+      end if
+    end if
+@:restore_real_traps(4)
+    #:else
+    if (value) then
+      call copy_text('true', text, stat)
+    else
+      call copy_text('false', text, stat)
+    end if
+    #:endif
+    if (present(errmsg)) errmsg = string_status_message(stat)
+  end subroutine format_value_${kind}$
+
+  #:endfor
+end module mo_string_conversion

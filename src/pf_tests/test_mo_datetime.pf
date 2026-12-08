@@ -5,14 +5,59 @@ module test_mo_datetime
   use mo_datetime, only: days_in_month, now, today, currently, zero_delta, one_minute, one_second
   use mo_datetime, only: day_seconds, hour_seconds, day_minutes, hour_minutes, day_hours, minute_seconds
   use mo_datetime, only: midday, midnight, day_hour
+  use mo_datetime, only: parse_datetime
+  use mo_string_conversion, only: STRING_OK, STRING_ERR_SYNTAX, STRING_ERR_RANGE
 
   implicit none
 
   private
 
   public :: test_datetime_types
+  public :: test_checked_datetime
 
 contains
+
+  @test
+  subroutine test_checked_datetime()
+    character(*), parameter :: abbreviated(*) = [character(24) :: '1992-10-8 15:15:42', '1992-10-08T15:15', &
+      '1992-10-08 15', '1992-10-08', '1992-10', '1992', '1992-10T15:15', '1992 15:15']
+    character(*), parameter :: invalid_dates(*) = [character(24) :: '0000-1-1', '10000-1-1', '2026-13', '2026-0', &
+      '1900-02-29', '2026-04-31', '2026-1-0', '2026-01-01 24', '2026-1-1T15:60', '2026-1-1T15:16:60']
+    character(*), parameter :: malformed(*) = [character(32) :: '', '-', '2026-', '2026--01', '2026-1-1-1', '2026T', &
+      '2026T15:', '2026T:15', '2026T15:01:02:03', '2026T15:00:00Z', '2026T15:00:00.1', &
+      '2026T15:00:00+02:00', '2026-01-01  09:00:00', '2026-01-01 09:00:00 junk', '2026-1,2']
+    type(datetime) :: parsed(size(abbreviated)), expected, one
+    integer :: status(size(abbreviated)), stat, i
+    character(32) :: errmsg
+
+    call parse_datetime(abbreviated, parsed, status)
+    @assertTrue(all(status == STRING_OK))
+    do i = 1, size(abbreviated)
+      expected = datetime(abbreviated(i))
+      @assertTrue(parsed(i) == expected)
+    end do
+    do i = 1, size(invalid_dates)
+      call parse_datetime(invalid_dates(i), one, stat, errmsg)
+      @assertEqual(STRING_ERR_RANGE, stat)
+      @assertEqual('value out of range', errmsg)
+    end do
+    do i = 1, size(malformed)
+      call parse_datetime(malformed(i), one, stat, errmsg)
+      @assertEqual(STRING_ERR_SYNTAX, stat)
+      @assertEqual('invalid syntax', errmsg)
+    end do
+    call parse_datetime(achar(9) // ' 2000-2-29T1:2:3 ' // achar(9), one, stat, errmsg)
+    expected = datetime(2000, 2, 29, 1, 2, 3)
+    @assertEqual(STRING_OK, stat)
+    @assertEqual('', errmsg)
+    @assertTrue(one == expected)
+    call parse_datetime('1', one, stat)
+    @assertEqual(STRING_OK, stat)
+    @assertTrue(one == datetime(1))
+    call parse_datetime('9999-12-31T23:59:59', one, stat)
+    @assertEqual(STRING_OK, stat)
+    @assertTrue(one == datetime(9999, 12, 31, 23, 59, 59))
+  end subroutine test_checked_datetime
 
   @test
   subroutine test_datetime_types()
