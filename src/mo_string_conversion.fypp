@@ -3,24 +3,9 @@
 #:def suspend_real_traps(width)
 #:set indent = ' ' * int(width)
 ${indent}$! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
-${indent}$state%raised = .false.
-${indent}$state%halting = .false.
+${indent}$call ieee_get_status(state)
 ${indent}$do flag = 1, size(ieee_all)
-${indent}$  if (ieee_support_flag(ieee_all(flag))) call ieee_get_flag(ieee_all(flag), state%raised(flag))
-${indent}$  if (ieee_support_halting(ieee_all(flag))) then
-${indent}$    call ieee_get_halting_mode(ieee_all(flag), state%halting(flag))
-${indent}$    if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .false.)
-${indent}$  end if
-${indent}$end do
-#:enddef
-#:def restore_real_traps(width)
-#:set indent = ' ' * int(width)
-${indent}$! Restore caller flags before re-enabling any caller traps.
-${indent}$do flag = 1, size(ieee_all)
-${indent}$  if (ieee_support_flag(ieee_all(flag))) call ieee_set_flag(ieee_all(flag), state%raised(flag))
-${indent}$end do
-${indent}$do flag = 1, size(ieee_all)
-${indent}$  if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .true.)
+${indent}$  if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
 ${indent}$end do
 #:enddef
 !> \file mo_string_conversion.f90
@@ -31,14 +16,15 @@ ${indent}$end do
 !! Parsing ignores surrounding ASCII spaces and tabs. Integer and real inputs use decimal syntax.
 !! Real conversions use nearest rounding and accept finite values only. A nonzero
 !! input rounded to zero yields a range error. Subnormals are retained when supported
-!! under the caller's underflow mode.
+!! under the caller's underflow mode. Real conversions temporarily suspend IEEE traps
+!! and restore the caller's floating-point status. The integer and logical specifics are pure.
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_core
 module mo_string_conversion
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
-  use, intrinsic :: ieee_exceptions, only: ieee_all, ieee_get_flag, ieee_get_halting_mode, ieee_set_flag, &
-    ieee_set_halting_mode, ieee_support_flag, ieee_support_halting
+  use, intrinsic :: ieee_exceptions, only: ieee_all, ieee_get_status, ieee_set_status, ieee_status_type, &
+    ieee_set_halting_mode, ieee_support_halting
   use mo_kind, only: i1, i2, i4, i8, sp, dp, lgt
   use mo_string_utils, only: tolower
 
@@ -53,13 +39,6 @@ module mo_string_conversion
 
   character(*), parameter :: ascii_space = ' ' // achar(9)
   character(*), parameter :: digits = '0123456789'
-
-  !> \class real_exception_state
-  !> \brief Per-call snapshot of the supported IEEE exceptions.
-  type :: real_exception_state
-    logical :: raised(size(ieee_all)) !< Exception flags on entry.
-    logical :: halting(size(ieee_all)) !< Modes that had halting enabled on entry.
-  end type real_exception_state
 
   public :: parse_value, format_value, copy_text, ascii_token_bounds, string_status_message
 
@@ -179,8 +158,9 @@ contains
   end subroutine real_syntax
 
   #:for kind, dtype in VALUE_KINDS_TYPES
+  #:set purity = 'impure' if kind in REAL_KINDS else 'pure'
   !> \brief Parse one ${kind}$ value with a mandatory conversion status.
-  pure elemental subroutine parse_value_${kind}$(text, value, stat, errmsg)
+  ${purity}$ elemental subroutine parse_value_${kind}$(text, value, stat, errmsg)
     character(*), intent(in) :: text !< Input character sequence.
     ${dtype}$, intent(out) :: value !< Parsed value, usable on success.
     integer, intent(out) :: stat !< Conversion status.
@@ -191,7 +171,7 @@ contains
     #:elif kind in REAL_KINDS
     integer :: start, io_stat, flag
     logical :: valid, nonzero
-    type(real_exception_state) :: state
+    type(ieee_status_type) :: state
     #:endif
 
     call ascii_token_bounds(text, first, last)
@@ -216,7 +196,7 @@ contains
             if (value /= 0.0_${kind}$) stat = STRING_OK
           end if
         end if
-@:restore_real_traps(8)
+        call ieee_set_status(state)
       else
         ! A zero significand stays zero even if the exponent is outside the runtime's integer range.
         value = 0.0_${kind}$
@@ -244,7 +224,7 @@ contains
   end subroutine parse_value_${kind}$
 
   !> \brief Format one ${kind}$ value with a mandatory conversion status.
-  pure subroutine format_value_${kind}$(value, text, stat, errmsg)
+  ${purity}$ subroutine format_value_${kind}$(value, text, stat, errmsg)
     ${dtype}$, intent(in) :: value !< Value to format.
     character(:), allocatable, intent(out) :: text !< Exact-length result on success.
     integer, intent(out) :: stat !< Conversion status.
@@ -255,7 +235,7 @@ contains
     #:endif
     #:if kind in REAL_KINDS
     integer :: flag
-    type(real_exception_state) :: state
+    type(ieee_status_type) :: state
     #:set real_format = {'sp': 'es16.8e2', 'dp': 'es24.16e3'}[kind]
     #:endif
 
@@ -273,7 +253,7 @@ contains
         if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
       end if
     end if
-@:restore_real_traps(4)
+    call ieee_set_status(state)
     #:else
     if (value) then
       call copy_text('true', text, stat)

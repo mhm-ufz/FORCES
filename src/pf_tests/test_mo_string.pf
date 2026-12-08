@@ -164,6 +164,7 @@ contains
 
   @test
   subroutine test_integer_kinds()
+    intrinsic :: not
     type(string) :: text
     integer(i1) :: small
     integer(i2) :: medium
@@ -265,7 +266,7 @@ contains
     integer :: real_stat(size(invalid_reals)), int_stat(size(invalid_integers))
 
     call parse_value(invalid_reals, reals, real_stat)
-    call parse_value(invalid_integers, integers, int_stat)
+    call parse_integers_pure(invalid_integers, integers, int_stat)
     @assertTrue(all(real_stat == STRING_ERR_SYNTAX))
     @assertTrue(all(int_stat == STRING_ERR_SYNTAX))
   end subroutine test_invalid_numeric_tokens
@@ -341,7 +342,7 @@ contains
     call ieee_get_flag(ieee_underflow, underflow_flag_before)
     call ieee_set_halting_mode(ieee_overflow, .true.)
     call ieee_set_halting_mode(ieee_underflow, .true.)
-    call parse_pure(['1e+999', '1e-999'], values, stat)
+    call parse_value(['1e+999', '1e-999'], values, stat)
     call ieee_get_halting_mode(ieee_overflow, overflow_after)
     call ieee_get_halting_mode(ieee_underflow, underflow_after)
     call ieee_get_flag(ieee_overflow, overflow_flag_after)
@@ -354,13 +355,13 @@ contains
     @assertTrue(underflow_flag_before .eqv. underflow_flag_after)
   end subroutine test_checked_real_with_traps
 
-  pure subroutine parse_pure(text, value, stat)
+  pure subroutine parse_integers_pure(text, value, stat)
     character(*), intent(in) :: text(:)
-    real(dp), intent(out) :: value(:)
+    integer(i4), intent(out) :: value(:)
     integer, intent(out) :: stat(:)
 
     call parse_value(text, value, stat)
-  end subroutine parse_pure
+  end subroutine parse_integers_pure
 
   @test
   subroutine test_datetime_conversion()

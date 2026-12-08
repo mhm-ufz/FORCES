@@ -6,14 +6,15 @@
 !! Parsing ignores surrounding ASCII spaces and tabs. Integer and real inputs use decimal syntax.
 !! Real conversions use nearest rounding and accept finite values only. A nonzero
 !! input rounded to zero yields a range error. Subnormals are retained when supported
-!! under the caller's underflow mode.
+!! under the caller's underflow mode. Real conversions temporarily suspend IEEE traps
+!! and restore the caller's floating-point status. The integer and logical specifics are pure.
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_core
 module mo_string_conversion
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
-  use, intrinsic :: ieee_exceptions, only: ieee_all, ieee_get_flag, ieee_get_halting_mode, ieee_set_flag, &
-    ieee_set_halting_mode, ieee_support_flag, ieee_support_halting
+  use, intrinsic :: ieee_exceptions, only: ieee_all, ieee_get_status, ieee_set_status, ieee_status_type, &
+    ieee_set_halting_mode, ieee_support_halting
   use mo_kind, only: i1, i2, i4, i8, sp, dp, lgt
   use mo_string_utils, only: tolower
 
@@ -28,13 +29,6 @@ module mo_string_conversion
 
   character(*), parameter :: ascii_space = ' ' // achar(9)
   character(*), parameter :: digits = '0123456789'
-
-  !> \class real_exception_state
-  !> \brief Per-call snapshot of the supported IEEE exceptions.
-  type :: real_exception_state
-    logical :: raised(size(ieee_all)) !< Exception flags on entry.
-    logical :: halting(size(ieee_all)) !< Modes that had halting enabled on entry.
-  end type real_exception_state
 
   public :: parse_value, format_value, copy_text, ascii_token_bounds, string_status_message
 
@@ -306,7 +300,7 @@ contains
   end subroutine format_value_i8
 
   !> \brief Parse one sp value with a mandatory conversion status.
-  pure elemental subroutine parse_value_sp(text, value, stat, errmsg)
+  impure elemental subroutine parse_value_sp(text, value, stat, errmsg)
     character(*), intent(in) :: text !< Input character sequence.
     real(sp), intent(out) :: value !< Parsed value, usable on success.
     integer, intent(out) :: stat !< Conversion status.
@@ -314,7 +308,7 @@ contains
     integer :: first, last
     integer :: start, io_stat, flag
     logical :: valid, nonzero
-    type(real_exception_state) :: state
+    type(ieee_status_type) :: state
 
     call ascii_token_bounds(text, first, last)
     stat = STRING_ERR_SYNTAX
@@ -322,14 +316,9 @@ contains
     if (valid) then
       if (nonzero) then
         ! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
-        state%raised = .false.
-        state%halting = .false.
+        call ieee_get_status(state)
         do flag = 1, size(ieee_all)
-          if (ieee_support_flag(ieee_all(flag))) call ieee_get_flag(ieee_all(flag), state%raised(flag))
-          if (ieee_support_halting(ieee_all(flag))) then
-            call ieee_get_halting_mode(ieee_all(flag), state%halting(flag))
-            if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .false.)
-          end if
+          if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
         end do
         read(text(first:last), *, iostat=io_stat, decimal='point', round='nearest') value
         stat = STRING_ERR_RANGE
@@ -338,13 +327,7 @@ contains
             if (value /= 0.0_sp) stat = STRING_OK
           end if
         end if
-        ! Restore caller flags before re-enabling any caller traps.
-        do flag = 1, size(ieee_all)
-          if (ieee_support_flag(ieee_all(flag))) call ieee_set_flag(ieee_all(flag), state%raised(flag))
-        end do
-        do flag = 1, size(ieee_all)
-          if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .true.)
-        end do
+        call ieee_set_status(state)
       else
         ! A zero significand stays zero even if the exponent is outside the runtime's integer range.
         value = 0.0_sp
@@ -362,7 +345,7 @@ contains
   end subroutine parse_value_sp
 
   !> \brief Format one sp value with a mandatory conversion status.
-  pure subroutine format_value_sp(value, text, stat, errmsg)
+  impure subroutine format_value_sp(value, text, stat, errmsg)
     real(sp), intent(in) :: value !< Value to format.
     character(:), allocatable, intent(out) :: text !< Exact-length result on success.
     integer, intent(out) :: stat !< Conversion status.
@@ -370,17 +353,12 @@ contains
     character(32) :: scratch
     integer :: io_stat
     integer :: flag
-    type(real_exception_state) :: state
+    type(ieee_status_type) :: state
 
     ! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
-    state%raised = .false.
-    state%halting = .false.
+    call ieee_get_status(state)
     do flag = 1, size(ieee_all)
-      if (ieee_support_flag(ieee_all(flag))) call ieee_get_flag(ieee_all(flag), state%raised(flag))
-      if (ieee_support_halting(ieee_all(flag))) then
-        call ieee_get_halting_mode(ieee_all(flag), state%halting(flag))
-        if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .false.)
-      end if
+      if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
     end do
     stat = STRING_ERR_RANGE
     if (ieee_is_finite(value)) then
@@ -390,18 +368,12 @@ contains
         if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
       end if
     end if
-    ! Restore caller flags before re-enabling any caller traps.
-    do flag = 1, size(ieee_all)
-      if (ieee_support_flag(ieee_all(flag))) call ieee_set_flag(ieee_all(flag), state%raised(flag))
-    end do
-    do flag = 1, size(ieee_all)
-      if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .true.)
-    end do
+    call ieee_set_status(state)
     if (present(errmsg)) errmsg = string_status_message(stat)
   end subroutine format_value_sp
 
   !> \brief Parse one dp value with a mandatory conversion status.
-  pure elemental subroutine parse_value_dp(text, value, stat, errmsg)
+  impure elemental subroutine parse_value_dp(text, value, stat, errmsg)
     character(*), intent(in) :: text !< Input character sequence.
     real(dp), intent(out) :: value !< Parsed value, usable on success.
     integer, intent(out) :: stat !< Conversion status.
@@ -409,7 +381,7 @@ contains
     integer :: first, last
     integer :: start, io_stat, flag
     logical :: valid, nonzero
-    type(real_exception_state) :: state
+    type(ieee_status_type) :: state
 
     call ascii_token_bounds(text, first, last)
     stat = STRING_ERR_SYNTAX
@@ -417,14 +389,9 @@ contains
     if (valid) then
       if (nonzero) then
         ! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
-        state%raised = .false.
-        state%halting = .false.
+        call ieee_get_status(state)
         do flag = 1, size(ieee_all)
-          if (ieee_support_flag(ieee_all(flag))) call ieee_get_flag(ieee_all(flag), state%raised(flag))
-          if (ieee_support_halting(ieee_all(flag))) then
-            call ieee_get_halting_mode(ieee_all(flag), state%halting(flag))
-            if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .false.)
-          end if
+          if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
         end do
         read(text(first:last), *, iostat=io_stat, decimal='point', round='nearest') value
         stat = STRING_ERR_RANGE
@@ -433,13 +400,7 @@ contains
             if (value /= 0.0_dp) stat = STRING_OK
           end if
         end if
-        ! Restore caller flags before re-enabling any caller traps.
-        do flag = 1, size(ieee_all)
-          if (ieee_support_flag(ieee_all(flag))) call ieee_set_flag(ieee_all(flag), state%raised(flag))
-        end do
-        do flag = 1, size(ieee_all)
-          if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .true.)
-        end do
+        call ieee_set_status(state)
       else
         ! A zero significand stays zero even if the exponent is outside the runtime's integer range.
         value = 0.0_dp
@@ -457,7 +418,7 @@ contains
   end subroutine parse_value_dp
 
   !> \brief Format one dp value with a mandatory conversion status.
-  pure subroutine format_value_dp(value, text, stat, errmsg)
+  impure subroutine format_value_dp(value, text, stat, errmsg)
     real(dp), intent(in) :: value !< Value to format.
     character(:), allocatable, intent(out) :: text !< Exact-length result on success.
     integer, intent(out) :: stat !< Conversion status.
@@ -465,17 +426,12 @@ contains
     character(32) :: scratch
     integer :: io_stat
     integer :: flag
-    type(real_exception_state) :: state
+    type(ieee_status_type) :: state
 
     ! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
-    state%raised = .false.
-    state%halting = .false.
+    call ieee_get_status(state)
     do flag = 1, size(ieee_all)
-      if (ieee_support_flag(ieee_all(flag))) call ieee_get_flag(ieee_all(flag), state%raised(flag))
-      if (ieee_support_halting(ieee_all(flag))) then
-        call ieee_get_halting_mode(ieee_all(flag), state%halting(flag))
-        if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .false.)
-      end if
+      if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
     end do
     stat = STRING_ERR_RANGE
     if (ieee_is_finite(value)) then
@@ -485,13 +441,7 @@ contains
         if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
       end if
     end if
-    ! Restore caller flags before re-enabling any caller traps.
-    do flag = 1, size(ieee_all)
-      if (ieee_support_flag(ieee_all(flag))) call ieee_set_flag(ieee_all(flag), state%raised(flag))
-    end do
-    do flag = 1, size(ieee_all)
-      if (state%halting(flag)) call ieee_set_halting_mode(ieee_all(flag), .true.)
-    end do
+    call ieee_set_status(state)
     if (present(errmsg)) errmsg = string_status_message(stat)
   end subroutine format_value_dp
 
