@@ -19,6 +19,7 @@ logging, timing, and library version information.
 - \ref 02_dag/02_branching.f90 traverses a branching graph from leaves or roots.
 - \ref 03_log/01_logging_cli.F90 configures logging from command-line options.
 - \ref 04_utils/01_prefix_sum.f90 compares cumulative sums and prefix sums.
+- \ref 04_utils/02_strings.f90 stores variable-length text and converts fields to integers.
 */
 
 /**
@@ -137,10 +138,11 @@ The uppercase \c .F90 extension enables preprocessing of the logging macros.
 
 /**
 \dir examples/04_utils
-\brief Array utility examples.
+\brief Array and string utility examples.
 \details \ref 04_utils/01_prefix_sum.f90 compares mo_utils prefix sums and
 cumulative sums, including shifted output and a starting offset. With OpenMP
-enabled, it also reports timings for larger arrays.
+enabled, it also reports timings for larger arrays. \ref 04_utils/02_strings.f90
+demonstrates heterogeneous string lengths and per-element conversion diagnostics.
 */
 
 /**

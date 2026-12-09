@@ -11,6 +11,9 @@
 !!          These type can be used in arithmetic operations (+, -, *, /) and can be compared (<, >, <=, >=, ==, /=)
 !!          where it makes sense.
 !!
+!!          Plain DT writes the `%str()` value of a `puredate`, `puretime`, or `datetime`.
+!!          List-directed output uses character formatting. Namelist output and DT options report an I/O error.
+!!
 !!          The following example demonstrates the functionality:
 !!          \code{.f90}
 !!          program main
@@ -24,7 +27,7 @@
 !!            ! create dates add time-deltas
 !!            date1 = datetime(2000, 2, 28)
 !!            date2 = date1 + one_day()
-!!            print*, date2%str()
+!!            print '(dt)', date2
 !!            date3 = date1 + 2 * one_day()
 !!            print*, date3%str()
 !!
@@ -102,6 +105,8 @@ module mo_datetime
   use mo_forces_message, only: error_message
 
   use mo_kind, only: i4, i8, dp
+  use mo_string_conversion, only: parse_value, ascii_token_bounds, string_status_message, &
+    STRING_OK, STRING_ERR_SYNTAX, STRING_ERR_RANGE
   use mo_string_utils, only : num2str, divide_string
   use mo_julian, only : dec2date, date2dec
 
@@ -129,6 +134,9 @@ module mo_datetime
   public :: is_leap_year
   public :: days_in_month
   public :: days_in_year
+  public :: date_is_valid
+  public :: time_is_valid
+  public :: datetime_is_valid
   ! helpers
   public :: decode_cf_time_units
   public :: delta_from_string
@@ -137,6 +145,9 @@ module mo_datetime
   public :: infer_time_bounds
   public :: infer_time_timestep_from_bounds
   public :: infer_time_timestep_from_values
+  public :: parse_date
+  public :: parse_time
+  public :: parse_datetime
 
   private
 
@@ -192,6 +203,8 @@ module mo_datetime
     procedure, public :: to_datetime
     procedure, public :: to_ordinal
     procedure, public :: str => d_str
+    procedure, private :: d_write_formatted
+    generic, public :: write(formatted) => d_write_formatted
     procedure, public :: julian => d_julian
     procedure, public :: weekday => d_weekday
     procedure, public :: doy => d_doy
@@ -238,6 +251,8 @@ module mo_datetime
     procedure, public :: replace => t_replace
     procedure, public, pass(in_time) :: with_date => dt_from_date_time
     procedure, public :: str => t_str
+    procedure, private :: t_write_formatted
+    generic, public :: write(formatted) => t_write_formatted
     procedure, public :: day_second => t_day_second
     procedure, public :: is_midnight => t_is_new_day
     procedure, public :: is_new_day => t_is_new_day
@@ -284,6 +299,8 @@ module mo_datetime
     procedure, public :: date => get_date
     procedure, public :: time => get_time
     procedure, public :: str => dt_str
+    procedure, private :: dt_write_formatted
+    generic, public :: write(formatted) => dt_write_formatted
     procedure, public :: julian => dt_julian
     procedure, public :: weekday => dt_weekday
     procedure, public :: doy => dt_doy
@@ -834,11 +851,74 @@ contains
     if (present(second)) second = remain_sec
   end subroutine day_second_to_time
 
+  !> \brief Whether the year belongs to the supported calendar.
+  pure logical function valid_year(year)
+    integer(i4), intent(in) :: year !< Year to validate.
+    valid_year = year >= MIN_YEAR .and. year <= MAX_YEAR
+  end function valid_year
+
+  !> \brief Whether the month belongs to the supported calendar.
+  pure logical function valid_month(month)
+    integer(i4), intent(in) :: month !< Month to validate.
+    valid_month = month >= 1_i4 .and. month <= YEAR_MONTHS
+  end function valid_month
+
+  !> \brief Whether a day belongs to the given valid year and month.
+  pure logical function valid_day(year, month, day)
+    integer(i4), intent(in) :: year !< Valid calendar year.
+    integer(i4), intent(in) :: month !< Valid calendar month.
+    integer(i4), intent(in) :: day !< Day to validate.
+    valid_day = day >= 1_i4 .and. day <= days_in_month(year, month)
+  end function valid_day
+
+  !> \brief Whether an hour is representable.
+  pure logical function valid_hour(hour)
+    integer(i4), intent(in) :: hour !< Hour to validate.
+    valid_hour = hour >= 0_i4 .and. hour < DAY_HOURS
+  end function valid_hour
+
+  !> \brief Whether a minute is representable.
+  pure logical function valid_minute(minute)
+    integer(i4), intent(in) :: minute !< Minute to validate.
+    valid_minute = minute >= 0_i4 .and. minute < HOUR_MINUTES
+  end function valid_minute
+
+  !> \brief Whether a second is representable.
+  pure logical function valid_second(second)
+    integer(i4), intent(in) :: second !< Second to validate.
+    valid_second = second >= 0_i4 .and. second < MINUTE_SECONDS
+  end function valid_second
+
+  !> \brief Check the calendar fields of a date.
+  pure elemental logical function date_is_valid(value)
+    type(puredate), intent(in) :: value !< Date to validate.
+
+    date_is_valid = .false.
+    if (.not. valid_year(value%year)) return
+    if (.not. valid_month(value%month)) return
+    date_is_valid = valid_day(value%year, value%month, value%day)
+  end function date_is_valid
+
+  !> \brief Check the clock fields of a time.
+  pure elemental logical function time_is_valid(value)
+    type(puretime), intent(in) :: value !< Time to validate.
+
+    time_is_valid = valid_hour(value%hour) .and. valid_minute(value%minute) .and. valid_second(value%second)
+  end function time_is_valid
+
+  !> \brief Check all calendar and clock fields of a datetime value.
+  pure elemental logical function datetime_is_valid(value)
+    type(datetime), intent(in) :: value !< Datetime to validate.
+
+    datetime_is_valid = date_is_valid(get_date(value))
+    if (datetime_is_valid) datetime_is_valid = time_is_valid(get_time(value))
+  end function datetime_is_valid
+
   !> \brief check if a given year is valid
   subroutine check_year(year)
     implicit none
     integer(i4), intent(in) :: year            !< 1 <= year <= 9999
-    if (year < MIN_YEAR .or. year > MAX_YEAR) & ! LCOV_EXCL_LINE
+    if (.not. valid_year(year)) & ! LCOV_EXCL_LINE
       call error_message("datetime: year is out of range. Got: ", num2str(year)) ! LCOV_EXCL_LINE
   end subroutine check_year
 
@@ -846,7 +926,7 @@ contains
   subroutine check_month(month)
     implicit none
     integer(i4), intent(in) :: month           !< 1 <= month <= 12
-    if (month < 1_i4 .or. month > YEAR_MONTHS) & ! LCOV_EXCL_LINE
+    if (.not. valid_month(month)) & ! LCOV_EXCL_LINE
       call error_message("datetime: month is out of range. Got: ", num2str(month)) ! LCOV_EXCL_LINE
   end subroutine check_month
 
@@ -856,31 +936,31 @@ contains
     integer(i4), intent(in) :: year           !< 1 <= year <= 9999
     integer(i4), intent(in) :: month          !< 1 <= month <= 12
     integer(i4), intent(in) :: day            !< 1 <= day <= number of days in the given month and year
-    if (day < 1_i4 .or. day > days_in_month(year, month)) & ! LCOV_EXCL_LINE
+    if (.not. valid_day(year, month, day)) & ! LCOV_EXCL_LINE
       call error_message("datetime: day is out of range. Got: ", num2str(day)) ! LCOV_EXCL_LINE
   end subroutine check_day
 
   !> \brief check if a given hour is valid
   subroutine check_hour(hour)
     implicit none
-    integer(i4), intent(in), optional :: hour           !< 0 <= hour < 24
-    if (hour < 0_i4 .or. hour >= DAY_HOURS) & ! LCOV_EXCL_LINE
+    integer(i4), intent(in) :: hour           !< 0 <= hour < 24
+    if (.not. valid_hour(hour)) & ! LCOV_EXCL_LINE
       call error_message("datetime: hour is out of range. Got: ", num2str(hour)) ! LCOV_EXCL_LINE
   end subroutine check_hour
 
   !> \brief check if a given minute is valid
   subroutine check_minute(minute)
     implicit none
-    integer(i4), intent(in), optional :: minute         !< 0 <= minute < 60
-    if (minute < 0_i4 .or. minute >= HOUR_MINUTES) & ! LCOV_EXCL_LINE
+    integer(i4), intent(in) :: minute         !< 0 <= minute < 60
+    if (.not. valid_minute(minute)) & ! LCOV_EXCL_LINE
       call error_message("datetime: minute is out of range. Got: ", num2str(minute)) ! LCOV_EXCL_LINE
   end subroutine check_minute
 
   !> \brief check if a given second is valid
   subroutine check_second(second)
     implicit none
-    integer(i4), intent(in), optional :: second         !< 0 <= second < 60
-    if (second < 0_i4 .or. second >= MINUTE_SECONDS) & ! LCOV_EXCL_LINE
+    integer(i4), intent(in) :: second         !< 0 <= second < 60
+    if (.not. valid_second(second)) & ! LCOV_EXCL_LINE
       call error_message("datetime: second is out of range. Got: ", num2str(second)) ! LCOV_EXCL_LINE
   end subroutine check_second
 
@@ -949,6 +1029,130 @@ contains
     if(size(str_arr) > 1_i4) in_time = t_from_string(str_arr(2))
     dt_from_string = dt_from_date_time(in_date, in_time)
   end function dt_from_string
+
+  !> \brief Parse a date with recoverable syntax and range diagnostics.
+  !> \details A date is a year with optional month and day separated by hyphens.
+  !! Fields contain unsigned decimal digits. The default month and day are 1.
+  !! Surrounding ASCII spaces and tabs are ignored. Status codes come from mo_string_conversion.
+  pure elemental subroutine parse_date(text, value, stat, errmsg)
+    character(*), intent(in) :: text !< Date to parse.
+    type(puredate), intent(out) :: value !< Parsed date, usable on success.
+    integer, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    integer :: first, last
+    integer(i4) :: fields(3)
+    type(puredate) :: parsed
+
+    call ascii_token_bounds(text, first, last)
+    fields = [MIN_YEAR, 1_i4, 1_i4]
+    call parse_datetime_fields(text(first:last), '-', fields, stat)
+    if (stat == STRING_OK) then
+      parsed%year = fields(1)
+      parsed%month = fields(2)
+      parsed%day = fields(3)
+      stat = STRING_ERR_RANGE
+      if (date_is_valid(parsed)) then
+        value = parsed
+        stat = STRING_OK
+      end if
+    end if
+    if (present(errmsg)) errmsg = string_status_message(stat)
+  end subroutine parse_date
+
+  !> \brief Parse a time with recoverable syntax and range diagnostics.
+  !> \details A time is an hour with optional minute and second separated by colons.
+  !! Fields contain unsigned decimal digits. The default minute and second are 0.
+  !! Surrounding ASCII spaces and tabs are ignored. Status codes come from mo_string_conversion.
+  pure elemental subroutine parse_time(text, value, stat, errmsg)
+    character(*), intent(in) :: text !< Time to parse.
+    type(puretime), intent(out) :: value !< Parsed time, usable on success.
+    integer, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    integer :: first, last
+    integer(i4) :: fields(3)
+    type(puretime) :: parsed
+
+    call ascii_token_bounds(text, first, last)
+    fields = 0_i4
+    call parse_datetime_fields(text(first:last), ':', fields, stat)
+    if (stat == STRING_OK) then
+      parsed%hour = fields(1)
+      parsed%minute = fields(2)
+      parsed%second = fields(3)
+      stat = STRING_ERR_RANGE
+      if (time_is_valid(parsed)) then
+        value = parsed
+        stat = STRING_OK
+      end if
+    end if
+    if (present(errmsg)) errmsg = string_status_message(stat)
+  end subroutine parse_time
+
+  !> \brief Parse a calendar datetime with recoverable syntax and range diagnostics.
+  !> \details A date is a year with optional month and day. One ASCII space or an uppercase T
+  !! introduces an hour with optional minute and second. Fields contain unsigned
+  !! decimal digits. The default month and day are 1 and default times are midnight.
+  !! Surrounding ASCII spaces and tabs are ignored. Status codes come from mo_string_conversion.
+  pure elemental subroutine parse_datetime(text, value, stat, errmsg)
+    character(*), intent(in) :: text !< Date or timestamp to parse.
+    type(datetime), intent(out) :: value !< Parsed datetime, usable on success.
+    integer, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    integer :: first, last, separator
+    integer(i4) :: date_fields(3), time_fields(3)
+    type(datetime) :: parsed
+
+    call ascii_token_bounds(text, first, last)
+    separator = scan(text(first:last), ' T')
+    date_fields = [MIN_YEAR, 1_i4, 1_i4]
+    time_fields = 0_i4
+    if (separator == 0) then
+      call parse_datetime_fields(text(first:last), '-', date_fields, stat)
+    else
+      separator = first + separator - 1
+      call parse_datetime_fields(text(first:separator-1), '-', date_fields, stat)
+      if (stat == STRING_OK) call parse_datetime_fields(text(separator+1:last), ':', time_fields, stat)
+    end if
+    if (stat == STRING_OK) then
+      parsed%year = date_fields(1)
+      parsed%month = date_fields(2)
+      parsed%day = date_fields(3)
+      parsed%hour = time_fields(1)
+      parsed%minute = time_fields(2)
+      parsed%second = time_fields(3)
+      stat = STRING_ERR_RANGE
+      if (datetime_is_valid(parsed)) then
+        value = parsed
+        stat = STRING_OK
+      end if
+    end if
+    if (present(errmsg)) errmsg = string_status_message(stat)
+  end subroutine parse_datetime
+
+  !> \brief Parse the provided prefix of three nonempty decimal fields.
+  pure subroutine parse_datetime_fields(text, delimiter, fields, stat)
+    character(*), intent(in) :: text !< Date or time portion of the token.
+    character, intent(in) :: delimiter !< Field delimiter.
+    integer(i4), intent(inout) :: fields(3) !< Default field values to overwrite in order.
+    integer, intent(out) :: stat !< Conversion status.
+    integer :: i, first, last, separator
+
+    first = 1
+    stat = STRING_ERR_SYNTAX
+    do i = 1, size(fields)
+      if (first > len(text)) return
+      separator = index(text(first:), delimiter)
+      last = len(text)
+      if (separator /= 0) last = first + separator - 2
+      if (last < first) return
+      if (verify(text(first:last), '0123456789') /= 0) return
+      call parse_value(text(first:last), fields(i), stat)
+      if (stat /= STRING_OK) return
+      if (separator == 0) return
+      first = last + 2
+      stat = STRING_ERR_SYNTAX
+    end do
+  end subroutine parse_datetime_fields
 
   !> \brief datetime from cf-string and value
   type(datetime) function dt_from_cf(string, value)
@@ -1066,6 +1270,37 @@ contains
     class(datetime), intent(in) :: this
     dt_str = d_str(this%date()) // " " // t_str(this%time())
   end function dt_str
+
+  !> \brief Write a timestamp in YYYY-MM-DD HH:MM:SS format.
+  subroutine dt_write_formatted(this, unit, iotype, v_list, iostat, iomsg)
+    class(datetime), intent(in) :: this
+    integer, intent(in) :: unit !< Unit supplied by the parent write statement.
+    character(*), intent(in) :: iotype !< Formatting mode supplied by the parent write statement.
+    integer, intent(in) :: v_list(:) !< Optional DT edit descriptor parameters.
+    integer, intent(out) :: iostat !< I/O status returned to the parent write statement.
+    character(*), intent(inout) :: iomsg !< Diagnostic on failure.
+
+    call write_datetime_text(this%str(), unit, iotype, v_list, iostat, iomsg)
+  end subroutine dt_write_formatted
+
+  !> \brief Write the date or time text using the parent's formatted unit.
+  subroutine write_datetime_text(text, unit, iotype, v_list, iostat, iomsg)
+    character(*), intent(in) :: text !< Formatted date or time value.
+    integer, intent(in) :: unit !< Unit supplied by the parent write statement.
+    character(*), intent(in) :: iotype !< Formatting mode supplied by the parent write statement.
+    integer, intent(in) :: v_list(:) !< Optional DT edit descriptor parameters.
+    integer, intent(out) :: iostat !< I/O status returned to the parent write statement.
+    character(*), intent(inout) :: iomsg !< Diagnostic on failure.
+
+    if (iotype == 'DT' .and. size(v_list) == 0) then
+      write(unit, '(a)', iostat=iostat, iomsg=iomsg) text
+    else if (iotype == 'LISTDIRECTED') then
+      write(unit, *, iostat=iostat, iomsg=iomsg) text
+    else
+      iostat = 1
+      iomsg = 'date and time output supports plain DT and list-directed formatting'
+    end if
+  end subroutine write_datetime_text
 
   !> \brief datetime as fractional julian day
   pure real(dp) function dt_julian(this, calendar)
@@ -1622,6 +1857,18 @@ contains
     write(d_str, "(i4.4, '-' ,i2.2, '-', i2.2)") this%year, this%month, this%day
   end function d_str
 
+  !> \brief Write a date in YYYY-MM-DD format.
+  subroutine d_write_formatted(this, unit, iotype, v_list, iostat, iomsg)
+    class(puredate), intent(in) :: this
+    integer, intent(in) :: unit !< Unit supplied by the parent write statement.
+    character(*), intent(in) :: iotype !< Formatting mode supplied by the parent write statement.
+    integer, intent(in) :: v_list(:) !< Optional DT edit descriptor parameters.
+    integer, intent(out) :: iostat !< I/O status returned to the parent write statement.
+    character(*), intent(inout) :: iomsg !< Diagnostic on failure.
+
+    call write_datetime_text(this%str(), unit, iotype, v_list, iostat, iomsg)
+  end subroutine d_write_formatted
+
   !> \brief date as fractional julian day
   pure real(dp) function d_julian(this, calendar)
     implicit none
@@ -2008,6 +2255,18 @@ contains
     class(puretime), intent(in) :: this
     write(t_str, "(i2.2, ':', i2.2, ':', i2.2)") this%hour, this%minute, this%second
   end function t_str
+
+  !> \brief Write a time in HH:MM:SS format.
+  subroutine t_write_formatted(this, unit, iotype, v_list, iostat, iomsg)
+    class(puretime), intent(in) :: this
+    integer, intent(in) :: unit !< Unit supplied by the parent write statement.
+    character(*), intent(in) :: iotype !< Formatting mode supplied by the parent write statement.
+    integer, intent(in) :: v_list(:) !< Optional DT edit descriptor parameters.
+    integer, intent(out) :: iostat !< I/O status returned to the parent write statement.
+    character(*), intent(inout) :: iomsg !< Diagnostic on failure.
+
+    call write_datetime_text(this%str(), unit, iotype, v_list, iostat, iomsg)
+  end subroutine t_write_formatted
 
   !> \brief time to second of the day
   pure integer(i4) function t_day_second(this)

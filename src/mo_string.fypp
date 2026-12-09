@@ -1,0 +1,356 @@
+#:include "common.fypp"
+#:set DATE_TIME_TYPES = {'puredate': 'date', 'puretime': 'time', 'datetime': 'datetime'}
+#:set DATE_TIME_KINDS_TYPES = [(name, 'type(' + name + ')') for name in DATE_TIME_TYPES]
+#:set VALUE_KINDS_TYPES = INT_KINDS_TYPES + REAL_KINDS_TYPES + [('lgt', 'logical(lgt)')] + DATE_TIME_KINDS_TYPES
+#:set OPERATORS = [('eq', '=='), ('ne', '/='), ('lt', '<'), ('le', '<='), ('gt', '>'), ('ge', '>='), ('concat', '//')]
+#:set OPERANDS = [('string', 'string'), ('string', 'char'), ('char', 'string')]
+!> \file mo_string.f90
+!> \copydoc mo_string
+
+!> \brief Variable-length strings with value semantics and checked typed conversions.
+!> \details A default-declared or cleared string has length zero. Character content is
+!! preserved exactly, and lengths and positions refer to default character elements.
+!! Intrinsic assignment between strings copies their values with independent storage.
+!! Character construction, operators, and most bindings apply element by element to arrays.
+!! The scalar `%str()` function returns an exact copy as allocatable default character.
+!! Typed conversion supports integers, single- and double-precision reals, logicals,
+!! and FORCES `puredate`, `puretime`, and `datetime` values. Real and logical conversion follows mo_string_conversion.
+!! Use `write(unit, '(DT)') value` to write the exact text. List-directed output
+!! uses character formatting. Namelist output and DT options report an I/O error.
+!> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
+!! FORCES is released under the LGPLv3+ license \license_note
+!> \ingroup f_core
+module mo_string
+  use mo_datetime, only: puredate, puretime, datetime, date_is_valid, time_is_valid, datetime_is_valid, &
+    parse_date, parse_time, parse_datetime
+  use mo_forces_message, only: error_message
+  use mo_kind, only: i1, i2, i4, i8, sp, dp, lgt
+  use mo_string_conversion, only: copy_text, format_value, parse_value, string_status_message, &
+    STRING_OK, STRING_ERR_SYNTAX, STRING_ERR_RANGE, STRING_ERR_FORMAT, STRING_ERR_ALLOC
+  use mo_string_utils, only: tolower, toupper
+
+  implicit none
+  private
+
+  public :: string, STRING_OK, STRING_ERR_SYNTAX, STRING_ERR_RANGE, STRING_ERR_FORMAT, STRING_ERR_ALLOC
+
+  !> \class string
+  !> \brief Owns an exact-length character value.
+  !> \details Checked typed getters and setters accept optional stat and errmsg outputs.
+  !! Either output enables recovery. On success stat is zero and errmsg is blank.
+  !! On failure with both outputs omitted, the FORCES error handler terminates execution.
+  !! A diagnostic buffer is supplied by the caller and is blank-padded or truncated
+  !! by character assignment. An allocatable actual buffer must already be allocated.
+  !! For an elemental array call every supplied output conforms to the input shape.
+  type :: string
+    private
+    character(:), allocatable :: raw !< Owned text. An unallocated component represents empty text.
+  contains
+    procedure, public :: str => string_str
+    procedure, public :: len => string_len
+    procedure, public :: len_trim => string_len_trim
+    procedure, public :: is_empty => string_is_empty
+    procedure, public :: clear => string_clear
+    procedure, public :: move_from => string_move_from
+    procedure, public :: move_to => string_move_to
+    procedure, public :: trim => string_trim
+    procedure, public :: adjustl => string_adjustl
+    procedure, public :: adjustr => string_adjustr
+    procedure, public :: to_lower => string_to_lower
+    procedure, public :: to_upper => string_to_upper
+    procedure, public :: substring => string_substring
+
+    procedure, private :: string_get_char, string_set_char
+    #:for kind, dtype in VALUE_KINDS_TYPES
+    procedure, private :: string_get_${kind}$, string_set_${kind}$
+    #:endfor
+    generic, public :: get => string_get_char, string_get_i1, string_get_i2, string_get_i4, string_get_i8, &
+      string_get_sp, string_get_dp, string_get_lgt, string_get_puredate, string_get_puretime, string_get_datetime
+    generic, public :: set => string_set_char, string_set_i1, string_set_i2, string_set_i4, string_set_i8, &
+      string_set_sp, string_set_dp, string_set_lgt, string_set_puredate, string_set_puretime, string_set_datetime
+    generic, public :: assignment(=) => string_set_char
+
+    procedure, private :: string_write_formatted
+    generic, public :: write(formatted) => string_write_formatted
+
+    procedure, private :: string_equals_char, string_equals_string
+    generic, public :: equals => string_equals_char, string_equals_string
+    #:for name in ['index', 'scan', 'verify']
+    procedure, private :: string_${name}$_char, string_${name}$_string
+    generic, public :: ${name}$ => string_${name}$_char, string_${name}$_string
+    #:endfor
+    #:for name, op in OPERATORS
+    procedure, private :: string_${name}$_string_string, string_${name}$_string_char
+    procedure, private, pass(rhs) :: string_${name}$_char_string
+    generic, public :: operator(${op}$) => string_${name}$_string_string, string_${name}$_string_char, string_${name}$_char_string
+    #:endfor
+  end type string
+
+  !> \brief Build a string from exact character text.
+  interface string
+    module procedure string_from_char
+  end interface string
+
+contains
+
+  !> \brief Construct a string from default character.
+  pure elemental function string_from_char(text) result(value)
+    character(*), intent(in) :: text !< Exact text to copy, including trailing blanks.
+    type(string) :: value
+
+    value%raw = text
+  end function string_from_char
+
+  !> \brief Set a string from default character.
+  pure elemental subroutine string_set_char(this, text)
+    class(string), intent(inout) :: this
+    character(*), intent(in) :: text !< Exact text to copy, including trailing blanks.
+
+    this%raw = text
+  end subroutine string_set_char
+
+  !> \brief Return the actual character length.
+  pure elemental integer function string_len(this) result(length)
+    class(string), intent(in) :: this
+
+    length = 0
+    if (allocated(this%raw)) length = len(this%raw)
+  end function string_len
+
+  !> \brief Return the character length without trailing blanks.
+  pure elemental integer function string_len_trim(this) result(length)
+    class(string), intent(in) :: this
+
+    length = 0
+    if (allocated(this%raw)) length = len_trim(this%raw)
+  end function string_len_trim
+
+  !> \brief Test whether the actual character length is zero.
+  pure elemental logical function string_is_empty(this)
+    class(string), intent(in) :: this
+
+    string_is_empty = string_len(this) == 0
+  end function string_is_empty
+
+  !> \brief Release the stored text.
+  pure elemental subroutine string_clear(this)
+    class(string), intent(inout) :: this
+
+    if (allocated(this%raw)) deallocate(this%raw)
+  end subroutine string_clear
+
+  !> \brief Return the string as allocated default character, including for empty text.
+  pure function string_str(this) result(text)
+    class(string), intent(in) :: this
+    character(:), allocatable :: text
+
+    if (allocated(this%raw)) then
+      text = this%raw
+    else
+      text = ''
+    end if
+  end function string_str
+
+  !> \brief Write the string using the parent's formatted unit.
+  subroutine string_write_formatted(this, unit, iotype, v_list, iostat, iomsg)
+    class(string), intent(in) :: this
+    integer, intent(in) :: unit !< Unit supplied by the parent write statement.
+    character(*), intent(in) :: iotype !< Formatting mode supplied by the parent write statement.
+    integer, intent(in) :: v_list(:) !< Optional DT edit descriptor parameters.
+    integer, intent(out) :: iostat !< I/O status returned to the parent write statement.
+    character(*), intent(inout) :: iomsg !< Diagnostic on failure.
+
+    if (iotype == 'DT' .and. size(v_list) == 0) then
+      write(unit, '(a)', iostat=iostat, iomsg=iomsg) this%str()
+    else if (iotype == 'LISTDIRECTED') then
+      write(unit, *, iostat=iostat, iomsg=iomsg) this%str()
+    else
+      iostat = 1
+      iomsg = 'string output supports plain DT and list-directed formatting'
+    end if
+  end subroutine string_write_formatted
+
+  !> \brief Return the text as a character expression safe for intrinsic operations.
+  pure function string_text(this) result(text)
+    class(string), intent(in) :: this
+    character(string_len(this)) :: text
+
+    if (allocated(this%raw)) then
+      text = this%raw
+    else
+      text = ''
+    end if
+  end function string_text
+
+  !> \brief Copy exact text to an allocatable scalar, with checked allocation.
+  subroutine string_get_char(this, value, stat, errmsg)
+    class(string), intent(in) :: this
+    character(:), allocatable, intent(out) :: value !< Allocated text on success, unallocated on failure.
+    integer, optional, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    integer :: code
+
+    if (allocated(this%raw)) then
+      call copy_text(this%raw, value, code)
+    else
+      call copy_text('', value, code)
+    end if
+    call string_report_status('string%get', code, stat, errmsg)
+  end subroutine string_get_char
+
+  !> \brief Replace stored text by transferring the caller's allocation.
+  pure subroutine string_move_from(this, buffer)
+    class(string), intent(inout) :: this
+    character(:), allocatable, intent(inout) :: buffer !< Source allocation, unallocated on return.
+
+    call move_alloc(buffer, this%raw)
+  end subroutine string_move_from
+
+  !> \brief Replace the caller's allocation by transferring the stored text.
+  pure subroutine string_move_to(this, buffer)
+    class(string), intent(inout) :: this
+    character(:), allocatable, intent(out) :: buffer !< Receives the allocation, which may be unallocated.
+
+    call move_alloc(this%raw, buffer)
+  end subroutine string_move_to
+
+  #:for name in ['trim', 'adjustl', 'adjustr']
+  !> \brief Apply the intrinsic ${name}$ operation to the stored characters.
+  pure elemental function string_${name}$(this) result(value)
+    class(string), intent(in) :: this
+    type(string) :: value
+
+    if (allocated(this%raw)) value%raw = ${name}$(this%raw)
+  end function string_${name}$
+
+  #:endfor
+  #:for name, fn in [('to_lower', 'tolower'), ('to_upper', 'toupper')]
+  !> \brief Convert ASCII letter case, preserving the original length and other characters.
+  pure elemental function string_${name}$(this) result(value)
+    class(string), intent(in) :: this
+    type(string) :: value
+
+    if (.not. allocated(this%raw)) return
+    value%raw = this%raw
+    value%raw(:) = ${fn}$(this%raw)
+  end function string_${name}$
+
+  #:endfor
+  !> \brief Extract the intersection of an inclusive range and the stored character positions.
+  pure elemental function string_substring(this, first, last) result(value)
+    class(string), intent(in) :: this
+    integer, intent(in) :: first !< First one-based position requested.
+    integer, intent(in) :: last !< Last one-based position requested.
+    type(string) :: value
+    integer :: lower, upper
+
+    if (.not. allocated(this%raw)) return
+    lower = max(1, first)
+    upper = min(len(this%raw), last)
+    if (lower <= upper) value%raw = this%raw(lower:upper)
+  end function string_substring
+
+  !> \brief Compare with character text using exact equality by default.
+  pure elemental logical function string_equals_char(this, other, exact) result(equal)
+    class(string), intent(in) :: this
+    character(*), intent(in) :: other !< Character text to compare.
+    logical, optional, intent(in) :: exact !< True for exact text, false for blank-padded comparison.
+    logical :: compare_length
+
+    compare_length = .true.
+    if (present(exact)) compare_length = exact
+    equal = .false.
+    if (compare_length) then
+      if (string_len(this) /= len(other)) return
+    end if
+    equal = string_text(this) == other
+  end function string_equals_char
+
+  !> \brief Compare with another string using exact equality by default.
+  pure elemental logical function string_equals_string(this, other, exact) result(equal)
+    class(string), intent(in) :: this
+    class(string), intent(in) :: other !< String to compare.
+    logical, optional, intent(in) :: exact !< True for exact text, false for blank-padded comparison.
+
+    equal = string_equals_char(this, string_text(other), exact)
+  end function string_equals_string
+
+  #:for name, arg in [('index', 'substring'), ('scan', 'set'), ('verify', 'set')]
+  #:for operand, decl in [('char', 'character(*)'), ('string', 'class(string)')]
+  #:set target = arg if operand == 'char' else 'string_text(' + arg + ')'
+  !> \brief Apply intrinsic ${name}$ to the stored characters.
+  pure elemental integer function string_${name}$_${operand}$(this, ${arg}$, back) result(position)
+    class(string), intent(in) :: this
+    ${decl}$, intent(in) :: ${arg}$ !< Search argument to pass to intrinsic ${name}$.
+    logical, optional, intent(in) :: back !< Search from the end when true, default false.
+
+    position = ${name}$(string_text(this), ${target}$, back=back)
+  end function string_${name}$_${operand}$
+
+  #:endfor
+  #:endfor
+  #:for name, op in OPERATORS
+  #:for left, right in OPERANDS
+  #:set args = ['class(string)' if k == 'string' else 'character(*)' for k in (left, right)]
+  #:set lhs, rhs = ['string_text(' + arg + ')' if k == 'string' else arg for k, arg in zip((left, right), ('lhs', 'rhs'))]
+  #:set result_decl = 'type(string)' if name == 'concat' else 'logical'
+  #:set target = 'value%raw' if name == 'concat' else 'value'
+  !> \brief Apply ${op}$ to ${left}$ and ${right}$ operands.
+  pure elemental function string_${name}$_${left}$_${right}$(lhs, rhs) result(value)
+    ${args[0]}$, intent(in) :: lhs !< Left operand.
+    ${args[1]}$, intent(in) :: rhs !< Right operand.
+    ${result_decl}$ :: value
+
+    ${target}$ = ${lhs}$ ${op}$ ${rhs}$
+  end function string_${name}$_${left}$_${right}$
+
+  #:endfor
+  #:endfor
+  #:for kind, dtype in VALUE_KINDS_TYPES
+  #:set parser = 'parse_' + DATE_TIME_TYPES[kind] if kind in DATE_TIME_TYPES else 'parse_value'
+  !> \brief Get one checked ${kind}$ value from the stored text.
+  impure elemental subroutine string_get_${kind}$(this, value, stat, errmsg)
+    class(string), intent(in) :: this
+    ${dtype}$, intent(out) :: value !< Parsed value, usable on success.
+    integer, optional, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    integer :: code
+
+    call ${parser}$(string_text(this), value, code)
+    call string_report_status('string%get (${kind}$)', code, stat, errmsg)
+  end subroutine string_get_${kind}$
+
+  !> \brief Format one ${kind}$ value, preserving stored text on failure.
+  impure elemental subroutine string_set_${kind}$(this, value, stat, errmsg)
+    class(string), intent(inout) :: this
+    ${dtype}$, intent(in) :: value !< Value to format.
+    integer, optional, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    character(:), allocatable :: text
+    integer :: code
+
+    #:if kind in DATE_TIME_TYPES
+    code = STRING_ERR_RANGE
+    if (${DATE_TIME_TYPES[kind]}$_is_valid(value)) call copy_text(value%str(), text, code)
+    #:else
+    call format_value(value, text, code)
+    #:endif
+    if (code == STRING_OK) call move_alloc(text, this%raw)
+    call string_report_status('string%set (${kind}$)', code, stat, errmsg)
+  end subroutine string_set_${kind}$
+
+  #:endfor
+  !> \brief Apply the public diagnostic policy to a checked conversion status.
+  subroutine string_report_status(operation, code, stat, errmsg)
+    character(*), intent(in) :: operation !< Operation and target kind for fatal diagnostics.
+    integer, intent(in) :: code !< Status from the checked conversion.
+    integer, optional, intent(out) :: stat !< Caller status output.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer.
+
+    if (present(stat)) stat = code
+    if (present(errmsg)) errmsg = string_status_message(code)
+    if (code /= STRING_OK .and. .not. (present(stat) .or. present(errmsg))) &
+      call error_message(operation, ': ', trim(string_status_message(code)))
+  end subroutine string_report_status
+
+end module mo_string

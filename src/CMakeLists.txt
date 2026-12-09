@@ -12,7 +12,8 @@ if(NOT FYPP)
 else()
   message(STATUS "FORCES: Preprocessor fypp found!")
   # Create a list of the files to be preprocessed
-  set(fppFiles mo_netcdf_wrapper.fypp mo_netcdf.fypp mo_poly.fypp mo_sentinel.fypp mo_grid_io.fypp mo_points_io.fypp)
+  set(fppFiles mo_netcdf_wrapper.fypp mo_netcdf.fypp mo_poly.fypp mo_sentinel.fypp mo_grid_io.fypp mo_points_io.fypp
+    mo_string.fypp mo_string_conversion.fypp)
   # Custom preprocessor flags
   if(DEFINED CMAKE_MAXIMUM_RANK)
     set(fyppFlags "-DMAXRANK=${CMAKE_MAXIMUM_RANK}")
@@ -30,6 +31,7 @@ else()
   list(FILTER sources EXCLUDE REGEX ".*mo_sentinel.f90$")
   list(FILTER sources EXCLUDE REGEX ".*mo_grid_io.f90$")
   list(FILTER sources EXCLUDE REGEX ".*mo_points_io.f90$")
+  list(FILTER sources EXCLUDE REGEX ".*mo_string(_conversion)?\\.f90$")
 endif()
 
 if (FORCES_WITH_OPTIMIZATION)

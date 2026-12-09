@@ -8,6 +8,8 @@ All notable changes to **FORCES** will be documented in this file.
 
 ### Enhancements and Changes
 
+* Removed the unused quad-precision kind exports `qp` and `qpc` from `mo_kind`.
+
 * Scoped diagnostics and logging:
   * Added `mo_message::def_log_scope` and optional `scope=` arguments, with root
     defaults for applications and `[scope]` prefixes in plain output.

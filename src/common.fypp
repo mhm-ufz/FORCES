@@ -24,7 +24,6 @@
 #! SOFTWARE.
 
 #! Real kinds to be considered during templating
-#!:set REAL_KINDS = ["sp", "dp", "qp"]
 #:set REAL_KINDS = ["sp", "dp"]
 
 #! Real types to be considere during templating

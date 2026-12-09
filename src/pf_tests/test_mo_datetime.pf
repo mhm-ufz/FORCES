@@ -5,14 +5,125 @@ module test_mo_datetime
   use mo_datetime, only: days_in_month, now, today, currently, zero_delta, one_minute, one_second
   use mo_datetime, only: day_seconds, hour_seconds, day_minutes, hour_minutes, day_hours, minute_seconds
   use mo_datetime, only: midday, midnight, day_hour
+  use mo_datetime, only: parse_date, parse_time, parse_datetime
+  use mo_string_conversion, only: STRING_OK, STRING_ERR_SYNTAX, STRING_ERR_RANGE
 
   implicit none
 
   private
 
   public :: test_datetime_types
+  public :: test_checked_datetime
+  public :: test_checked_date_and_time
+  public :: test_formatted_output
 
 contains
+
+  @test
+  subroutine test_formatted_output()
+    use mo_string, only: string
+
+    type(datetime) :: timestamp
+    type(puredate) :: date
+    type(puretime) :: time
+    type(string) :: label
+    character(64) :: output, errmsg
+    character(19) :: timestamp_text
+    integer :: stat
+
+    timestamp = datetime(2000_i4, 2_i4, 29_i4, 1_i4, 2_i4, 3_i4)
+    date = timestamp%date()
+    time = timestamp%time()
+    label = 'start'
+    write(output, '(dt,1x,dt,1x,dt,1x,dt)', iostat=stat) label, date, time, timestamp
+    @assertEqual(0, stat)
+    @assertEqual('start 2000-02-29 01:02:03 2000-02-29 01:02:03', trim(output))
+
+    write(output, *, iostat=stat) timestamp
+    @assertEqual(0, stat)
+    @assertEqual('2000-02-29 01:02:03', trim(adjustl(output)))
+
+    write(timestamp_text, '(dt)', iostat=stat) timestamp
+    @assertEqual(0, stat)
+    @assertEqual('2000-02-29 01:02:03', timestamp_text)
+
+    errmsg = ''
+    write(output, '(dt"custom")', iostat=stat, iomsg=errmsg) date
+    @assertTrue(stat > 0)
+    @assertTrue(len_trim(errmsg) > 0)
+  end subroutine test_formatted_output
+
+  @test
+  subroutine test_checked_datetime()
+    character(*), parameter :: abbreviated(*) = [character(24) :: '1992-10-8 15:15:42', '1992-10-08T15:15', &
+      '1992-10-08 15', '1992-10-08', '1992-10', '1992', '1992-10T15:15', '1992 15:15']
+    character(*), parameter :: invalid_dates(*) = [character(24) :: '0000-1-1', '10000-1-1', '2026-13', '2026-0', &
+      '1900-02-29', '2026-04-31', '2026-1-0', '2026-01-01 24', '2026-1-1T15:60', '2026-1-1T15:16:60']
+    character(*), parameter :: malformed(*) = [character(32) :: '', '-', '2026-', '2026--01', '2026-1-1-1', '2026T', &
+      '2026T15:', '2026T:15', '2026T15:01:02:03', '2026T15:00:00Z', '2026T15:00:00.1', &
+      '2026T15:00:00+02:00', '2026-01-01  09:00:00', '2026-01-01 09:00:00 junk', '2026-1,2']
+    type(datetime) :: parsed(size(abbreviated)), expected, one
+    integer :: status(size(abbreviated)), stat, i
+    character(32) :: errmsg
+
+    call parse_datetime(abbreviated, parsed, status)
+    @assertTrue(all(status == STRING_OK))
+    do i = 1, size(abbreviated)
+      expected = datetime(abbreviated(i))
+      @assertTrue(parsed(i) == expected)
+    end do
+    do i = 1, size(invalid_dates)
+      call parse_datetime(invalid_dates(i), one, stat, errmsg)
+      @assertEqual(STRING_ERR_RANGE, stat)
+      @assertEqual('value out of range', errmsg)
+    end do
+    do i = 1, size(malformed)
+      call parse_datetime(malformed(i), one, stat, errmsg)
+      @assertEqual(STRING_ERR_SYNTAX, stat)
+      @assertEqual('invalid syntax', errmsg)
+    end do
+    call parse_datetime(achar(9) // ' 2000-2-29T1:2:3 ' // achar(9), one, stat, errmsg)
+    expected = datetime(2000, 2, 29, 1, 2, 3)
+    @assertEqual(STRING_OK, stat)
+    @assertEqual('', errmsg)
+    @assertTrue(one == expected)
+    call parse_datetime('1', one, stat)
+    @assertEqual(STRING_OK, stat)
+    @assertTrue(one == datetime(1))
+    call parse_datetime('9999-12-31T23:59:59', one, stat)
+    @assertEqual(STRING_OK, stat)
+    @assertTrue(one == datetime(9999, 12, 31, 23, 59, 59))
+  end subroutine test_checked_datetime
+
+  @test
+  subroutine test_checked_date_and_time()
+    character(*), parameter :: date_text(*) = [character(24) :: '1', '9999-12-31', '2000-2', &
+      '1900-02-29', '10000', '2000-2-', '2000-2-29T1:00', '']
+    character(*), parameter :: time_text(*) = [character(16) :: '0', '23:59:59', achar(9) // ' 1:2 ', &
+      '24', '1:2:60', '1:2:', '1:2:3.0', '']
+    type(puredate) :: dates(size(date_text))
+    type(puretime) :: times(size(time_text))
+    integer, parameter :: expected(*) = [STRING_OK, STRING_OK, STRING_OK, STRING_ERR_RANGE, STRING_ERR_RANGE, &
+      STRING_ERR_SYNTAX, STRING_ERR_SYNTAX, STRING_ERR_SYNTAX]
+    integer :: stat(size(expected))
+    character(32) :: errmsg(size(expected))
+
+    call parse_date(date_text, dates, stat, errmsg)
+    @assertEqual(expected, stat)
+    @assertEqual('0001-01-01', dates(1)%str())
+    @assertEqual('9999-12-31', dates(2)%str())
+    @assertEqual('2000-02-01', dates(3)%str())
+    @assertEqual('', errmsg(1))
+    @assertEqual('value out of range', errmsg(4))
+
+    call parse_time(time_text, times, stat, errmsg)
+    @assertEqual(expected, stat)
+    @assertEqual('00:00:00', times(1)%str())
+    @assertEqual('23:59:59', times(2)%str())
+    @assertEqual('01:02:00', times(3)%str())
+    @assertEqual('', errmsg(1))
+    @assertEqual('invalid syntax', errmsg(6))
+  end subroutine test_checked_date_and_time
 
   @test
   subroutine test_datetime_types()
