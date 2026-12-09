@@ -50,11 +50,14 @@ discharge to hourly values and writes a point time-series dataset.
 
 /**
 \defgroup f_io File I/O and operating system support
-\brief Text, namelist, and NetCDF I/O, file patterns, paths, and directories.
+\brief Text, CSV, namelist, and NetCDF I/O, file patterns, paths, and directories.
 \details Dataset abstractions read and write gridded and point data, including
 time series. Shared NetCDF helpers and the C interoperability backends support
-these interfaces. Path utilities and glob matching locate files and directories.
+these interfaces. The \ref mo_csv module reads and writes rectangular arrays of
+CSV fields and looks up columns by name. Path utilities and glob matching
+locate files and directories.
 \par Examples
+- \ref 04_utils/03_csv.f90 reads typed values from named CSV columns.
 - \ref 01_grids/02_nc_output.f90 writes gridded variables to NetCDF.
 - \ref 05_points/01_points_io.f90 writes discharge at gauge locations.
 - \ref 05_points/03_points_timeseries_io.f90 writes station IDs and time series.
