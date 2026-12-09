@@ -5,7 +5,7 @@ module test_mo_datetime
   use mo_datetime, only: days_in_month, now, today, currently, zero_delta, one_minute, one_second
   use mo_datetime, only: day_seconds, hour_seconds, day_minutes, hour_minutes, day_hours, minute_seconds
   use mo_datetime, only: midday, midnight, day_hour
-  use mo_datetime, only: parse_datetime
+  use mo_datetime, only: parse_date, parse_time, parse_datetime
   use mo_string_conversion, only: STRING_OK, STRING_ERR_SYNTAX, STRING_ERR_RANGE
 
   implicit none
@@ -14,6 +14,7 @@ module test_mo_datetime
 
   public :: test_datetime_types
   public :: test_checked_datetime
+  public :: test_checked_date_and_time
   public :: test_formatted_output
 
 contains
@@ -93,6 +94,36 @@ contains
     @assertEqual(STRING_OK, stat)
     @assertTrue(one == datetime(9999, 12, 31, 23, 59, 59))
   end subroutine test_checked_datetime
+
+  @test
+  subroutine test_checked_date_and_time()
+    character(*), parameter :: date_text(*) = [character(24) :: '1', '9999-12-31', '2000-2', &
+      '1900-02-29', '10000', '2000-2-', '2000-2-29T1:00', '']
+    character(*), parameter :: time_text(*) = [character(16) :: '0', '23:59:59', achar(9) // ' 1:2 ', &
+      '24', '1:2:60', '1:2:', '1:2:3.0', '']
+    type(puredate) :: dates(size(date_text))
+    type(puretime) :: times(size(time_text))
+    integer, parameter :: expected(*) = [STRING_OK, STRING_OK, STRING_OK, STRING_ERR_RANGE, STRING_ERR_RANGE, &
+      STRING_ERR_SYNTAX, STRING_ERR_SYNTAX, STRING_ERR_SYNTAX]
+    integer :: stat(size(expected))
+    character(32) :: errmsg(size(expected))
+
+    call parse_date(date_text, dates, stat, errmsg)
+    @assertEqual(expected, stat)
+    @assertEqual('0001-01-01', dates(1)%str())
+    @assertEqual('9999-12-31', dates(2)%str())
+    @assertEqual('2000-02-01', dates(3)%str())
+    @assertEqual('', errmsg(1))
+    @assertEqual('value out of range', errmsg(4))
+
+    call parse_time(time_text, times, stat, errmsg)
+    @assertEqual(expected, stat)
+    @assertEqual('00:00:00', times(1)%str())
+    @assertEqual('23:59:59', times(2)%str())
+    @assertEqual('01:02:00', times(3)%str())
+    @assertEqual('', errmsg(1))
+    @assertEqual('invalid syntax', errmsg(6))
+  end subroutine test_checked_date_and_time
 
   @test
   subroutine test_datetime_types()

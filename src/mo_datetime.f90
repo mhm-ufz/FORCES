@@ -134,6 +134,8 @@ module mo_datetime
   public :: is_leap_year
   public :: days_in_month
   public :: days_in_year
+  public :: date_is_valid
+  public :: time_is_valid
   public :: datetime_is_valid
   ! helpers
   public :: decode_cf_time_units
@@ -143,6 +145,8 @@ module mo_datetime
   public :: infer_time_bounds
   public :: infer_time_timestep_from_bounds
   public :: infer_time_timestep_from_values
+  public :: parse_date
+  public :: parse_time
   public :: parse_datetime
 
   private
@@ -885,15 +889,29 @@ contains
     valid_second = second >= 0_i4 .and. second < MINUTE_SECONDS
   end function valid_second
 
+  !> \brief Check the calendar fields of a date.
+  pure elemental logical function date_is_valid(value)
+    type(puredate), intent(in) :: value !< Date to validate.
+
+    date_is_valid = .false.
+    if (.not. valid_year(value%year)) return
+    if (.not. valid_month(value%month)) return
+    date_is_valid = valid_day(value%year, value%month, value%day)
+  end function date_is_valid
+
+  !> \brief Check the clock fields of a time.
+  pure elemental logical function time_is_valid(value)
+    type(puretime), intent(in) :: value !< Time to validate.
+
+    time_is_valid = valid_hour(value%hour) .and. valid_minute(value%minute) .and. valid_second(value%second)
+  end function time_is_valid
+
   !> \brief Check all calendar and clock fields of a datetime value.
   pure elemental logical function datetime_is_valid(value)
     type(datetime), intent(in) :: value !< Datetime to validate.
 
-    datetime_is_valid = .false.
-    if (.not. valid_year(value%year)) return
-    if (.not. valid_month(value%month)) return
-    datetime_is_valid = valid_day(value%year, value%month, value%day) .and. &
-      valid_hour(value%hour) .and. valid_minute(value%minute) .and. valid_second(value%second)
+    datetime_is_valid = date_is_valid(get_date(value))
+    if (datetime_is_valid) datetime_is_valid = time_is_valid(get_time(value))
   end function datetime_is_valid
 
   !> \brief check if a given year is valid
@@ -1011,6 +1029,64 @@ contains
     if(size(str_arr) > 1_i4) in_time = t_from_string(str_arr(2))
     dt_from_string = dt_from_date_time(in_date, in_time)
   end function dt_from_string
+
+  !> \brief Parse a date with recoverable syntax and range diagnostics.
+  !> \details A date is a year with optional month and day separated by hyphens.
+  !! Fields contain unsigned decimal digits. The default month and day are 1.
+  !! Surrounding ASCII spaces and tabs are ignored. Status codes come from mo_string_conversion.
+  pure elemental subroutine parse_date(text, value, stat, errmsg)
+    character(*), intent(in) :: text !< Date to parse.
+    type(puredate), intent(out) :: value !< Parsed date, usable on success.
+    integer, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    integer :: first, last
+    integer(i4) :: fields(3)
+    type(puredate) :: parsed
+
+    call ascii_token_bounds(text, first, last)
+    fields = [MIN_YEAR, 1_i4, 1_i4]
+    call parse_datetime_fields(text(first:last), '-', fields, stat)
+    if (stat == STRING_OK) then
+      parsed%year = fields(1)
+      parsed%month = fields(2)
+      parsed%day = fields(3)
+      stat = STRING_ERR_RANGE
+      if (date_is_valid(parsed)) then
+        value = parsed
+        stat = STRING_OK
+      end if
+    end if
+    if (present(errmsg)) errmsg = string_status_message(stat)
+  end subroutine parse_date
+
+  !> \brief Parse a time with recoverable syntax and range diagnostics.
+  !> \details A time is an hour with optional minute and second separated by colons.
+  !! Fields contain unsigned decimal digits. The default minute and second are 0.
+  !! Surrounding ASCII spaces and tabs are ignored. Status codes come from mo_string_conversion.
+  pure elemental subroutine parse_time(text, value, stat, errmsg)
+    character(*), intent(in) :: text !< Time to parse.
+    type(puretime), intent(out) :: value !< Parsed time, usable on success.
+    integer, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    integer :: first, last
+    integer(i4) :: fields(3)
+    type(puretime) :: parsed
+
+    call ascii_token_bounds(text, first, last)
+    fields = 0_i4
+    call parse_datetime_fields(text(first:last), ':', fields, stat)
+    if (stat == STRING_OK) then
+      parsed%hour = fields(1)
+      parsed%minute = fields(2)
+      parsed%second = fields(3)
+      stat = STRING_ERR_RANGE
+      if (time_is_valid(parsed)) then
+        value = parsed
+        stat = STRING_OK
+      end if
+    end if
+    if (present(errmsg)) errmsg = string_status_message(stat)
+  end subroutine parse_time
 
   !> \brief Parse a calendar datetime with recoverable syntax and range diagnostics.
   !> \details A date is a year with optional month and day. One ASCII space or an uppercase T

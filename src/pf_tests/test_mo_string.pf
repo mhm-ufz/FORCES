@@ -4,7 +4,7 @@ module test_mo_string
     ieee_set_underflow_mode, ieee_support_denormal, ieee_support_underflow_control, ieee_value
   use, intrinsic :: ieee_exceptions, only: ieee_get_flag, ieee_get_halting_mode, ieee_overflow, ieee_set_halting_mode, &
     ieee_support_flag, ieee_support_halting, ieee_underflow
-  use mo_datetime, only: datetime
+  use mo_datetime, only: puredate, puretime, datetime
   use mo_kind, only: i1, i2, i4, i8, sp, dp, spc, dpc, lgt, mold_i1, mold_i2, mold_i4, mold_i8, mold_sp, mold_dp, &
     mold_spc, mold_dpc, mold_lgt, mold_char
   use mo_string, only: string
@@ -47,7 +47,7 @@ contains
 
     @assertTrue(value%is_empty())
     @assertEqual(0, value%len_trim())
-    chars = value%char()
+    chars = value%str()
     @assertTrue(allocated(chars))
     @assertEqual(0, len(chars))
     stat = -1
@@ -63,6 +63,9 @@ contains
     @assertTrue(value == '')
     @assertFalse(value%equals(''))
     value = string(sample)
+    chars = value%str()
+    @assertEqual(len(sample), len(chars))
+    @assertEqual(sample, chars)
     duplicate = value
     value = value
     @assertTrue(value%equals(sample))
@@ -425,6 +428,40 @@ contains
     @assertTrue(text(1)%equals('2000-02-29 03:04:00'))
     @assertTrue(text(2)%equals('2001-02-29'))
   end subroutine test_datetime_conversion
+
+  @test
+  subroutine test_date_and_time_conversion()
+    type(string) :: text(2)
+    type(puredate) :: dates(2)
+    type(puretime) :: times(2)
+    integer :: stat(2)
+    character(32) :: errmsg(2)
+
+    text = [string('2000-2-29'), string('1900-2-29')]
+    call text%get(dates, stat)
+    @assertEqual([STRING_OK, STRING_ERR_RANGE], stat)
+    @assertTrue(dates(1) == puredate(2000_i4, 2_i4, 29_i4))
+    dates(2) = dates(1)
+    dates(2)%year = 1900_i4
+    call text%set(dates, stat, errmsg)
+    @assertEqual([STRING_OK, STRING_ERR_RANGE], stat)
+    @assertEqual('value out of range', errmsg(2))
+    @assertTrue(text(1)%equals('2000-02-29'))
+    @assertTrue(text(2)%equals('1900-2-29'))
+
+    text = [string('3:04'), string('03:04:00Z')]
+    call text%get(times, stat, errmsg)
+    @assertEqual([STRING_OK, STRING_ERR_SYNTAX], stat)
+    @assertEqual('', errmsg(1))
+    @assertEqual('invalid syntax', errmsg(2))
+    @assertTrue(times(1) == puretime(3_i4, 4_i4, 0_i4))
+    times(2) = times(1)
+    times(2)%hour = 24_i4
+    call text%set(times, stat)
+    @assertEqual([STRING_OK, STRING_ERR_RANGE], stat)
+    @assertTrue(text(1)%equals('03:04:00'))
+    @assertTrue(text(2)%equals('03:04:00Z'))
+  end subroutine test_date_and_time_conversion
 
   @test
   subroutine test_mold_kinds()

@@ -1,5 +1,7 @@
 #:include "common.fypp"
-#:set VALUE_KINDS_TYPES = INT_KINDS_TYPES + REAL_KINDS_TYPES + [('lgt', 'logical(lgt)'), ('datetime', 'type(datetime)')]
+#:set DATE_TIME_TYPES = {'puredate': 'date', 'puretime': 'time', 'datetime': 'datetime'}
+#:set DATE_TIME_KINDS_TYPES = [(name, 'type(' + name + ')') for name in DATE_TIME_TYPES]
+#:set VALUE_KINDS_TYPES = INT_KINDS_TYPES + REAL_KINDS_TYPES + [('lgt', 'logical(lgt)')] + DATE_TIME_KINDS_TYPES
 #:set OPERATORS = [('eq', '=='), ('ne', '/='), ('lt', '<'), ('le', '<='), ('gt', '>'), ('ge', '>='), ('concat', '//')]
 #:set OPERANDS = [('string', 'string'), ('string', 'char'), ('char', 'string')]
 !> \file mo_string.f90
@@ -10,15 +12,17 @@
 !! preserved exactly, and lengths and positions refer to default character elements.
 !! Intrinsic assignment between strings copies their values with independent storage.
 !! Character construction, operators, and most bindings apply element by element to arrays.
+!! The scalar `%str()` function returns an exact copy as allocatable default character.
 !! Typed conversion supports integers, single- and double-precision reals, logicals,
-!! and FORCES datetime values. Real and logical conversion follows mo_string_conversion.
+!! and FORCES `puredate`, `puretime`, and `datetime` values. Real and logical conversion follows mo_string_conversion.
 !! Use `write(unit, '(DT)') value` to write the exact text. List-directed output
 !! uses character formatting. Namelist output and DT options report an I/O error.
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_core
 module mo_string
-  use mo_datetime, only: datetime, datetime_is_valid, parse_datetime
+  use mo_datetime, only: puredate, puretime, datetime, date_is_valid, time_is_valid, datetime_is_valid, &
+    parse_date, parse_time, parse_datetime
   use mo_forces_message, only: error_message
   use mo_kind, only: i1, i2, i4, i8, sp, dp, lgt
   use mo_string_conversion, only: copy_text, format_value, parse_value, string_status_message, &
@@ -42,7 +46,7 @@ module mo_string
     private
     character(:), allocatable :: raw !< Owned text. An unallocated component represents empty text.
   contains
-    procedure, public :: char => string_char
+    procedure, public :: str => string_str
     procedure, public :: len => string_len
     procedure, public :: len_trim => string_len_trim
     procedure, public :: is_empty => string_is_empty
@@ -61,9 +65,9 @@ module mo_string
     procedure, private :: string_get_${kind}$, string_set_${kind}$
     #:endfor
     generic, public :: get => string_get_char, string_get_i1, string_get_i2, string_get_i4, string_get_i8, &
-      string_get_sp, string_get_dp, string_get_lgt, string_get_datetime
+      string_get_sp, string_get_dp, string_get_lgt, string_get_puredate, string_get_puretime, string_get_datetime
     generic, public :: set => string_set_char, string_set_i1, string_set_i2, string_set_i4, string_set_i8, &
-      string_set_sp, string_set_dp, string_set_lgt, string_set_datetime
+      string_set_sp, string_set_dp, string_set_lgt, string_set_puredate, string_set_puretime, string_set_datetime
     generic, public :: assignment(=) => string_set_char
 
     procedure, private :: string_write_formatted
@@ -136,7 +140,7 @@ contains
   end subroutine string_clear
 
   !> \brief Return the string as allocated default character, including for empty text.
-  pure function string_char(this) result(text)
+  pure function string_str(this) result(text)
     class(string), intent(in) :: this
     character(:), allocatable :: text
 
@@ -145,7 +149,7 @@ contains
     else
       text = ''
     end if
-  end function string_char
+  end function string_str
 
   !> \brief Write the string using the parent's formatted unit.
   subroutine string_write_formatted(this, unit, iotype, v_list, iostat, iomsg)
@@ -157,9 +161,9 @@ contains
     character(*), intent(inout) :: iomsg !< Diagnostic on failure.
 
     if (iotype == 'DT' .and. size(v_list) == 0) then
-      write(unit, '(a)', iostat=iostat, iomsg=iomsg) this%char()
+      write(unit, '(a)', iostat=iostat, iomsg=iomsg) this%str()
     else if (iotype == 'LISTDIRECTED') then
-      write(unit, *, iostat=iostat, iomsg=iomsg) this%char()
+      write(unit, *, iostat=iostat, iomsg=iomsg) this%str()
     else
       iostat = 1
       iomsg = 'string output supports plain DT and list-directed formatting'
@@ -303,7 +307,7 @@ contains
   #:endfor
   #:endfor
   #:for kind, dtype in VALUE_KINDS_TYPES
-  #:set parser = 'parse_datetime' if kind == 'datetime' else 'parse_value'
+  #:set parser = 'parse_' + DATE_TIME_TYPES[kind] if kind in DATE_TIME_TYPES else 'parse_value'
   !> \brief Get one checked ${kind}$ value from the stored text.
   impure elemental subroutine string_get_${kind}$(this, value, stat, errmsg)
     class(string), intent(in) :: this
@@ -325,9 +329,9 @@ contains
     character(:), allocatable :: text
     integer :: code
 
-    #:if kind == 'datetime'
+    #:if kind in DATE_TIME_TYPES
     code = STRING_ERR_RANGE
-    if (datetime_is_valid(value)) call copy_text(value%str(), text, code)
+    if (${DATE_TIME_TYPES[kind]}$_is_valid(value)) call copy_text(value%str(), text, code)
     #:else
     call format_value(value, text, code)
     #:endif

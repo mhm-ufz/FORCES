@@ -6,15 +6,17 @@
 !! preserved exactly, and lengths and positions refer to default character elements.
 !! Intrinsic assignment between strings copies their values with independent storage.
 !! Character construction, operators, and most bindings apply element by element to arrays.
+!! The scalar `%str()` function returns an exact copy as allocatable default character.
 !! Typed conversion supports integers, single- and double-precision reals, logicals,
-!! and FORCES datetime values. Real and logical conversion follows mo_string_conversion.
+!! and FORCES `puredate`, `puretime`, and `datetime` values. Real and logical conversion follows mo_string_conversion.
 !! Use `write(unit, '(DT)') value` to write the exact text. List-directed output
 !! uses character formatting. Namelist output and DT options report an I/O error.
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_core
 module mo_string
-  use mo_datetime, only: datetime, datetime_is_valid, parse_datetime
+  use mo_datetime, only: puredate, puretime, datetime, date_is_valid, time_is_valid, datetime_is_valid, &
+    parse_date, parse_time, parse_datetime
   use mo_forces_message, only: error_message
   use mo_kind, only: i1, i2, i4, i8, sp, dp, lgt
   use mo_string_conversion, only: copy_text, format_value, parse_value, string_status_message, &
@@ -38,7 +40,7 @@ module mo_string
     private
     character(:), allocatable :: raw !< Owned text. An unallocated component represents empty text.
   contains
-    procedure, public :: char => string_char
+    procedure, public :: str => string_str
     procedure, public :: len => string_len
     procedure, public :: len_trim => string_len_trim
     procedure, public :: is_empty => string_is_empty
@@ -60,11 +62,13 @@ module mo_string
     procedure, private :: string_get_sp, string_set_sp
     procedure, private :: string_get_dp, string_set_dp
     procedure, private :: string_get_lgt, string_set_lgt
+    procedure, private :: string_get_puredate, string_set_puredate
+    procedure, private :: string_get_puretime, string_set_puretime
     procedure, private :: string_get_datetime, string_set_datetime
     generic, public :: get => string_get_char, string_get_i1, string_get_i2, string_get_i4, string_get_i8, &
-      string_get_sp, string_get_dp, string_get_lgt, string_get_datetime
+      string_get_sp, string_get_dp, string_get_lgt, string_get_puredate, string_get_puretime, string_get_datetime
     generic, public :: set => string_set_char, string_set_i1, string_set_i2, string_set_i4, string_set_i8, &
-      string_set_sp, string_set_dp, string_set_lgt, string_set_datetime
+      string_set_sp, string_set_dp, string_set_lgt, string_set_puredate, string_set_puretime, string_set_datetime
     generic, public :: assignment(=) => string_set_char
 
     procedure, private :: string_write_formatted
@@ -155,7 +159,7 @@ contains
   end subroutine string_clear
 
   !> \brief Return the string as allocated default character, including for empty text.
-  pure function string_char(this) result(text)
+  pure function string_str(this) result(text)
     class(string), intent(in) :: this
     character(:), allocatable :: text
 
@@ -164,7 +168,7 @@ contains
     else
       text = ''
     end if
-  end function string_char
+  end function string_str
 
   !> \brief Write the string using the parent's formatted unit.
   subroutine string_write_formatted(this, unit, iotype, v_list, iostat, iomsg)
@@ -176,9 +180,9 @@ contains
     character(*), intent(inout) :: iomsg !< Diagnostic on failure.
 
     if (iotype == 'DT' .and. size(v_list) == 0) then
-      write(unit, '(a)', iostat=iostat, iomsg=iomsg) this%char()
+      write(unit, '(a)', iostat=iostat, iomsg=iomsg) this%str()
     else if (iotype == 'LISTDIRECTED') then
-      write(unit, *, iostat=iostat, iomsg=iomsg) this%char()
+      write(unit, *, iostat=iostat, iomsg=iomsg) this%str()
     else
       iostat = 1
       iomsg = 'string output supports plain DT and list-directed formatting'
@@ -736,6 +740,60 @@ contains
     if (code == STRING_OK) call move_alloc(text, this%raw)
     call string_report_status('string%set (lgt)', code, stat, errmsg)
   end subroutine string_set_lgt
+
+  !> \brief Get one checked puredate value from the stored text.
+  impure elemental subroutine string_get_puredate(this, value, stat, errmsg)
+    class(string), intent(in) :: this
+    type(puredate), intent(out) :: value !< Parsed value, usable on success.
+    integer, optional, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    integer :: code
+
+    call parse_date(string_text(this), value, code)
+    call string_report_status('string%get (puredate)', code, stat, errmsg)
+  end subroutine string_get_puredate
+
+  !> \brief Format one puredate value, preserving stored text on failure.
+  impure elemental subroutine string_set_puredate(this, value, stat, errmsg)
+    class(string), intent(inout) :: this
+    type(puredate), intent(in) :: value !< Value to format.
+    integer, optional, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    character(:), allocatable :: text
+    integer :: code
+
+    code = STRING_ERR_RANGE
+    if (date_is_valid(value)) call copy_text(value%str(), text, code)
+    if (code == STRING_OK) call move_alloc(text, this%raw)
+    call string_report_status('string%set (puredate)', code, stat, errmsg)
+  end subroutine string_set_puredate
+
+  !> \brief Get one checked puretime value from the stored text.
+  impure elemental subroutine string_get_puretime(this, value, stat, errmsg)
+    class(string), intent(in) :: this
+    type(puretime), intent(out) :: value !< Parsed value, usable on success.
+    integer, optional, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    integer :: code
+
+    call parse_time(string_text(this), value, code)
+    call string_report_status('string%get (puretime)', code, stat, errmsg)
+  end subroutine string_get_puretime
+
+  !> \brief Format one puretime value, preserving stored text on failure.
+  impure elemental subroutine string_set_puretime(this, value, stat, errmsg)
+    class(string), intent(inout) :: this
+    type(puretime), intent(in) :: value !< Value to format.
+    integer, optional, intent(out) :: stat !< Conversion status.
+    character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
+    character(:), allocatable :: text
+    integer :: code
+
+    code = STRING_ERR_RANGE
+    if (time_is_valid(value)) call copy_text(value%str(), text, code)
+    if (code == STRING_OK) call move_alloc(text, this%raw)
+    call string_report_status('string%set (puretime)', code, stat, errmsg)
+  end subroutine string_set_puretime
 
   !> \brief Get one checked datetime value from the stored text.
   impure elemental subroutine string_get_datetime(this, value, stat, errmsg)
