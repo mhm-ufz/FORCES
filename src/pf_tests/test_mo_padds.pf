@@ -4,11 +4,18 @@ module test_mo_padds
   use mo_kind, only: i4, i8, dp
   use mo_padds, only: padds, padds_hypervolume, padds_nondominated, padds_compromise, padds_reference_point, &
                       padds_select_random, padds_select_crowding, padds_select_hvc_estimate, padds_select_hvc_exact
-  use mo_optimizee, only: multi_function_optimizee
+  use mo_optimizee, only: multi_optimizee, multi_function_optimizee
+  use mo_rng, only: rng_t, rng_state_size
 
   implicit none
 
   integer :: n_calls = 0 !< evaluation counter for zdt1_late
+
+  type, extends(multi_optimizee) :: zdt1_rng_objective
+    type(rng_t) :: rng
+  contains
+    procedure :: evaluate_multi => zdt1_rng
+  end type zdt1_rng_objective
 
 contains
 
@@ -71,14 +78,16 @@ contains
     f = ieee_value(1.0_dp, ieee_quiet_nan) + 0.0_dp * x(1)
   end subroutine all_nan
 
-  ! ZDT1 that draws random numbers from the global xor4096 stream
-  subroutine zdt1_rng(x, f)
-    use mo_xor4096, only : xor4096
-    real(dp), dimension(:), intent(in)  :: x
-    real(dp), dimension(:), intent(out) :: f
-    real(dp) :: rn
-    call xor4096(0_i8, rn)
-    call zdt1(x, f)
+  ! ZDT1 that advances an objective-owned stream at each evaluation
+  subroutine zdt1_rng(self, parameters, values)
+    class(zdt1_rng_objective), intent(inout) :: self
+    real(dp), dimension(:), intent(in) :: parameters
+    real(dp), dimension(:), intent(out) :: values
+    real(dp) :: draw
+
+    call self%rng%uniform(draw)
+    call self%rng%normal(draw)
+    call zdt1(parameters, values)
   end subroutine zdt1_rng
 
   @test
@@ -161,13 +170,11 @@ contains
   @test
   subroutine test_padds_robustness()
     use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
-    use mo_xor4096, only : xor4096
     type(multi_function_optimizee) :: objective
     real(dp), dimension(10) :: pini
     real(dp), dimension(10, 2) :: prange
-    real(dp), dimension(:, :), allocatable :: px, pf, px2, pf2
+    real(dp), dimension(:, :), allocatable :: px, pf
     real(dp), dimension(10) :: pc
-    real(dp) :: rn, rn_ref
 
     pini = 0.5_dp
     prange(:, 1) = 0.0_dp
@@ -201,26 +208,44 @@ contains
     @assertEqual(0, size(pf, 1))
     @assertEqual(0, size(px, 1))
     @assertTrue(all(pc == pini))
-
-    ! padds does not change the default xor4096 stream of the caller
-    call xor4096(7_i8, rn)
-    call xor4096(0_i8, rn_ref)
-    call xor4096(7_i8, rn)
-    objective%func_pointer => zdt1
-    call padds(objective, 2_i4, pini, prange, maxiter=100_i8, seed=5_i8, pareto_obj=pf)
-    call xor4096(0_i8, rn)
-    @assertEqual(rn_ref, rn)
-
-    ! random numbers drawn in the objective do not change the search
-    objective%func_pointer => zdt1
-    call padds(objective, 2_i4, pini, prange, maxiter=300_i8, seed=5_i8, pareto_para=px, pareto_obj=pf)
-    call xor4096(7_i8, rn)
-    objective%func_pointer => zdt1_rng
-    call padds(objective, 2_i4, pini, prange, maxiter=300_i8, seed=5_i8, pareto_para=px2, pareto_obj=pf2)
-    @assertEqual(size(pf, 1), size(pf2, 1))
-    @assertTrue(all(pf == pf2))
-    @assertTrue(all(px == px2))
   end subroutine test_padds_robustness
+
+  @test
+  subroutine test_padds_rng_isolation()
+    type(multi_function_optimizee) :: objective
+    type(zdt1_rng_objective) :: drawing_objective
+    type(rng_t) :: reference_rng
+    integer(i8), parameter :: seed = 5_i8, budget = 300_i8
+    integer(i8) :: i, reference_state(rng_state_size), callback_state(rng_state_size)
+    real(dp) :: pini(10), prange(10, 2), draw
+    real(dp), allocatable :: px(:, :), px_draws(:, :), history(:, :), history_draws(:, :)
+
+    pini = 0.5_dp
+    prange(:, 1) = 0.0_dp
+    prange(:, 2) = 1.0_dp
+
+    objective%func_pointer => zdt1
+    call padds(objective, 2_i4, pini, prange, maxiter=budget, seed=seed, pareto_para=px, eval_obj=history)
+    call drawing_objective%rng%initialize(seed)
+    call padds(drawing_objective, 2_i4, pini, prange, maxiter=budget, seed=seed, &
+               pareto_para=px_draws, eval_obj=history_draws)
+
+    ! Drawing in the objective leaves the entire search history intact.
+    @assertEqual(size(history, 1), size(history_draws, 1))
+    @assertTrue(all(history == history_draws))
+    @assertEqual(size(px, 1), size(px_draws, 1))
+    @assertTrue(all(px == px_draws))
+
+    ! PA-DDS advances only its own streams. The objective drew once from each distribution per evaluation.
+    call reference_rng%initialize(seed)
+    do i = 1_i8, budget
+      call reference_rng%uniform(draw)
+      call reference_rng%normal(draw)
+    end do
+    call reference_rng%get_state(reference_state)
+    call drawing_objective%rng%get_state(callback_state)
+    @assertTrue(all(callback_state == reference_state))
+  end subroutine test_padds_rng_isolation
 
   @test
   subroutine test_padds_dtlz2()

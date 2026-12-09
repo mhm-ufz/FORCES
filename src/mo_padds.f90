@@ -9,7 +9,7 @@
 !!
 !! Implementation of the published algorithm (Asadzadeh and Tolson 2013) with these components:
 !! - DDS perturbation and probability of perturbation (Tolson and Shoemaker 2007) with reflection at
-!!   the parameter bounds, the same rule as in FORCES \ref mo_dds;
+!!   the parameter bounds using \ref mo_dds::neigh_value;
 !! - selection of the current solution from the non-dominated archive by roulette wheel on a metric:
 !!   - 0: random selection,
 !!   - 1: crowding distance (Deb et al. 2002),
@@ -22,12 +22,11 @@
 !! - a new solution identical in all objectives to the current solution keeps the current solution;
 !!   identical to another archive member, a new current solution is selected from the archive;
 !! - evaluations with non-finite objective values (NaN, Inf) are treated as failed: they never enter
-!!   the archive and a new current solution is selected; if all evaluations fail, padds stops with an error;
+!!   the archive and a new current solution is selected when the archive has a member;
 !! - if no evaluation returns finite values, the Pareto outputs are empty (0 rows) and the compromise
 !!   is the initial parameter set;
-!! - the random numbers come from a generator private to each padds call (xorshift, Marsaglia 2003;
-!!   Gaussian variates by Box-Muller), so random numbers drawn in the objective do not change the search,
-!!   and padds does not change the default stream of \ref mo_xor4096 seen by callers and callbacks.
+!! - each call owns separate \ref mo_rng::rng_t streams for uniform and normal draws.
+!!   The search and objective callbacks can draw from their own streams independently.
 !!
 !! \b Literature
 !! 1. Asadzadeh, M., and B. A. Tolson (2013),
@@ -47,7 +46,6 @@
 !! 6. Ishibuchi, H., R. Imada, Y. Setoguchi, and Y. Nojima (2018),
 !!    _How to specify a reference point in hypervolume calculation for fair performance comparison_,
 !!    Evolutionary Computation, 26(3), 411-440.
-!! 7. Marsaglia, G. (2003), _Xorshift RNGs_, Journal of Statistical Software, 8(14), 1-6.
 !!
 !> \authors Mehmet Cüneyd Demirel
 !> \date Nov 2026
@@ -57,10 +55,12 @@
 module mo_padds
 
   use mo_kind, only : i4, i8, dp
+  use mo_dds, only : neigh_value
   use mo_forces_message, only : error_message
   use mo_string_utils, only : num2str
   use mo_optimizee, only : multi_optimizee
   use mo_message, only : message
+  use mo_rng, only : get_timeseed, rng_t
   use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
 
   implicit none
@@ -107,6 +107,10 @@ contains
   !!    a new current solution is selected from the non-dominated archive with the selection metric
   !!    (roulette wheel) whenever the test solution was dominated.
   !!
+  !! The default initial sample count is max(5, int(0.005*maxiter)), the same as in OSTRICH.
+  !! The compromise is the archive member closest to the ideal point in min-max normalized
+  !! objective space, or the initial parameter set if no evaluation succeeds.
+  !!
   !! \b Example
   !! \code{.f90}
   !! use mo_optimizee, only: multi_function_optimizee
@@ -127,29 +131,19 @@ contains
     real(dp), dimension(:), intent(in) :: pini !< initial parameter set (npara), finite and within prange; counts towards the budget
     real(dp), dimension(:, :), intent(in) :: prange !< parameter ranges (npara, 2): min (:,1) and max (:,2)
     real(dp), optional, intent(in) :: r !< DDS perturbation parameter in (0, 1] (default: 0.2)
-    integer(i8), optional, intent(in) :: seed !< seed of the random number generator (default: time)
+    integer(i8), optional, intent(in) :: seed !< positive seed for the search streams (default: clock)
     integer(i8), optional, intent(in) :: maxiter !< total number of evaluations (default: 1000)
-    !> selection metric: 0 random, 1 crowding distance, 2 HV contribution estimate,
-    !! 3 HV contribution exact (default)
-    integer(i4), optional, intent(in) :: selection_metric
-    !> number of random initial solutions (default: max(5, int(0.005*maxiter)), the same default as in OSTRICH)
-    integer(i8), optional, intent(in) :: ninit
+    integer(i4), optional, intent(in) :: selection_metric !< archive selection metric (default: padds_select_hvc_exact)
+    integer(i8), optional, intent(in) :: ninit !< number of random initial solutions
     logical, dimension(:), optional, intent(in) :: mask !< parameters to be optimized (npara) (default: all .true.)
-    !> file with one line per evaluation: iter, entered archive (1/0), archive size, f(1:nobj), x(:) (default: none)
-    character(len = *), optional, intent(in) :: tmp_file
+    character(len = *), optional, intent(in) :: tmp_file !< evaluation history: iter, archive flag and size, f(:), x(:)
     character(len = *), optional, intent(in) :: pareto_file !< file with the final non-dominated archive (default: none)
-    !> final Pareto parameter sets (n_pareto, npara); 0 rows if no evaluation succeeded
-    real(dp), dimension(:, :), allocatable, optional, intent(out) :: pareto_para
-    !> final Pareto objective values (n_pareto, nobj); 0 rows if no evaluation succeeded
-    real(dp), dimension(:, :), allocatable, optional, intent(out) :: pareto_obj
-    !> compromise parameter set (npara): archive member closest to the ideal point in min-max normalized
-    !! objective space; pini if no evaluation succeeded
-    real(dp), dimension(:), optional, intent(out) :: pcompromise
+    real(dp), allocatable, optional, intent(out) :: pareto_para(:, :) !< final Pareto parameter sets (n_pareto, npara)
+    real(dp), allocatable, optional, intent(out) :: pareto_obj(:, :) !< final Pareto objective values (n_pareto, nobj)
+    real(dp), dimension(:), optional, intent(out) :: pcompromise !< compromise parameter set (npara)
     real(dp), dimension(:), optional, intent(out) :: fcompromise !< objective values (nobj) of the compromise parameter set
-    !> names of the objectives (nobj), written to the headers of tmp_file and pareto_file
-    character(len = *), dimension(:), optional, intent(in) :: objective_names
-    !> objective values of all evaluations (maxiter, nobj); NaN/Inf for failed evaluations as returned
-    real(dp), dimension(:, :), allocatable, optional, intent(out) :: eval_obj
+    character(len = *), dimension(:), optional, intent(in) :: objective_names !< objective names for both file headers
+    real(dp), allocatable, optional, intent(out) :: eval_obj(:, :) !< all evaluations (maxiter, nobj), including NaN/Inf
 
     ! all evaluated solutions (archive of dominated and non-dominated solutions)
     real(dp), dimension(:, :), allocatable :: xall   ! (npara, maxiter)
@@ -168,12 +162,9 @@ contains
     real(dp) :: ir, pn, ranval
     real(dp), dimension(size(pini)) :: xnew
     real(dp), dimension(nobj) :: fnew
-    logical :: zdirty, is_dup, entered
-    integer(i8) :: rng_state      ! state of the private xorshift generator
-    real(dp) :: gauss_spare       ! second Gaussian variate of the last Box-Muller pair
-    logical :: has_spare          ! gauss_spare is available
+    logical :: zdirty, is_dup, entered, valid_trial, parent_dominates
+    type(rng_t) :: uniform_rng, normal_rng
     integer(i4) :: idup
-    integer, dimension(8) :: sdate
 
     ! ---------------------------------------------------------------
     ! check input
@@ -237,12 +228,9 @@ contains
     ! ---------------------------------------------------------------
     iseed = 0_i8
     if (present(seed)) iseed = max(seed, 0_i8)
-    if (iseed == 0_i8) then
-      call date_and_time(values = sdate)
-      iseed = sdate(1) * 31536000000_i8 + sdate(2) * 2592000000_i8 + sdate(3) * 86400000_i8 + &
-              sdate(5) * 3600000_i8 + sdate(6) * 60000_i8 + sdate(7) * 1000_i8 + sdate(8)
-    end if
-    call rng_seed(iseed)
+    if (iseed == 0_i8) call get_timeseed(iseed)
+    call uniform_rng%initialize(iseed)
+    call normal_rng%initialize(iseed, stream_id = 1_i8)
 
     ! ---------------------------------------------------------------
     ! allocate archive
@@ -279,7 +267,7 @@ contains
     do i = 1_i8, ininit
       xnew = pini
       do j = 1, ntrue
-        ranval = rng_uniform()
+        call uniform_rng%uniform(ranval)
         xnew(truepara(j)) = prange(truepara(j), 1) + (prange(truepara(j), 2) - prange(truepara(j), 1)) * ranval
       end do
       call evaluate_and_store(xnew, entered)
@@ -315,16 +303,17 @@ contains
       xnew = xall(:, icur)
       dvn_count = 0_i4
       do j = 1, ntrue
-        ranval = rng_uniform()
+        call uniform_rng%uniform(ranval)
         if (ranval < pn) then
           dvn_count = dvn_count + 1_i4
-          xnew(truepara(j)) = neigh_value(xall(truepara(j), icur), prange(truepara(j), 1), prange(truepara(j), 2))
+          dv = truepara(j)
+          call neigh_value(xall(dv, icur), prange(dv, 1), prange(dv, 2), ir, normal_rng, xnew(dv))
         end if
       end do
       if (dvn_count == 0_i4) then
-        ranval = rng_uniform()
+        call uniform_rng%uniform(ranval)
         dv = truepara(min(int(ranval * real(ntrue, dp), i4) + 1_i4, ntrue))
-        xnew(dv) = neigh_value(xall(dv, icur), prange(dv, 1), prange(dv, 2))
+        call neigh_value(xall(dv, icur), prange(dv, 1), prange(dv, 2), ir, normal_rng, xnew(dv))
       end if
 
       ! evaluate
@@ -333,12 +322,17 @@ contains
       xall(:, neval) = xnew
       fall(:, neval) = fnew
 
-      if (.not. valid_objectives(fnew)) then
+      valid_trial = valid_objectives(fnew)
+      parent_dominates = .false.
+      if (valid_trial) then
+        if (valid_objectives(fall(:, icur))) parent_dominates = dominion_status(fnew, fall(:, icur)) == 2_i4
+      end if
+
+      if (.not. valid_trial) then
         ! failed evaluation: never enters the archive, select a new current solution
         flag = -1_i4
         entered = .false.
-      else if (valid_objectives(fall(:, icur)) .and. (dominion_status(fnew, fall(:, icur)) == 2_i4)) then
-        ! (the comparison is skipped while the current solution is a failed evaluation, i.e. empty archive)
+      else if (parent_dominates) then
         ! current solution dominates the test solution: select a new one from the archive
         flag = -1_i4
         entered = .false.
@@ -566,7 +560,7 @@ contains
       zall(nd(1 : nnd)) = 0.0_dp
       do d = 1, n_mc_samples
         do o = 1, nobj
-          ranval = rng_uniform()
+          call uniform_rng%uniform(ranval)
           sample(o) = flow(o) + (ref(o) - flow(o)) * ranval
         end do
         ndom = 0_i4
@@ -632,66 +626,6 @@ contains
       valid_objectives = all(ieee_is_finite(f))
     end function valid_objectives
 
-    !> seed the private xorshift generator (Marsaglia 2003)
-    subroutine rng_seed(sd)
-      integer(i8), intent(in) :: sd
-      integer(i4) :: m
-      real(dp) :: dummy
-
-      rng_state = ieor(sd, 2685821657736338717_i8)
-      if (rng_state == 0_i8) rng_state = 88172645463325252_i8
-      has_spare = .false.
-      gauss_spare = 0.0_dp
-      do m = 1, 16
-        dummy = rng_uniform()
-      end do
-    end subroutine rng_seed
-
-    !> uniform random number in [0, 1) from the private xorshift64 generator (53 bit resolution)
-    real(dp) function rng_uniform()
-      rng_state = ieor(rng_state, ishft(rng_state, 13))
-      rng_state = ieor(rng_state, ishft(rng_state, -7))
-      rng_state = ieor(rng_state, ishft(rng_state, 17))
-      rng_uniform = real(ishft(rng_state, -11), dp) * 2.0_dp**(-53)
-    end function rng_uniform
-
-    !> standard normal random number (Box-Muller) from the private generator
-    real(dp) function rng_gauss()
-      real(dp) :: u1, u2, rad
-      real(dp), parameter :: twopi = 6.283185307179586476925286766559_dp
-
-      if (has_spare) then
-        rng_gauss = gauss_spare
-        has_spare = .false.
-        return
-      end if
-      u1 = 1.0_dp - rng_uniform()   ! in (0, 1]
-      u2 = rng_uniform()
-      rad = sqrt(-2.0_dp * log(u1))
-      rng_gauss = rad * cos(twopi * u2)
-      gauss_spare = rad * sin(twopi * u2)
-      has_spare = .true.
-    end function rng_gauss
-
-    !> DDS perturbation of one parameter with reflection at the bounds, using the private random number
-    !> generator of this padds call. The reflection rule is the one of mo_dds::neigh_value
-    !> (DDS neighbourhood routine coded by Bryan Tolson, Nov 2005; Tolson and Shoemaker 2007).
-    function neigh_value(x_cur, x_min, x_max) result(x_new)
-      real(dp), intent(in) :: x_cur, x_min, x_max
-      real(dp) :: x_new
-      real(dp) :: zvalue
-
-      zvalue = rng_gauss()
-      x_new = x_cur + zvalue * ir * (x_max - x_min)
-      if (x_new < x_min) then
-        x_new = x_min + (x_min - x_new)
-        if (x_new > x_max) x_new = x_min
-      else if (x_new > x_max) then
-        x_new = x_max - (x_new - x_max)
-        if (x_new < x_min) x_new = x_max
-      end if
-    end function neigh_value
-
     !> roulette-wheel selection proportional to Z; uniform if all Z are zero
     function select_from_archive() result(isel_out)
       integer(i4) :: isel_out
@@ -699,7 +633,7 @@ contains
       integer(i4) :: m
 
       zsum = sum(zall(nd(1 : nnd)))
-      ranval = rng_uniform()
+      call uniform_rng%uniform(ranval)
       if (zsum <= 0.0_dp) then
         isel_out = nd(min(int(ranval * real(nnd, dp), i4) + 1_i4, nnd))
         return
