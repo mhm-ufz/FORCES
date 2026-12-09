@@ -178,6 +178,12 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   - authors: Daan van Vugt
   - license: MIT License (included)
 
+- `xoshiro256**` (`src/mo_rng.f90`)
+  - purpose: basis for explicit-state pseudo-random number generation
+  - sources: https://prng.di.unimi.it/xoshiro256starstar.c
+  - authors: David Blackman, Sebastiano Vigna
+  - license: CC0 1.0 public-domain dedication (included in source)
+
 - `daglib` (`src/mo_dag.f90`)
   - purpose: A directed acyclic graph implementation.
   - sources: https://github.com/jacobwilliams/daglib

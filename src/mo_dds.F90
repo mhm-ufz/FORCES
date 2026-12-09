@@ -116,7 +116,7 @@ CONTAINS
 #endif
 
     use mo_kind, only : i4, i8, dp
-    use mo_xor4096, only : xor4096, xor4096g
+    use mo_rng, only : rng_t
 #ifdef MPI
     use mpi_f08
 #endif
@@ -144,6 +144,8 @@ CONTAINS
     ! Local variables
     integer(i4) :: pnum                   ! Total number of decision variables
     integer(i8) :: iseed                  ! User given seed
+    type(rng_t) :: uniform_rng
+    type(rng_t) :: normal_rng
     integer(i8) :: imaxiter               ! Maximum number of iteration or function evaluation
     real(dp) :: ir                     ! DDS perturbation parameter
     real(dp) :: imaxit                 ! Maximization or minimization of function
@@ -217,12 +219,9 @@ CONTAINS
       call date_and_time(values = sdate)
       iseed = sdate(1) * 31536000000_i8 + sdate(2) * 2592000000_i8 + sdate(3) * 86400000_i8 + &
               sdate(5) * 3600000_i8 + sdate(6) * 60000_i8 + sdate(7) * 1000_i8 + sdate(8)
-      call xor4096(iseed, ranval)
-      call xor4096g(iseed, ranval)
-    else
-      call xor4096(iseed, ranval)
-      call xor4096g(iseed, ranval)
     end if
+    call uniform_rng%initialize(iseed)
+    call normal_rng%initialize(iseed, stream_id = 1_i8)
 
     ! Temporal file writing
     if(present(tmp_file)) then
@@ -292,22 +291,23 @@ CONTAINS
 
       ! Step 3 of Fig 1 of Tolson and Shoemaker (2007)
       do j = 1, size(truepara) !pnum
-        call xor4096(0_i8, ranval)                           ! selects next uniform random number in sequence
+        call uniform_rng%uniform(ranval)          ! selects next uniform random number in sequence
         ! Step 4 of Fig 1 of Tolson and Shoemaker (2007)
         if (ranval < Pn) then                               ! jth DV selected for perturbation
           dvn_count = dvn_count + 1
           ! call 1-D perturbation function to get new DV value (new_value)
-          call neigh_value(DDS(truepara(j)), prange(truepara(j), 1), prange(truepara(j), 2), ir, new_value)
+          call neigh_value(DDS(truepara(j)), prange(truepara(j), 1), prange(truepara(j), 2), ir, &
+                  normal_rng, new_value)
           pnew(truepara(j)) = new_value
         end if
       end do
 
       ! Step 3 of Fig 1 of Tolson and Shoemaker (2007) in case {N} empty
       if (dvn_count == 0) then                               ! no DVs selected at random, so select one
-        call xor4096(0_i8, ranval)                           ! selects next uniform random number in sequence
+        call uniform_rng%uniform(ranval)          ! selects next uniform random number in sequence
         dv = truepara(int((ranval * real(size(truepara), dp)) + 1.0_dp, i4))  ! index for one DV
         ! call 1-D perturbation function to get new DV value (new_value):
-        call neigh_value(DDS(dv), prange(dv, 1), prange(dv, 2), ir, new_value)
+        call neigh_value(DDS(dv), prange(dv, 1), prange(dv, 2), ir, normal_rng, new_value)
         pnew(dv) = new_value                                ! change relevant DV value in stest
       end if
 
@@ -436,7 +436,7 @@ CONTAINS
   function MDDS(objective, pini, prange, seed, maxiter, maxit, mask, tmp_file, funcbest, history)
 
     use mo_kind, only : i4, i8, dp
-    use mo_xor4096, only : xor4096, xor4096g
+    use mo_rng, only : rng_t
 
     implicit none
 
@@ -456,6 +456,8 @@ CONTAINS
     ! Local variables
     integer(i4) :: pnum                   ! Total number of decision variables
     integer(i8) :: iseed                  ! User given seed
+    type(rng_t) :: uniform_rng
+    type(rng_t) :: normal_rng
     integer(i8) :: imaxiter               ! Maximum number of iteration or function evaluation
     real(dp) :: ir                     ! MDDS perturbation parameter
     real(dp) :: imaxit                 ! Maximization or minimization of function
@@ -501,12 +503,9 @@ CONTAINS
       call date_and_time(values = sdate)
       iseed = sdate(1) * 31536000000_i8 + sdate(2) * 2592000000_i8 + sdate(3) * 86400000_i8 + &
               sdate(5) * 3600000_i8 + sdate(6) * 60000_i8 + sdate(7) * 1000_i8 + sdate(8)
-      call xor4096(iseed, ranval)
-      call xor4096g(iseed, ranval)
-    else
-      call xor4096(iseed, ranval)
-      call xor4096g(iseed, ranval)
     end if
+    call uniform_rng%initialize(iseed)
+    call normal_rng%initialize(iseed, stream_id = 1_i8)
 
     ! Masked parameters
     if (present(mask)) then
@@ -574,22 +573,23 @@ CONTAINS
 
       ! Step 3 of Fig 1 of Tolson and Shoemaker (2007)
       do j = 1, pnum
-        call xor4096(0_i8, ranval)                           ! selects next uniform random number in sequence
+        call uniform_rng%uniform(ranval)          ! selects next uniform random number in sequence
         ! Step 4 of Fig 1 of Tolson and Shoemaker (2007)
         if (ranval < Pn) then                               ! jth DV selected for perturbation
           dvn_count = dvn_count + 1
           ! call 1-D perturbation function to get new DV value (new_value)
-          call neigh_value(MDDS(truepara(j)), prange(truepara(j), 1), prange(truepara(j), 2), ir, new_value)
+          call neigh_value(MDDS(truepara(j)), prange(truepara(j), 1), prange(truepara(j), 2), ir, &
+                  normal_rng, new_value)
           pnew(truepara(j)) = new_value
         end if
       end do
 
       ! Step 3 of Fig 1 of Tolson and Shoemaker (2007) in case {N} empty
       if (dvn_count == 0) then                               ! no DVs selected at random, so select one
-        call xor4096(0_i8, ranval)                           ! selects next uniform random number in sequence
+        call uniform_rng%uniform(ranval)          ! selects next uniform random number in sequence
         dv = truepara(int((ranval * real(size(truepara), dp)) + 1.0_dp, i4))  ! index for one DV
         ! call 1-D perturbation function to get new DV value (new_value):
-        call neigh_value(MDDS(dv), prange(dv, 1), prange(dv, 2), ir, new_value)
+        call neigh_value(MDDS(dv), prange(dv, 1), prange(dv, 2), ir, normal_rng, new_value)
         pnew(dv) = new_value                                ! change relevant DV value in stest
       end if
 
@@ -601,7 +601,7 @@ CONTAINS
         of_best = of_new
         MDDS = pnew
       else ! Modifications by Huang et al. (2010)
-        call xor4096(0_i8, ranval)
+        call uniform_rng%uniform(ranval)
         if (exp(-(of_new - of_best) / of_best) > (1.0_dp - ranval * Pn)) then
           of_best = of_new
           MDDS = pnew
@@ -650,14 +650,15 @@ CONTAINS
   !  r         - the neighborhood perturbation factor
   !  new_value - new DV variable value (within specified min and max)
 
-  subroutine neigh_value(x_cur, x_min, x_max, r, new_value)
+  subroutine neigh_value(x_cur, x_min, x_max, r, rng, new_value)
 
-    use mo_kind, only : i8, dp
-    use mo_xor4096, only : xor4096g
+    use mo_kind, only : dp
+    use mo_rng, only : rng_t
 
     implicit none
 
     real(dp), intent(in) :: x_cur, x_min, x_max, r
+    type(rng_t), intent(inout) :: rng
     real(dp), intent(out) :: new_value
     real(dp) :: x_range
     real(dp) :: zvalue
@@ -665,7 +666,7 @@ CONTAINS
     x_range = x_max - x_min
 
     ! generate a standard normal random variate (zvalue)
-    call xor4096g(0_i8, zvalue)
+    call rng%normal(zvalue)
 
     ! calculate new decision variable value:
     new_value = x_cur + zvalue * r * x_range

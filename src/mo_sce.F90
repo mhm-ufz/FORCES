@@ -1,4 +1,4 @@
-!> \file mo_sce.f90
+!> \file mo_sce.F90
 !> \copydoc mo_sce
 
 !> \brief Shuffled Complex Evolution optimization algorithm.
@@ -227,8 +227,8 @@ CONTAINS
     use mo_kind, only : i4, i8, dp
     use mo_orderpack, only : sort
     use mo_string_utils, only : num2str, compress
-    use mo_xor4096, only : get_timeseed, n_save_state, xor4096, xor4096g
-    !$ use omp_lib,      only: OMP_GET_THREAD_NUM, OMP_GET_NUM_THREADS
+    use mo_rng, only : get_timeseed, rng_state_size, rng_t
+    !$ use omp_lib, only : omp_get_max_threads, omp_get_thread_num
     use iso_fortran_env, only : output_unit, error_unit
     use mo_utils, only : is_finite, special_value
 #ifdef MPI
@@ -344,6 +344,8 @@ CONTAINS
     logical :: parall      ! if sce is used parallel or not
     logical :: irestart    ! if restart wanted
     character(len = 1024) :: isrestart_file ! local copy of restart file name
+    character(len = 32) :: rng_algorithm
+    integer(i4) :: rng_state_version
     !
     ! local variables
     integer(i4) :: nopt        ! number of parameters to be optimized
@@ -353,7 +355,7 @@ CONTAINS
     real(dp), dimension(:, :), allocatable :: x           ! coordinates of points in the population
     real(dp), dimension(:), allocatable :: xf          ! function values of x
     real(dp), dimension(size(pini, 1)) :: xx          ! coordinates of a single point in x
-    real(dp), dimension(1000) :: dummy_xx    ! dummy xx (only for namelist)
+    real(dp), dimension(1000) :: dummy_xx    ! unused field retained for checkpoint compatibility
     real(dp), dimension(:, :), allocatable :: cx          ! coordinates of points in a complex
     real(dp), dimension(:), allocatable :: cf          ! function values of cx
     real(dp), dimension(:, :), allocatable :: s           ! coordinates of points in the current sub-complex simplex
@@ -393,12 +395,12 @@ CONTAINS
     character(512) :: format_str2        ! format string
     ! for random numbers
     real(dp) :: rand               ! random number
-    integer(i8), dimension(:), allocatable :: iseed              ! initial random seed
+    integer(i8) :: base_seed                                     ! shared base seed for the streams
+    integer(i8), dimension(:), allocatable :: iseed              ! retained for checkpoint layout compatibility
     integer(i8), dimension(:, :), allocatable :: save_state_unif    ! save state of uniform stream
     integer(i8), dimension(:, :), allocatable :: save_state_gauss   ! save state of gaussian stream
-    real(dp), dimension(:), allocatable :: rand_tmp           ! random number
+    type(rng_t), dimension(:), allocatable :: uniform_rng, gaussian_rng
     integer(i4) :: ithread, n_threads ! OMP or not
-    integer(i8), dimension(n_save_state) :: itmp
     real(dp), dimension(:, :), allocatable :: xtmp               ! tmp array for complex reduction
     real(dp), dimension(:), allocatable :: ftmp               !            %
     real(dp) :: large              ! for treating NaNs
@@ -417,7 +419,7 @@ CONTAINS
             parall, nopt, nn, npt, fpini, dummy_xx, worstf, gnrng, &
             ngs1, ngs2, nloop, npt1, icall, &
             n_threads, ipopul_file_append, itmp_file, istmp_file, &
-            ipopul_file, ispopul_file
+            ipopul_file, ispopul_file, rng_algorithm, rng_state_version
     namelist /restartnml2/ &
             history_tmp, x, xf, worstx, xnstd, &
             bound, unit, criter, xname, iseed, save_state_unif, &
@@ -428,6 +430,8 @@ CONTAINS
     else
       irestart = .false.
     end if
+    rng_algorithm = 'xoshiro256**'
+    rng_state_version = 1_i4
 
     if (present(restart_file)) then
       isrestart_file = restart_file
@@ -451,25 +455,20 @@ CONTAINS
       end if
 #endif
 
-      if (parall) then
-        ! OpenMP or not
-        n_threads = 1
-        !$  call message('--------------------------------------------------')
-        !$OMP parallel
-        !$    n_threads = OMP_GET_NUM_THREADS()
-        !$OMP end parallel
-        !$  write(diagnostic_text, *) '   SCE is parellel with ',n_threads,' threads'
-        !$  call message(trim(diagnostic_text))
-        !$  call message('--------------------------------------------------')
-      else
-        n_threads = 1
-      end if
+      n_threads = 1_i4
+      !$ if (parall) then
+      !$   n_threads = omp_get_max_threads()
+      !$   call message('--------------------------------------------------')
+      !$   write(diagnostic_text, *) '   SCE uses up to ', n_threads, ' threads'
+      !$   call message(trim(diagnostic_text))
+      !$   call message('--------------------------------------------------')
+      !$ end if
 
       ! One random number chain per OpenMP thread
-      allocate(rand_tmp(n_threads))
       allocate(iseed(n_threads))
-      allocate(save_state_unif(n_threads, n_save_state))
-      allocate(save_state_gauss(n_threads, n_save_state))
+      allocate(save_state_unif(rng_state_size, n_threads))
+      allocate(save_state_gauss(rng_state_size, n_threads))
+      allocate(uniform_rng(n_threads), gaussian_rng(n_threads))
 
       if (present(mymask)) then
         if (.not. any(mymask)) &
@@ -535,10 +534,10 @@ CONTAINS
       end if
       if (present(myseed)) then
         if (myseed .lt. 1_i8) &
-          call error_message('mo_sce: seed should be non-negative')
-        forall(ii = 1 : n_threads) iseed(ii) = myseed + (ii - 1) * 1000_i8
+          call error_message('mo_sce: seed should be positive')
+        base_seed = myseed
       else
-        call get_timeseed(iseed)
+        call get_timeseed(base_seed)
       end if
       if (present(myngs)) then
         if (myngs .lt. 1_i4) &
@@ -619,7 +618,7 @@ CONTAINS
         open(999, file = trim(adjustl(istmp_file)), action = 'write', status = 'unknown')
         write(999, *) '# settings :: general'
         write(999, *) '# nIterations    seed'
-        write(999, *) maxn, iseed
+        write(999, *) maxn, base_seed
         write(999, *) '# settings :: sce specific'
         write(999, *) '# sce_ngs    sce_npg    sce_nps'
         write(999, *) ngs, npg, nps
@@ -676,6 +675,7 @@ CONTAINS
       !  compute the total number of points in initial population
       npt = ngs * npg
       ngs1 = ngs
+      ngs2 = ngs
       npt1 = npt
       !
       if (iprint .lt. 2) then
@@ -686,14 +686,16 @@ CONTAINS
       !
       !  Print seed
       if (iprint .lt. 2) then
-        write(diagnostic_text, *) ' Seeds used : ', iseed
+        write(diagnostic_text, *) ' Base seed used : ', base_seed
         call message(trim(diagnostic_text))
       end if
-      !  initialize random number generator: Uniform
-      call xor4096(iseed, rand_tmp, save_state = save_state_unif)
-      !  initialize random number generator: Gaussian
-      iseed = iseed + 1000_i8
-      call xor4096g(iseed, rand_tmp, save_state = save_state_gauss)
+      ! Preserve the uniform offsets and give each Gaussian stream its own offset.
+      do ii = 1_i4, n_threads
+        call uniform_rng(ii)%initialize(base_seed, stream_id = 1000_i8 * int(ii - 1_i4, i8))
+        call gaussian_rng(ii)%initialize(base_seed, stream_id = 1000_i8 * int(ii - 1_i4, i8) + 1_i8)
+        call uniform_rng(ii)%uniform(rand)
+        call gaussian_rng(ii)%normal(rand)
+      end do
       iseed = 0_i8
       !
       !  compute the bound for parameters being optimized
@@ -752,9 +754,8 @@ CONTAINS
         !
         !  else, generate a point randomly and set it equal to x(1,.)
       else
-        itmp = save_state_unif(1, :)
-        call getpnt(1, bl(1 : nn), bu(1 : nn), unit(1 : nn), pini(1 : nn), maskpara, itmp, xx)
-        save_state_unif(1, :) = itmp
+        call getpnt(1, bl(1 : nn), bu(1 : nn), unit(1 : nn), pini(1 : nn), maskpara, &
+                uniform_rng(1), xx)
         do ii = 1, nn
           x(1, ii) = xx(ii)
         end do
@@ -786,13 +787,12 @@ CONTAINS
         !  generate npt1-1 random points distributed uniformly in the parameter
         !  space, and compute the corresponding function values
         ithread = 1
-        !$OMP parallel default(shared) private(ii,jj,ithread,xx)
+        !$OMP parallel num_threads(n_threads) default(shared) private(ii,jj,ithread,xx)
         !$OMP do
         do ii = 2, npt1
-          !$ ithread = OMP_GET_THREAD_NUM() + 1
-          itmp = save_state_unif(ithread, :)
-          call getpnt(1, bl(1 : nn), bu(1 : nn), unit(1 : nn), pini(1 : nn), maskpara, itmp, xx)
-          save_state_unif(ithread, :) = itmp
+          !$ ithread = omp_get_thread_num() + 1_i4
+          call getpnt(1, bl(1 : nn), bu(1 : nn), unit(1 : nn), pini(1 : nn), maskpara, &
+                  uniform_rng(ithread), xx)
           do jj = 1, nn
             x(ii, jj) = xx(jj)
           end do
@@ -826,7 +826,8 @@ CONTAINS
         ithread = 1
 
         do ii = 2, npt1
-          call getpnt(1, bl(1 : nn), bu(1 : nn), unit(1 : nn), pini(1 : nn), maskpara, save_state_unif(ithread, :), xx)
+          call getpnt(1, bl(1 : nn), bu(1 : nn), unit(1 : nn), pini(1 : nn), maskpara, &
+                  uniform_rng(ithread), xx)
           do jj = 1, nn
             x(ii, jj) = xx(jj)
           end do
@@ -970,7 +971,11 @@ CONTAINS
       dummy_bu = -9999.0_dp
       dummy_bu(1 : size(pini, 1)) = bu
       dummy_xx = -9999.0_dp
-      dummy_xx(1 : size(pini, 1)) = xx
+      !
+      do ii = 1, n_threads
+        call uniform_rng(ii)%get_state(save_state_unif(:, ii))
+        call gaussian_rng(ii)%get_state(save_state_gauss(:, ii))
+      end do
       !
       ! write restart
       open(999, file = isrestart_file, status = 'unknown', action = 'write', delim = 'quote')
@@ -981,21 +986,25 @@ CONTAINS
 
     if (irestart) then
       ! read 1st namelist with allocated/scalar variables
+      rng_algorithm = ''
+      rng_state_version = 0_i4
       open(999, file = isrestart_file, status = 'old', action = 'read', delim = 'quote')
       read(999, nml = restartnml1)
       close(999)
+      if (trim(rng_algorithm) /= 'xoshiro256**' .or. rng_state_version /= 1_i4) then
+        call error_message('SCE restart uses an unsupported RNG state; expected xoshiro256** state version 1.')
+      end if
 
       ! transfer all array-like variables in namelist to fixed-size dummy-arrays
       maskpara = dummy_maskpara(1 : size(pini, 1))
       bl = dummy_bl(1 : size(pini, 1))
       bu = dummy_bu(1 : size(pini, 1))
-      xx = dummy_xx(1 : size(pini, 1))
 
       ! allocate global arrays
-      allocate(rand_tmp(n_threads))
       allocate(iseed(n_threads))
-      allocate(save_state_unif(n_threads, n_save_state))
-      allocate(save_state_gauss(n_threads, n_save_state))
+      allocate(save_state_unif(rng_state_size, n_threads))
+      allocate(save_state_gauss(rng_state_size, n_threads))
+      allocate(uniform_rng(n_threads), gaussian_rng(n_threads))
       allocate(x(ngs * npg, nn))
       allocate(xf(ngs * npg))
       allocate(worstx(nn))
@@ -1017,12 +1026,15 @@ CONTAINS
       read(999, nml = restartnml1)
       read(999, nml = restartnml2)
       close(999)
+      do ii = 1, n_threads
+        call uniform_rng(ii)%set_state(save_state_unif(:, ii))
+        call gaussian_rng(ii)%set_state(save_state_gauss(:, ii))
+      end do
       !
       ! transfer all array-like variables in namelist to fixed-size dummy-arrays
       maskpara = dummy_maskpara(1 : size(pini, 1))
       bl = dummy_bl(1 : size(pini, 1))
       bu = dummy_bu(1 : size(pini, 1))
-      xx = dummy_xx(1 : size(pini, 1))
       !
       nloop = nloop + 1
       !
@@ -1042,7 +1054,7 @@ CONTAINS
         ! -----------------------------------------------------------------------
 
         ithread = 1
-        !$OMP parallel default(shared) &
+        !$OMP parallel num_threads(n_threads) default(shared) &
         !$OMP private(igs, loop, ithread, kk, k1, k2, jj, lpos_ok, lpos, rand, cx, cf, lcs, s, sf) &
         !$OMP private(icall_merk, iicall, ihistory_tmp, large)
         allocate(cx(npg, nn))
@@ -1053,7 +1065,7 @@ CONTAINS
         allocate(ihistory_tmp(maxn + 3 * ngs * nspl))
         !$OMP do
         comploop_omp : do igs = 1, ngs1
-          !$ ithread = OMP_GET_THREAD_NUM() + 1
+          !$ ithread = omp_get_thread_num() + 1_i4
           !
           !  assign points into complexes
           do k1 = 1, npg
@@ -1078,14 +1090,14 @@ CONTAINS
                 lcs(kk) = kk
               end do
             else
-              call xor4096(iseed(ithread), rand, save_state = save_state_unif(ithread, :))
+              call uniform_rng(ithread)%uniform(rand)
               lcs(1) = 1 + int(real(npg, dp) + 0.5_dp &
                       - sqrt((real(npg, dp) + .5_dp)**2 - real(npg, dp) * real(npg + 1, dp) * rand))
               do kk = 2, nps
                 lpos_ok = .false.
                 do while (.not. lpos_ok)
                   lpos_ok = .true.
-                  call xor4096(iseed(ithread), rand, save_state = save_state_unif(ithread, :))
+                  call uniform_rng(ithread)%uniform(rand)
                   lpos = 1 + int(real(npg, dp) + 0.5_dp &
                           - sqrt((real(npg, dp) + .5_dp)**2 - real(npg, dp) * real(npg + 1, dp) * rand))
                   ! test if point already chosen: returns lpos_ok=false if any point already exists
@@ -1117,19 +1129,31 @@ CONTAINS
               large = merge(1.1_dp * large, 0.9_dp * large, large>0._dp)
             end if
             !
-            !  use the sub-complex to generate new point(s)
+            ! Snapshot the shared counter and best value before evaluating outside the lock.
+            !$OMP critical(sce_history)
             icall_merk = icall
-            iicall = icall
-            ihistory_tmp = history_tmp
+            ihistory_tmp(icall_merk) = history_tmp(icall_merk)
+            !$OMP end critical(sce_history)
+            if (icall_merk >= maxn) exit subcomploop_omp
+            iicall = icall_merk
 #ifdef MPI
             call cce(s(1 : nps, 1 : nn), sf(1 : nps), bl(1 : nn), bu(1 : nn), maskpara, xnstd(1 : nn), &
-                    iicall, maxn, maxit, save_state_gauss(ithread, :), objective, alpha, beta, ihistory_tmp, idot, comm)
+                    iicall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, ihistory_tmp, idot, comm)
 #else
             call cce(s(1 : nps, 1 : nn), sf(1 : nps), bl(1 : nn), bu(1 : nn), maskpara, xnstd(1 : nn), &
-                    iicall, maxn, maxit, save_state_gauss(ithread, :), objective, alpha, beta, ihistory_tmp, idot)
+                    iicall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, ihistory_tmp, idot)
 #endif
-            history_tmp(icall + 1 : icall + (iicall - icall_merk)) = ihistory_tmp(icall_merk + 1 : iicall)
+            ! Account for any improvements recorded by other complexes during evaluation.
+            !$OMP critical(sce_history)
+            if (maxit) then
+              history_tmp(icall + 1 : icall + (iicall - icall_merk)) = &
+                      max(history_tmp(icall), ihistory_tmp(icall_merk + 1 : iicall))
+            else
+              history_tmp(icall + 1 : icall + (iicall - icall_merk)) = &
+                      min(history_tmp(icall), ihistory_tmp(icall_merk + 1 : iicall))
+            end if
             icall = icall + (iicall - icall_merk)
+            !$OMP end critical(sce_history)
             !
             !  if the sub-complex is accepted, replace the new sub-complex
             !  into the complex
@@ -1209,14 +1233,14 @@ CONTAINS
                 lcs(kk) = kk
               end do
             else
-              call xor4096(iseed(ithread), rand, save_state = save_state_unif(ithread, :))
+              call uniform_rng(ithread)%uniform(rand)
               lcs(1) = 1 + int(real(npg, dp) + 0.5_dp &
                       - sqrt((real(npg, dp) + .5_dp)**2 - real(npg, dp) * real(npg + 1, dp) * rand))
               do kk = 2, nps
                 lpos_ok = .false.
                 do while (.not. lpos_ok)
                   lpos_ok = .true.
-                  call xor4096(iseed(ithread), rand, save_state = save_state_unif(ithread, :))
+                  call uniform_rng(ithread)%uniform(rand)
                   lpos = 1 + int(real(npg, dp) + 0.5_dp &
                           - sqrt((real(npg, dp) + .5_dp)**2 - real(npg, dp) * real(npg + 1, dp) * rand))
                   ! test if point already chosen: returns lpos_ok=false if any point already exists
@@ -1251,10 +1275,10 @@ CONTAINS
             !  use the sub-complex to generate new point(s)
 #ifdef MPI
             call cce(s(1 : nps, 1 : nn), sf(1 : nps), bl(1 : nn), bu(1 : nn), maskpara, xnstd(1 : nn), &
-                    icall, maxn, maxit, save_state_gauss(ithread, :), objective, alpha, beta, history_tmp, idot, comm)
+                    icall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, history_tmp, idot, comm)
 #else
             call cce(s(1 : nps, 1 : nn), sf(1 : nps), bl(1 : nn), bu(1 : nn), maskpara, xnstd(1 : nn), &
-                    icall, maxn, maxit, save_state_gauss(ithread, :), objective, alpha, beta, history_tmp, idot)
+                    icall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, history_tmp, idot)
 #endif
             !
             !  if the sub-complex is accepted, replace the new sub-complex
@@ -1433,7 +1457,11 @@ CONTAINS
       dummy_bu = -9999.0_dp
       dummy_bu(1 : size(pini, 1)) = bu
       dummy_xx = -9999.0_dp
-      dummy_xx(1 : size(pini, 1)) = xx
+      !
+      do ii = 1, n_threads
+        call uniform_rng(ii)%get_state(save_state_unif(:, ii))
+        call gaussian_rng(ii)%get_state(save_state_gauss(:, ii))
+      end do
       !
       ! write restart
       open(999, file = isrestart_file, status = 'unknown', action = 'write', delim = 'quote')
@@ -1809,14 +1837,14 @@ CONTAINS
 
   end subroutine chkcst
 
-  subroutine getpnt(idist, bl, bu, std, xi, mask, save_state, x)
+  subroutine getpnt(idist, bl, bu, std, xi, mask, rng, x)
     !
     !     This subroutine generates a new point within feasible region
     !
     !     Note: checking of implicit constraints removed
     !
     use mo_kind, only : i4, i8, dp
-    use mo_xor4096, only : n_save_state, xor4096, xor4096g
+    use mo_rng, only : rng_t
 
     implicit none
 
@@ -1828,7 +1856,7 @@ CONTAINS
     real(dp), dimension(:), intent(in) :: std              ! standard deviation of probability distribution
     real(dp), dimension(:), intent(in) :: xi               ! focal point
     logical, dimension(:), intent(in) :: mask             ! mask of parameters
-    integer(i8), dimension(n_save_state), intent(inout) :: save_state       ! save state of random number stream
+    type(rng_t), intent(inout) :: rng
     !                                                                       ! --> stream has to be according to idist
     real(dp), dimension(size(xi, 1)), intent(out) :: x                ! new point
     !
@@ -1844,11 +1872,11 @@ CONTAINS
         ibound = 1
         do while (ibound .eq. 1)
           if (idist .eq. 1) then
-            call xor4096(0_i8, rand, save_state = save_state)
+            call rng%uniform(rand)
             x(jj) = bl(jj) + std(jj) * rand * (bu(jj) - bl(jj))
           end if
           if (idist .eq. 2) then
-            call xor4096g(0_i8, rand, save_state = save_state)
+            call rng%normal(rand)
             x(jj) = xi(jj) + std(jj) * rand * (bu(jj) - bl(jj))
           end if
           !
@@ -1863,7 +1891,7 @@ CONTAINS
 
   end subroutine getpnt
 
-  subroutine cce(s, sf, bl, bu, maskpara, xnstd, icall, maxn, maxit, save_state_gauss, objective, &
+  subroutine cce(s, sf, bl, bu, maskpara, xnstd, icall, maxn, maxit, gaussian_rng, objective, &
           alpha, beta, history, idot &
 #ifdef MPI
           , comm &
@@ -1876,7 +1904,7 @@ CONTAINS
     !        new intent INOUT variable for history of objective function values
     !
     use mo_kind, only : i4, i8, dp
-    use mo_xor4096, only : n_save_state
+    use mo_rng, only : rng_t
     use iso_fortran_env, only : output_unit
     use mo_utils, only : is_finite
 #ifdef MPI
@@ -1896,7 +1924,7 @@ CONTAINS
     integer(i8), intent(inout) :: icall            ! number of function evaluations
     integer(i8), intent(in) :: maxn             ! maximal number of function evaluations allowed
     logical, intent(in) :: maxit            ! minimization (true) or maximization (false)
-    integer(i8), dimension(n_save_state), intent(inout) :: save_state_gauss ! seed for random number generation
+    type(rng_t), intent(inout) :: gaussian_rng
     class(optimizee), intent(inout) :: objective
     real(dp), intent(in) :: alpha   ! parameter for reflection steps
     real(dp), intent(in) :: beta    ! parameter for contraction steps
@@ -1968,7 +1996,7 @@ CONTAINS
     ! a normal distribution with best point of the sub-complex
     ! as mean and standard deviation of the population as std
     if (ibound .eq. 1) then
-      call getpnt(2, bl(1 : nn), bu(1 : nn), xnstd(1 : nn), sb(1 : nn), maskpara(1 : nn), save_state_gauss, snew)
+      call getpnt(2, bl(1 : nn), bu(1 : nn), xnstd(1 : nn), sb(1 : nn), maskpara(1 : nn), gaussian_rng, snew)
     end if
     !
     ! compute the function value at snew
@@ -2035,7 +2063,7 @@ CONTAINS
         ! if both reflection and contraction fail, choose another point
         ! according to a normal distribution with best point of the sub-complex
         ! as mean and standard deviation of the population as std
-        call getpnt(2, bl(1 : nn), bu(1 : nn), xnstd(1 : nn), sb(1 : nn), maskpara(1 : nn), save_state_gauss, snew)
+        call getpnt(2, bl(1 : nn), bu(1 : nn), xnstd(1 : nn), sb(1 : nn), maskpara(1 : nn), gaussian_rng, snew)
         !
         ! compute the function value at the random point
         if (idot) &
