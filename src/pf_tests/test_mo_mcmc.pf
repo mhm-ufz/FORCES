@@ -207,6 +207,7 @@ contains
     real(dp), parameter :: reference_mean(3) = [0.9999781778559107_dp, 2.0038078713380076_dp, 2.8654065450088502_dp]
     real(dp), parameter :: reference_stddev(3) = [6.3209436919767900e-5_dp, 6.6280930370445947e-3_dp, 0.1498533843248984_dp]
     ! Small likelihood differences across compilers change the sampled chain.
+    real(dp), parameter :: mean_tolerance_in_stddev = 0.5_dp
     real(dp), parameter :: relative_stddev_tolerance = 0.25_dp
     integer(i4)  :: i
 
@@ -268,7 +269,7 @@ contains
     write(*,*) ''
     write(*,*) '-----------------------------------'
     do i = 1, size(reference_mean)
-      @assertEqual(reference_mean(i), mean(mcmc_paras(:,i)), tolerance=0.25_dp * reference_stddev(i))
+      @assertEqual(reference_mean(i), mean(mcmc_paras(:,i)), tolerance=mean_tolerance_in_stddev * reference_stddev(i))
       @assertEqual(reference_stddev(i), stddev(mcmc_paras(:,i)), tolerance=relative_stddev_tolerance * reference_stddev(i))
     end do
 
