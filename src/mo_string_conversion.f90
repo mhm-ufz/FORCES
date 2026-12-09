@@ -4,7 +4,8 @@
 !> \brief Checked conversions between default character and intrinsic scalar values.
 !> \details These subroutines always return a status and use optional caller-owned diagnostic buffers.
 !! Parsing ignores surrounding ASCII spaces and tabs. Integer and real inputs use decimal syntax.
-!! Real conversions use nearest rounding and accept finite values only. A nonzero
+!! Real conversions accept finite values only and normally use nearest rounding.
+!! The largest finite magnitude is formatted toward zero to stay within range. A nonzero
 !! input rounded to zero yields a range error. Subnormals are retained when supported
 !! under the caller's underflow mode. Negative zero is written as `-0` and reads back with its sign.
 !! Real conversions temporarily suspend IEEE traps
@@ -355,6 +356,7 @@ contains
     integer :: io_stat
     integer :: flag
     type(ieee_status_type) :: state
+    character(7) :: rounding
 
     ! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
     call ieee_get_status(state)
@@ -366,7 +368,10 @@ contains
       ! Some formatted I/O implementations omit the sign of a negative zero.
       call copy_text('-0', text, stat)
     else if (ieee_is_finite(value)) then
-      write(scratch, '(es16.8e2)', iostat=io_stat, decimal='point', round='nearest') value
+      rounding = 'nearest'
+      ! Some readers reject decimal magnitudes above HUGE before rounding.
+      if (abs(value) == huge(value)) rounding = 'zero'
+      write(scratch, '(es16.8e2)', iostat=io_stat, decimal='point', round=rounding) value
       stat = STRING_ERR_FORMAT
       if (io_stat == 0) then
         if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
@@ -431,6 +436,7 @@ contains
     integer :: io_stat
     integer :: flag
     type(ieee_status_type) :: state
+    character(7) :: rounding
 
     ! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
     call ieee_get_status(state)
@@ -442,7 +448,10 @@ contains
       ! Some formatted I/O implementations omit the sign of a negative zero.
       call copy_text('-0', text, stat)
     else if (ieee_is_finite(value)) then
-      write(scratch, '(es24.16e3)', iostat=io_stat, decimal='point', round='nearest') value
+      rounding = 'nearest'
+      ! Some readers reject decimal magnitudes above HUGE before rounding.
+      if (abs(value) == huge(value)) rounding = 'zero'
+      write(scratch, '(es24.16e3)', iostat=io_stat, decimal='point', round=rounding) value
       stat = STRING_ERR_FORMAT
       if (io_stat == 0) then
         if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
