@@ -690,7 +690,9 @@ CONTAINS
       !$  call message('--------------------------------------------------')
       !$  call message(' This program is parallel.')
       !$OMP parallel
+      !$OMP single
       !$    n_threads = OMP_GET_NUM_THREADS()
+      !$OMP end single nowait
       !$OMP end parallel
       !$  write(diagnostic_text, *) ' ',chains,' MCMC chains will run in ',n_threads,' threads'
       !$  call message(trim(diagnostic_text))
@@ -1520,7 +1522,9 @@ CONTAINS
     !$  call message('--------------------------------------------------')
     !$  call message(' This program is parallel.')
     !$OMP parallel
+    !$OMP single
     !$    n_threads = OMP_GET_NUM_THREADS()
+    !$OMP end single nowait
     !$OMP end parallel
     !$  write(diagnostic_text, *) ' ',chains,' MCMC chains will run in ',n_threads,' threads'
     !$  call message(trim(diagnostic_text))
@@ -1888,10 +1892,12 @@ CONTAINS
               end if
             end if
 
-            if (likelinew .gt. likelibest) then
-              parabest = paranew
-              likelibest = likelinew
-              if (printflag) then
+            ! The best state is only used for diagnostics after burn-in.
+            if (printflag) then
+              !$OMP critical(mcmc_stddev_best)
+              if (likelinew .gt. likelibest) then
+                parabest = paranew
+                likelibest = likelinew
                 call message('')
                 write(diagnostic_text, *) 'best para changed: ', paranew
                 call message(trim(diagnostic_text))
@@ -1899,6 +1905,7 @@ CONTAINS
                 call message(trim(diagnostic_text))
                 call message('')
               end if
+              !$OMP end critical(mcmc_stddev_best)
             end if
 
           else
