@@ -1,4 +1,8 @@
 set (LIB_NAME forces)
+
+# NAG selects the IEEE mode when compiling each test's main program.
+add_compile_options("$<$<COMPILE_LANG_AND_ID:Fortran,NAG>:-ieee=full>")
+
 # Coverage must include the pFUnit suites rather than silently skip them.
 if(FORCES_WITH_COVERAGE)
   find_package(PFUNIT REQUIRED)
