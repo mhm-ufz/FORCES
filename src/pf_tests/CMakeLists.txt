@@ -51,6 +51,30 @@ if(PFUNIT_FOUND)
     list(APPEND testnames ${testname})
   endforeach()
 
+  if(TARGET test_mo_csv)
+    add_executable(csv_cases csv_cases.f90)
+    target_link_libraries(csv_cases PRIVATE ${LIB_NAME})
+    add_dependencies(test_mo_csv csv_cases)
+    add_test(NAME test_mo_csv_fatal
+      COMMAND ${CMAKE_COMMAND}
+        "-DPROGRAM=$<TARGET_FILE:csv_cases>"
+        "-DCASE=fatal"
+        "-DEXPECTED_EXIT=1"
+        "-DEXPECTED=unknown column name"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/expect_logging_case.cmake")
+    add_test(NAME test_mo_csv_recover COMMAND csv_cases recover)
+    set_tests_properties(test_mo_csv_fatal test_mo_csv_recover PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    set_tests_properties(test_mo_csv_recover PROPERTIES FAIL_REGULAR_EXPRESSION ".")
+
+    if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
+      get_target_property(csv_module_dir ${LIB_NAME} BINARY_DIR)
+      file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/csv_f2008")
+      add_test(NAME test_mo_csv_f2008
+        COMMAND "${CMAKE_Fortran_COMPILER}" -std=f2008 -pedantic-errors -fsyntax-only
+          "-I${csv_module_dir}" "-J${CMAKE_CURRENT_BINARY_DIR}/csv_f2008" "${PROJECT_SOURCE_DIR}/src/mo_csv.f90")
+    endif()
+  endif()
+
   if(TARGET test_mo_string)
     add_executable(string_cases string_cases.f90)
     target_link_libraries(string_cases PRIVATE ${LIB_NAME})
