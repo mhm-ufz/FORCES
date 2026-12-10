@@ -411,7 +411,7 @@ CONTAINS
     real(dp), dimension(:), allocatable :: htmp               ! tmp storage for history_tmp
 #ifdef MPI
     integer :: nproc
-    logical :: mpi_initialized, mpi_finalized
+    logical :: initialized, finalized
 #endif
 
     namelist /restartnml1/ &
@@ -429,9 +429,9 @@ CONTAINS
 #ifdef MPI
     nproc = 1
     if (present(comm)) then
-      call MPI_Initialized(mpi_initialized)
-      call MPI_Finalized(mpi_finalized)
-      if (.not. mpi_initialized .or. mpi_finalized) &
+      call MPI_Initialized(initialized)
+      call MPI_Finalized(finalized)
+      if (.not. initialized .or. finalized) &
         call error_message('SCE: comm requires MPI to be active for the entire call.')
       call MPI_Comm_size(comm, nproc)
     end if
