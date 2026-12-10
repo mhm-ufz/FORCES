@@ -3,9 +3,9 @@ spec:
     toolchain:
       description: Toolchain name used in job names and after eve. in the module-load script.
     profile:
-      options: [release-only, standard, native, mpi]
+      options: [release-only, standard, native]
       default: standard
-      description: Select serial Release and examples, standard checks, standard checks plus native OpenMP, or MPI Release.
+      description: Select serial Release and examples, standard checks, or standard checks plus native OpenMP.
     mpi_toolchain:
       default: ''
       description: EVE MPI module-load script suffix. Leave empty to omit the MPI job.
@@ -38,11 +38,6 @@ spec:
 
 "test-$[[ inputs.toolchain ]]-release":
   <<: *compiler_test
-  rules:
-    - if: '"$[[ inputs.profile ]]" == "mpi"'
-      variables:
-        CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release -DFORCES_WITH_MPI=ON'
-    - when: on_success
   variables:
     <<: &test_variables
       MODULE_LOAD_SCRIPT: &module_load_script hpc-module-loads/eve.$[[ inputs.toolchain ]]
@@ -54,7 +49,7 @@ spec:
 "test-$[[ inputs.toolchain ]]-debug":
   <<: *compiler_test
   rules: &standard_checks
-    - if: '"$[[ inputs.profile ]]" == "release-only" || "$[[ inputs.profile ]]" == "mpi"'
+    - if: '"$[[ inputs.profile ]]" == "release-only"'
       when: never
     - when: on_success
   variables:
@@ -126,10 +121,6 @@ spec:
 
 "examples-$[[ inputs.toolchain ]]":
   stage: examples
-  rules:
-    - if: '"$[[ inputs.profile ]]" == "mpi"'
-      when: never
-    - when: on_success
   needs:
     - *release_test
     # Release-only environments omit the Debug job.
