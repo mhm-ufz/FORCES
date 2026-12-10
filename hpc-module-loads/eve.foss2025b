@@ -1,0 +1,11 @@
+module purge
+module use /global/apps/modulefiles
+module load fypp/3.2
+module load foss/2025b
+module load netCDF/4.9.3
+module load CMake/4.0.3
+module load pFUnit/4.23.0_foss2025b
+export FC=gfortran
+export F77=gfortran
+export CC=gcc
+export CXX=g++

@@ -7,9 +7,9 @@ Module load scripts on HPC Clusters for Fortran Projects at CHS.
 All these scripts will load:
 
 - the respective compilers and set `FC`, `F77`, `CC` and `CXX` env-var (optional MPI support)
-- netCDF-Fortran
+- the netCDF libraries for the selected toolchain (the `foss/2024a` and `foss/2025b` scripts load netCDF-C only)
 - CMake
-- the MPR Python Environment (_except chs-conda environment_)
+- standalone fypp 3.2 for the module-based toolchains
 - pFUnit - Fortran unit testing framework
 
 ### Usage
@@ -19,21 +19,23 @@ All these scripts will load:
   source eve.chs-conda02 # Python 3.11, GNU 12.3
   source eve.chs-conda03 # Python 3.12, GNU 13.3
   source eve.chs-conda04 # Python 3.13, GNU 14.2
+  source eve.chs-conda05 # Python 3.14, GNU 15
+  source eve.chs-conda06 # Python 3.15, GNU 16
   ```
 - GNU 10.2 compiler (`foss/2020b` Toolchain):
   ```bash
-  source eve.gfortran102 # or
-  source eve.gfortran102MPI
+  source eve.foss2020b # or
+  source eve.foss2020bMPI
   ```
 - GNU 12.2 compiler (`foss/2022b` Toolchain):
   ```bash
-  source eve.gfortran122 # or
-  source eve.gfortran122MPI
+  source eve.foss2022b # or
+  source eve.foss2022bMPI
   ```
 - GNU 13.3 compiler (`foss/2024a` Toolchain):
   ```bash
-  source eve.gfortran133 # or
-  source eve.gfortran133MPI
+  source eve.foss2024a # or
+  source eve.foss2024aMPI
   ```
 - Intel 19.1.3 compiler (`iomkl/2020b` Toolchain):
   ```bash
@@ -52,14 +54,29 @@ All these scripts will load:
   ```
 - NAG Fortran 7.2 compiler (`NAGfor/7.2` + `gompi/2024a` Toolchain):
   ```bash
-  source eve.nagfor72 # or
-  source eve.nagfor72-omp
+  source eve.nagfor72
   ```
 - LLVM 20.1.8 compiler (`lfoss/2025b` Toolchain):
   ```bash
   source eve.lfoss2025b # or
   source eve.lfoss2025bMPI
   ```
+- GNU 14.3 compiler (`foss/2025b` Toolchain):
+  ```bash
+  source eve.foss2025b # or
+  source eve.foss2025bMPI
+  ```
+- GNU 15.3 compiler (`foss/2026b` Toolchain):
+  ```bash
+  source eve.foss2026b # or
+  source eve.foss2026bMPI
+  ```
+- Intel oneAPI 2026.1 compiler (`intel/2026b` Toolchain):
+  ```bash
+  source eve.intel2026b # or
+  source eve.intel2026bMPI
+  ```
+
 ## Toolchains at Juwels
 
 All these scripts will load:
