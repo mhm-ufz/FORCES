@@ -151,6 +151,15 @@ contains
     @assertEqual(0.15_dp, pplus(1), tolerance=1.0e-12_dp)
     @assertEqual(0.15_dp, jac(1, 1), tolerance=1.0e-10_dp)
 
+    ! forward: pbase + h would round to just above the upper bound; the endpoint is clamped
+    pbase = [-1.0_dp]
+    prange(1, :) = [-1.0_dp, 0.1_dp]
+    call oat_jacobian(obj, 1_i4, pbase, prange, jac, forcen=sens_forward, inctyp=sens_inc_absolute, derinc=1.1_dp, &
+                      pplus=pplus, pminus=pminus)
+    @assertTrue(pplus(1) <= 0.1_dp)
+    @assertEqual(-1.0_dp, pminus(1), tolerance=0.0_dp)
+    prange(1, :) = [0.0_dp, 3.0_dp]
+
     ! forward, increment larger than both sides: farther bound
     pbase = [1.0_dp]
     call oat_jacobian(obj, 1_i4, pbase, prange, jac, forcen=sens_forward, inctyp=sens_inc_absolute, derinc=2.5_dp, &

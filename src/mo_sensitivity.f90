@@ -22,13 +22,17 @@
 !!
 !! and the increment never exceeds the parameter range.
 !!
-!! Parameter bounds are respected; no model run uses a value outside the range:
+!! Parameter bounds are respected; no model run uses a value outside the range
+!! (the perturbed values are clamped to the bounds, also against rounding):
 !! - forward differences: if \f$ p + h \f$ exceeds the upper bound, the backward difference
 !!   \f$ (f(p) - f(p-h)) / h \f$ is used; if both \f$ p + h \f$ and \f$ p - h \f$ are outside the range,
 !!   the increment is shortened to the distance to the farther bound, on that side;
 !! - central differences: \f$ p \pm h \f$ are cut at the bounds and the derivative is
 !!   \f$ (f(p^+) - f(p^-)) / (p^+ - p^-) \f$; for a parameter at a bound this is a one-sided
 !!   difference that uses the base run instead of a model run at the same value.
+!!
+!! An increment so small that the perturbed values round back to the base value stops with an error
+!! that names the parameter.
 !!
 !! Evaluations that return non-finite objective values (NaN, Inf) give non-finite derivatives for
 !! that parameter; they are reported, not removed.
@@ -258,11 +262,12 @@ contains
       up = ub - pbase(j)     ! room to the upper bound
       down = pbase(j) - lb   ! room to the lower bound
 
+      ! endpoints are clamped to the bounds: pbase +- h can round to just outside the range
       if (iforcen == sens_forward) then
         if (h <= up) then
-          pp(j) = pbase(j) + h
+          pp(j) = min(pbase(j) + h, ub)
         else if (h <= down) then
-          pm(j) = pbase(j) - h
+          pm(j) = max(pbase(j) - h, lb)
         else if (up >= down) then
           pp(j) = ub
         else
@@ -283,7 +288,13 @@ contains
       end if
       x(j) = pbase(j)
 
-      ! pp(j) > pm(j) because the range is positive
+      ! the endpoints can round back to the base value for a very small increment
+      if (.not. (pp(j) > pm(j))) then
+        call error_message('oat_jacobian: parameter ', trim(adjustl(num2str(j))), ': increment ', &
+                           trim(adjustl(num2str(h, '(ES12.5)'))), ' is too small for the value ', &
+                           trim(adjustl(num2str(pbase(j), '(ES12.5)'))), ' (no change in floating point); ', &
+                           'use a larger derinc (or derinclb)')
+      end if
       jac(:, j) = (fp(:, j) - fm(:, j)) / (pp(j) - pm(j))
     end do
 
