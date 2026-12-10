@@ -168,6 +168,39 @@ contains
   end subroutine test_padds_zdt1
 
   @test
+  subroutine test_padds_long_objective_names()
+    type(multi_function_optimizee) :: objective
+    character(len = *), parameter :: long_name = repeat('x', 256)
+    character(len = 32), parameter :: files(2) = [character(len = 32) :: 'padds_labels_history.out', 'padds_labels_front.out']
+    real(dp) :: pini(2), prange(2, 2)
+    character(len = len(long_name) + 16) :: record
+    integer :: i, unit, status
+    logical :: found
+
+    pini = 0.5_dp
+    prange(:, 1) = 0.0_dp
+    prange(:, 2) = 1.0_dp
+    objective%func_pointer => zdt1
+    call padds(objective, 2_i4, pini, prange, maxiter=2_i8, ninit=0_i8, seed=5_i8, &
+               tmp_file=files(1), pareto_file=files(2), objective_names=[character(len(long_name)) :: long_name, 'y'])
+
+    do i = 1, size(files)
+      found = .false.
+      open(newunit=unit, file=files(i), status='old', action='read')
+      do
+        read(unit, '(a)', iostat=status) record
+        if (status /= 0) exit
+        if (record == ' # f(1) = ' // long_name) then
+          found = .true.
+          exit
+        end if
+      end do
+      close(unit, status='delete')
+      @assertTrue(found)
+    end do
+  end subroutine test_padds_long_objective_names
+
+  @test
   subroutine test_padds_robustness()
     use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
     type(multi_function_optimizee) :: objective
@@ -208,6 +241,7 @@ contains
     @assertEqual(0, size(pf, 1))
     @assertEqual(0, size(px, 1))
     @assertTrue(all(pc == pini))
+    @assertEqual(0_i4, padds_compromise(transpose(pf)))
   end subroutine test_padds_robustness
 
   @test

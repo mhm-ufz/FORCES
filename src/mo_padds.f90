@@ -154,7 +154,7 @@ contains
     integer(i4) :: nnd                               ! number of non-dominated solutions
     integer(i4) :: neval                             ! number of evaluations so far
 
-    integer(i4) :: npara, ntrue, j, k, icur, dv, dvn_count, ii, flag, unit_tmp
+    integer(i4) :: npara, ntrue, j, k, icur, dv, dvn_count, ii, flag, unit_tmp, output_recl
     integer(i4), dimension(:), allocatable :: truepara
     logical, dimension(size(pini)) :: maske
     integer(i8) :: iseed, imaxiter, ininit, i, nleft
@@ -176,6 +176,7 @@ contains
     if (any(prange(:, 2) < prange(:, 1))) call error_message('Error PADDS: prange(:,2) < prange(:,1)')
     ir = 0.2_dp
     if (present(r)) ir = r
+    if (.not. ieee_is_finite(ir)) call error_message('Error PADDS: perturbation parameter r must be finite')
     if (ir <= 0.0_dp .or. ir > 1.0_dp) call error_message('Error PADDS: perturbation parameter r must be in (0.0, 1.0]')
     imaxiter = 1000_i8
     if (present(maxiter)) imaxiter = maxiter
@@ -193,8 +194,10 @@ contains
     if (present(fcompromise)) then
       if (size(fcompromise) /= nobj) call error_message('Error PADDS: size(fcompromise) /= nobj')
     end if
+    output_recl = (npara + nobj + 3_i4) * 30_i4
     if (present(objective_names)) then
       if (size(objective_names) /= nobj) call error_message('Error PADDS: size(objective_names) /= nobj')
+      output_recl = max(output_recl, len(' # f() = ') + len_trim(num2str(nobj)) + maxval(len_trim(objective_names)))
     end if
 
     maske = .true.
@@ -242,7 +245,7 @@ contains
     neval = 0_i4
 
     if (present(tmp_file)) then
-      open(newunit = unit_tmp, file = trim(adjustl(tmp_file)), action = 'write', status = 'replace')
+      open(newunit = unit_tmp, file = trim(adjustl(tmp_file)), action = 'write', status = 'replace', recl = output_recl)
       write(unit_tmp, *) '# settings :: general'
       write(unit_tmp, *) '# nIterations    iseed'
       write(unit_tmp, *) imaxiter, iseed
@@ -397,8 +400,7 @@ contains
       if (present(fcompromise)) fcompromise = fall(:, ii)
     end if
     if (present(pareto_file)) then
-      open(newunit = unit_tmp, file = trim(adjustl(pareto_file)), action = 'write', status = 'replace', &
-           recl = (npara + nobj + 2) * 30)
+      open(newunit = unit_tmp, file = trim(adjustl(pareto_file)), action = 'write', status = 'replace', recl = output_recl)
       write(unit_tmp, *) '# PADDS non-dominated solutions: n_pareto, nobj, npara, compromise index'
       ii = 0_i4
       if (nnd > 0_i4) ii = padds_compromise(fall(:, nd(1 : nnd)))
@@ -461,8 +463,7 @@ contains
       if (.not. present(tmp_file)) return
       inflag = 0_i4
       if (is_entered) inflag = 1_i4
-      open(newunit = u, file = trim(adjustl(tmp_file)), action = 'write', position = 'append', &
-           recl = (npara + nobj + 3) * 30)
+      open(newunit = u, file = trim(adjustl(tmp_file)), action = 'write', position = 'append', recl = output_recl)
       write(u, *) ie, inflag, nnd, fall(:, ie), xall(:, ie)
       close(u)
     end subroutine write_tmp
@@ -698,13 +699,18 @@ contains
   !> \brief Index of the compromise solution of a front
   !> \details Point with minimal Euclidean distance to the ideal point after min-max normalization
   !! of each objective over the given points. Objectives with zero range are ignored.
-  !> \return integer(i4) :: index (column) of the compromise point
+  !> \return integer(i4) :: index (column) of the compromise point, or 0 if the front is empty
   function padds_compromise(points) result(ibest)
     real(dp), dimension(:, :), intent(in) :: points !< points (nobj, npoints)
     integer(i4) :: ibest
     real(dp), dimension(size(points, 1)) :: fmin, frange
     real(dp) :: d, dbest
     integer(i4) :: i, o
+
+    if (size(points, 2) == 0) then
+      ibest = 0_i4
+      return
+    end if
 
     fmin = minval(points, dim = 2)
     frange = maxval(points, dim = 2) - fmin
