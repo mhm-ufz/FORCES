@@ -35,7 +35,8 @@ include:
   - local: *compiler_template
     inputs: {toolchain: intel2023b-llvm, profile: native, mpi_toolchain: intel2023bMPI-llvm}
   - local: *compiler_template
-    inputs: {toolchain: intel2026b, profile: native}
+    # pFUnit documents a gFTL incompatibility with ifx 2026.1.
+    inputs: {toolchain: intel2026b, profile: debug-tests}
   - local: *compiler_template
     inputs: {toolchain: nagfor72}
   - local: *compiler_template

@@ -3,9 +3,9 @@ spec:
     toolchain:
       description: Toolchain name used in job names and after eve. in the module-load script.
     profile:
-      options: [release-only, standard, native]
+      options: [release-only, standard, native, debug-tests]
       default: standard
-      description: Select serial Release and examples, standard checks, or standard checks plus native OpenMP.
+      description: Select serial Release tests, standard checks, standard checks plus native OpenMP, or Debug tests with Release examples.
     mpi_toolchain:
       default: ''
       description: EVE MPI module-load script suffix. Leave empty to omit the MPI job.
@@ -38,6 +38,10 @@ spec:
 
 "test-$[[ inputs.toolchain ]]-release":
   <<: *compiler_test
+  rules:
+    - if: '"$[[ inputs.profile ]]" == "debug-tests"'
+      when: never
+    - when: on_success
   variables:
     <<: &test_variables
       MODULE_LOAD_SCRIPT: &module_load_script hpc-module-loads/eve.$[[ inputs.toolchain ]]
@@ -60,7 +64,10 @@ spec:
 "test-$[[ inputs.toolchain ]]-release-omp": &release_omp
   <<: *compiler_test
   stage: openmp
-  rules: *standard_checks
+  rules:
+    - if: '"$[[ inputs.profile ]]" == "release-only" || "$[[ inputs.profile ]]" == "debug-tests"'
+      when: never
+    - when: on_success
   needs:
     - &release_test
       job: "test-$[[ inputs.toolchain ]]-release"
@@ -121,15 +128,21 @@ spec:
 
 "examples-$[[ inputs.toolchain ]]":
   stage: examples
+  rules:
+    - if: '"$[[ inputs.profile ]]" == "debug-tests"'
+      variables:
+        EXAMPLES_BUILD_TYPE: Release
+    - when: on_success
   needs:
-    - *release_test
-    # Release-only environments omit the Debug job.
+    # The release-only and debug-tests profiles each omit one test job.
+    - <<: *release_test
+      optional: true
     - <<: *debug_test
       optional: true
   variables:
     MODULE_LOAD_SCRIPT: *module_load_script
     BUILD_DIR: build_examples
-    CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Debug'
+    EXAMPLES_BUILD_TYPE: Debug
   script:
     - *load_toolchain
     - EXAMPLE_FILES="$(find examples -type f -name '*.f90' | sort)"
@@ -141,7 +154,7 @@ spec:
     - |
       for example in $EXAMPLE_FILES; do
         echo "FORCES: building and running example ${example}"
-        cmake -B "$BUILD_DIR" $CMAKE_FLAGS -DFORCES_EXE="$example"
+        cmake -B "$BUILD_DIR" -DFORCES_BUILD_TESTING=OFF -DCMAKE_BUILD_TYPE="$EXAMPLES_BUILD_TYPE" -DFORCES_EXE="$example"
         cmake --build "$BUILD_DIR" --parallel 4
         ./$BUILD_DIR/main
       done
