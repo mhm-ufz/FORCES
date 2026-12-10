@@ -97,7 +97,9 @@ spec:
       -DFORCES_BUILD_TESTING=ON -DFORCES_WITH_MPI=ON
       '-DFORCES_TEST_GLOB=test_mo_dds.pf;test_mo_sce.pf;test_mo_logging.pf;test_mo_message.pf;test_mo_forces_message.pf'
     - cmake --build "$BUILD_DIR" --parallel 4
+    # Single-rank Open MPI tests only need the loopback transport.
     - >-
+      OMPI_MCA_pml=ob1 OMPI_MCA_btl=self
       ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error
       -R '^test_mo_(dds|sce|logging|message|forces_message)$'
   artifacts:
