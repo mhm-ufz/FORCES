@@ -15,17 +15,33 @@ include:
   - local: *compiler_template
     inputs: {toolchain: chs-conda04, profile: release-only}
   - local: *compiler_template
-    inputs: {toolchain: gfortran102}
+    inputs: {toolchain: chs-conda05, profile: release-only}
   - local: *compiler_template
-    inputs: {toolchain: gfortran122}
+    inputs: {toolchain: chs-conda06, profile: release-only}
   - local: *compiler_template
-    inputs: {toolchain: gfortran133, profile: native, mpi_toolchain: gfortran133MPI}
+    inputs: {toolchain: foss2020b}
+  - local: *compiler_template
+    inputs: {toolchain: foss2022b}
+  - local: *compiler_template
+    inputs: {toolchain: foss2024a, profile: native, mpi_toolchain: foss2024aMPI}
+  - local: *compiler_template
+    inputs: {toolchain: foss2025b, profile: native}
+  - local: *compiler_template
+    inputs: {toolchain: foss2025bMPI, profile: mpi}
+  - local: *compiler_template
+    inputs: {toolchain: foss2026b, profile: native}
+  - local: *compiler_template
+    inputs: {toolchain: foss2026bMPI, profile: mpi}
   - local: *compiler_template
     inputs: {toolchain: intel2020b}
   - local: *compiler_template
     inputs: {toolchain: intel2023b-classic, profile: native}
   - local: *compiler_template
     inputs: {toolchain: intel2023b-llvm, profile: native, mpi_toolchain: intel2023bMPI-llvm}
+  - local: *compiler_template
+    inputs: {toolchain: intel2026b, profile: native}
+  - local: *compiler_template
+    inputs: {toolchain: intel2026bMPI, profile: mpi}
   - local: *compiler_template
     inputs: {toolchain: nagfor72}
   - local: *compiler_template

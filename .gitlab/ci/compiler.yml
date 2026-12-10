@@ -3,9 +3,9 @@ spec:
     toolchain:
       description: Toolchain name used in job names and after eve. in the module-load script.
     profile:
-      options: [release-only, standard, native]
+      options: [release-only, standard, native, mpi]
       default: standard
-      description: Select serial Release and examples, standard checks, or standard checks plus native OpenMP.
+      description: Select serial Release and examples, standard checks, standard checks plus native OpenMP, or MPI Release.
     mpi_toolchain:
       default: ''
       description: EVE MPI module-load script suffix. Leave empty to omit the MPI job.
@@ -14,7 +14,19 @@ spec:
 .compiler_test: &compiler_test
   stage: test
   script:
-    - source $MODULE_LOAD_SCRIPT
+    - &load_toolchain |
+      source "$MODULE_LOAD_SCRIPT"
+      # Require the standalone preprocessor for module-based builds.
+      case "$MODULE_LOAD_SCRIPT" in
+        */eve.chs-conda*) ;;
+        *)
+          if ! module is-loaded fypp/3.2; then
+            echo "FORCES: expected the fypp/3.2 module from $MODULE_LOAD_SCRIPT" >&2
+            exit 1
+          fi
+          fypp --version
+          ;;
+      esac
     - cmake -B $BUILD_DIR $CMAKE_FLAGS
     - cmake --build $BUILD_DIR --parallel 4
     - cmake --build $BUILD_DIR --parallel 4 --target $BUILD_TARGET
@@ -26,6 +38,11 @@ spec:
 
 "test-$[[ inputs.toolchain ]]-release":
   <<: *compiler_test
+  rules:
+    - if: '"$[[ inputs.profile ]]" == "mpi"'
+      variables:
+        CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release -DFORCES_WITH_MPI=ON'
+    - when: on_success
   variables:
     <<: &test_variables
       MODULE_LOAD_SCRIPT: &module_load_script hpc-module-loads/eve.$[[ inputs.toolchain ]]
@@ -37,7 +54,7 @@ spec:
 "test-$[[ inputs.toolchain ]]-debug":
   <<: *compiler_test
   rules: &standard_checks
-    - if: '"$[[ inputs.profile ]]" == "release-only"'
+    - if: '"$[[ inputs.profile ]]" == "release-only" || "$[[ inputs.profile ]]" == "mpi"'
       when: never
     - when: on_success
   variables:
@@ -91,7 +108,7 @@ spec:
     BUILD_DIR: build_debug_mpi_$[[ inputs.toolchain ]]
     MODULE_LOAD_SCRIPT: hpc-module-loads/eve.$[[ inputs.mpi_toolchain ]]
   script:
-    - source "$MODULE_LOAD_SCRIPT"
+    - *load_toolchain
     - >-
       cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug
       -DFORCES_BUILD_TESTING=ON -DFORCES_WITH_MPI=ON
@@ -109,6 +126,10 @@ spec:
 
 "examples-$[[ inputs.toolchain ]]":
   stage: examples
+  rules:
+    - if: '"$[[ inputs.profile ]]" == "mpi"'
+      when: never
+    - when: on_success
   needs:
     - *release_test
     # Release-only environments omit the Debug job.
@@ -119,7 +140,7 @@ spec:
     BUILD_DIR: build_examples
     CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Debug'
   script:
-    - source $MODULE_LOAD_SCRIPT
+    - *load_toolchain
     - EXAMPLE_FILES="$(find examples -type f -name '*.f90' | sort)"
     - |
       if [ -z "$EXAMPLE_FILES" ]; then
