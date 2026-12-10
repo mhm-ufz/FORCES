@@ -1,4 +1,4 @@
-!> \file mo_dds.f90
+!> \file mo_dds.F90
 !> \copydoc mo_dds
 
 !> \brief Dynamically Dimensioned Search (DDS)
@@ -82,6 +82,8 @@ CONTAINS
   !>        \param[in] "logical, optional            :: mask(size(pini))"  parameter to be optimized (true or false)
   !!                                                                       (default: .True.)
   !>        \param[in]  "character(len=*) , optional :: tmp_file"          file with temporal output
+  !>        \param[in] "type(MPI_Comm), optional :: comm" MPI worker communicator in MPI builds.
+  !!                  Omit it for local objective evaluation. A supplied communicator requires caller-managed active MPI.
   !>        \param[out] "real(dp), optional              :: funcbest"    the best value of the function.
   !>        \param[out] "real(dp), optional, allocatable :: history(:)"  the history of best function values,
   !!                                                                     history(maxiter)=funcbest\n
@@ -119,7 +121,7 @@ CONTAINS
     use mo_kind, only : i4, i8, dp
     use mo_rng, only : rng_t
 #ifdef MPI
-    use mpi_f08
+    use mpi_f08, only: MPI_Comm, MPI_Comm_size, MPI_Finalized, MPI_Initialized, MPI_Logical, MPI_Send
 #endif
 
     implicit none
@@ -134,7 +136,7 @@ CONTAINS
     logical, dimension(:), optional, intent(in) :: mask     ! parameter to be optimized (true or false)
     character(len = *), optional, intent(in) :: tmp_file    ! file for temporal output
 #ifdef MPI
-    type(MPI_Comm), optional, intent(in)  :: comm                ! MPI communicator
+    type(MPI_Comm), optional, intent(in) :: comm !< MPI worker communicator, valid during this call
 #endif
     real(dp), optional, intent(out) :: funcbest ! Best value of the function.
     real(dp), dimension(:), optional, intent(out), &
@@ -161,9 +163,19 @@ CONTAINS
     logical, dimension(size(pini)) :: maske                  ! parameter to be optimized (true or false)
     integer(i4), dimension(:), allocatable :: truepara               ! parameter to be optimized (their indexes)
 #ifdef MPI
-    integer(i4) :: ierror
-    logical :: do_obj_loop
-    integer(i4) :: iproc, nproc
+    integer :: nproc
+    logical :: initialized, finalized
+#endif
+
+#ifdef MPI
+    nproc = 1
+    if (present(comm)) then
+      call MPI_Initialized(initialized)
+      call MPI_Finalized(finalized)
+      if (.not. initialized .or. finalized) &
+        call error_message('DDS: comm requires MPI to be active for the entire call.')
+      call MPI_Comm_size(comm, nproc)
+    end if
 #endif
 
     ! Check input
@@ -255,11 +267,7 @@ CONTAINS
     write(diagnostic_text, *) imaxit
     call message(trim(diagnostic_text))
 #ifdef MPI
-    call MPI_Comm_size(comm, nproc, ierror)
-    do iproc = 1, nproc-1
-      do_obj_loop = .true.
-      call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-    end do
+    call notify_workers(.true.)
 #endif
     of_new = imaxit * objective%evaluate(pini)
     of_best = of_new
@@ -315,11 +323,7 @@ CONTAINS
       ! Step 5 of Fig 1 of Tolson and Shoemaker (2007)
       ! Evaluate obj function value for test
 #ifdef MPI
-      call MPI_Comm_size(comm, nproc, ierror)
-      do iproc = 1, nproc-1
-        do_obj_loop = .true.
-        call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-      end do
+      call notify_workers(.true.)
 #endif
       of_new = imaxit * objective%evaluate(pnew)                       ! imaxit handles min(=1) and max(=-1) problems
       ! update current best solution
@@ -349,11 +353,20 @@ CONTAINS
     end do
     if (present(funcbest)) funcbest = of_best
 #ifdef MPI
-    call MPI_Comm_size(comm, nproc, ierror)
-    do iproc = 1, nproc-1
-      do_obj_loop = .false.
-      call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-    end do
+    call notify_workers(.false.)
+
+  contains
+
+    !> \brief Signal whether workers should perform another objective evaluation.
+    subroutine notify_workers(do_obj_loop)
+      logical, intent(in) :: do_obj_loop !< True to evaluate the objective, false to stop
+      integer :: iproc
+
+      if (.not. present(comm)) return
+      do iproc = 1, nproc - 1
+        call MPI_Send(do_obj_loop, 1, MPI_LOGICAL, iproc, 0, comm)
+      end do
+    end subroutine notify_workers
 #endif
 
   end function DDS

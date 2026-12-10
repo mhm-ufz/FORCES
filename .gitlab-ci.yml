@@ -19,13 +19,13 @@ include:
   - local: *compiler_template
     inputs: {toolchain: gfortran122}
   - local: *compiler_template
-    inputs: {toolchain: gfortran133, profile: native}
+    inputs: {toolchain: gfortran133, profile: native, mpi_toolchain: gfortran133MPI}
   - local: *compiler_template
     inputs: {toolchain: intel2020b}
   - local: *compiler_template
     inputs: {toolchain: intel2023b-classic, profile: native}
   - local: *compiler_template
-    inputs: {toolchain: intel2023b-llvm, profile: native}
+    inputs: {toolchain: intel2023b-llvm, profile: native, mpi_toolchain: intel2023bMPI-llvm}
   - local: *compiler_template
     inputs: {toolchain: nagfor72}
   - local: *compiler_template
@@ -40,6 +40,7 @@ stages:
   - info
   - test
   - openmp
+  - mpi
   - examples
   - doc
   - deploy
