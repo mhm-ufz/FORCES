@@ -28,6 +28,14 @@ All notable changes to **FORCES** will be documented in this file.
   * Added the abstract `mo_optimizee::multi_optimizee` type (vector of minimized objectives)
     and the reference implementation `multi_function_optimizee`.
 
+* Local sensitivity analysis:
+  * Added `mo_sensitivity::oat_jacobian`, one-at-a-time Jacobian of one or several objectives by
+    forward (PEST `always_2`) or central (PEST `always_3`) finite differences with relative, absolute
+    or range increments (`oat_increment`); bounds are respected (backward or one-sided differences).
+  * Added `composite_sensitivity` (composite scaled sensitivity, Hill & Tiedeman 2007),
+    `composite_sensitivity_pest` (composite sensitivity as in the PEST `*.sen` file) and
+    `sensitivity_rank`.
+
 * Scoped diagnostics and logging:
   * Added `mo_message::def_log_scope` and optional `scope=` arguments, with root
     defaults for applications and `[scope]` prefixes in plain output.
