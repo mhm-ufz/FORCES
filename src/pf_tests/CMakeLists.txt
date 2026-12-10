@@ -48,6 +48,9 @@ if(PFUNIT_FOUND)
       add_pfunit_ctest(${testname}
         TEST_SOURCES ${testsourcefile}
         LINK_LIBRARIES ${LIB_NAME})
+      if(FORCES_WITH_MPI AND testname MATCHES "^test_mo_(dds|sce)$")
+        target_compile_definitions(${testname} PRIVATE MPI)
+      endif()
     endif()
     list(APPEND testnames ${testname})
   endforeach()

@@ -6,6 +6,9 @@ spec:
       options: [release-only, standard, native]
       default: standard
       description: Select serial Release and examples, standard checks, or standard checks plus native OpenMP.
+    mpi_toolchain:
+      default: ''
+      description: EVE MPI module-load script suffix. Leave empty to omit the MPI job.
 ---
 
 .compiler_test: &compiler_test
@@ -78,6 +81,29 @@ spec:
     <<: *omp_variables
     BUILD_DIR: build_omp_release_native
     CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release -DFORCES_WITH_OpenMP=ON -DFORCES_ENABLE_NATIVE=ON'
+
+"test-$[[ inputs.toolchain ]]-debug-mpi":
+  stage: mpi
+  rules:
+    - if: '"$[[ inputs.mpi_toolchain ]]" != ""'
+  needs: []
+  variables:
+    BUILD_DIR: build_debug_mpi_$[[ inputs.toolchain ]]
+    MODULE_LOAD_SCRIPT: hpc-module-loads/eve.$[[ inputs.mpi_toolchain ]]
+  script:
+    - source "$MODULE_LOAD_SCRIPT"
+    - >-
+      cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug
+      -DFORCES_BUILD_TESTING=ON -DFORCES_WITH_MPI=ON
+      '-DFORCES_TEST_GLOB=test_mo_dds.pf;test_mo_sce.pf;test_mo_logging.pf;test_mo_message.pf;test_mo_forces_message.pf'
+    - cmake --build "$BUILD_DIR" --parallel 4
+    - >-
+      ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error
+      -R '^test_mo_(dds|sce|logging|message|forces_message)$'
+  artifacts:
+    when: always
+    paths:
+      - $BUILD_DIR/Testing/Temporary
 
 "examples-$[[ inputs.toolchain ]]":
   stage: examples

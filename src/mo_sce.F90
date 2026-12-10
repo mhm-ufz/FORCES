@@ -12,6 +12,9 @@
 MODULE mo_sce
   use mo_forces_message, only: error_message, message, warn_message
   use mo_optimizee, only : optimizee
+#ifdef MPI
+  use mpi_f08, only: MPI_Comm, MPI_Comm_size, MPI_Finalized, MPI_Initialized, MPI_Logical, MPI_Send
+#endif
 
   IMPLICIT NONE
 
@@ -150,6 +153,8 @@ MODULE mo_sce
   !>        \param[in]  "logical, optional  :: restart"                  if .true.: restart former sce run from restart_file
   !>        \param[in]  "character(len=*), optional  :: restart_file"    file name for read/write of restart file
   !>                                                                     (default: mo_sce.restart)
+  !>        \param[in] "type(MPI_Comm), optional :: comm" MPI worker communicator in MPI builds.
+  !!                  Omit it for local objective evaluation. A supplied communicator requires caller-managed active MPI.
   !
   !     INTENT(INOUT), OPTIONAL
   !         None
@@ -231,9 +236,6 @@ CONTAINS
     !$ use omp_lib, only : omp_get_max_threads, omp_get_thread_num
     use iso_fortran_env, only : output_unit, error_unit
     use mo_utils, only : is_finite, special_value
-#ifdef MPI
-    use mpi_f08
-#endif
 
     implicit none
     !
@@ -299,7 +301,7 @@ CONTAINS
     logical, optional, intent(in) :: restart     ! if .true., start from restart file
     character(len = *), optional, intent(in) :: restart_file ! restart file name (default: mo_sce.restart)
 #ifdef MPI
-    type(MPI_Comm), optional, intent(in)  :: comm                ! MPI communicator
+    type(MPI_Comm), optional, intent(in) :: comm !< MPI worker communicator, valid during this call
 #endif
     real(dp), optional, intent(out) :: bestf       ! function value of bestx(.)
     integer(i8), optional, intent(out) :: neval       ! number of function evaluations
@@ -408,9 +410,8 @@ CONTAINS
     integer(i4) :: nonan              ! # of non-NaN in history_tmp
     real(dp), dimension(:), allocatable :: htmp               ! tmp storage for history_tmp
 #ifdef MPI
-    integer(i4) :: ierror
-    logical :: do_obj_loop
-    integer(i4) :: iproc, nproc
+    integer :: nproc
+    logical :: mpi_initialized, mpi_finalized
 #endif
 
     namelist /restartnml1/ &
@@ -424,6 +425,17 @@ CONTAINS
             history_tmp, x, xf, worstx, xnstd, &
             bound, unit, criter, xname, iseed, save_state_unif, &
             save_state_gauss
+
+#ifdef MPI
+    nproc = 1
+    if (present(comm)) then
+      call MPI_Initialized(mpi_initialized)
+      call MPI_Finalized(mpi_finalized)
+      if (.not. mpi_initialized .or. mpi_finalized) &
+        call error_message('SCE: comm requires MPI to be active for the entire call.')
+      call MPI_Comm_size(comm, nproc)
+    end if
+#endif
 
     if (present(restart)) then
       irestart = restart
@@ -711,11 +723,7 @@ CONTAINS
       if (idot) &
         call message('.')
 #ifdef MPI
-      call MPI_Comm_size(comm, nproc, ierror)
-      do iproc = 1, nproc-1
-        do_obj_loop = .true.
-        call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-      end do
+      call notify_workers(comm, nproc, .true.)
 #endif
       if (.not. maxit) then
         fpini = objective%evaluate(pini)
@@ -762,11 +770,7 @@ CONTAINS
         if (idot) &
           call message('.')
 #ifdef MPI
-        call MPI_Comm_size(comm, nproc, ierror)
-        do iproc = 1, nproc-1
-          do_obj_loop = .true.
-          call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-        end do
+        call notify_workers(comm, nproc, .true.)
 #endif
         if (.not. maxit) then
           xf(1) = objective%evaluate(xx)
@@ -799,11 +803,7 @@ CONTAINS
           if (idot) &
             call message('.')
 #ifdef MPI
-          call MPI_Comm_size(comm, nproc, ierror)
-          do iproc = 1, nproc-1
-            do_obj_loop = .true.
-            call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-          end do
+          call notify_workers(comm, nproc, .true.)
 #endif
           if (.not. maxit) then
             xf(ii) = objective%evaluate(xx)
@@ -834,11 +834,7 @@ CONTAINS
           if (idot) &
             call message('.')
 #ifdef MPI
-          call MPI_Comm_size(comm, nproc, ierror)
-          do iproc = 1, nproc-1
-            do_obj_loop = .true.
-            call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-          end do
+          call notify_workers(comm, nproc, .true.)
 #endif
           if (.not. maxit) then
             xf(ii) = objective%evaluate(xx)
@@ -933,11 +929,7 @@ CONTAINS
         ! Abort subroutine
         ! -----------------------
 #ifdef MPI
-        call MPI_Comm_size(comm, nproc, ierror)
-        do iproc = 1, nproc-1
-          do_obj_loop = .false.
-          call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-        end do
+        call notify_workers(comm, nproc, .false.)
 #endif
         return
       end if
@@ -954,11 +946,7 @@ CONTAINS
         ! Abort subroutine
         ! -----------------------
 #ifdef MPI
-        call MPI_Comm_size(comm, nproc, ierror)
-        do iproc = 1, nproc-1
-          do_obj_loop = .false.
-          call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-        end do
+        call notify_workers(comm, nproc, .false.)
 #endif
         return
       end if
@@ -1138,7 +1126,7 @@ CONTAINS
             iicall = icall_merk
 #ifdef MPI
             call cce(s(1 : nps, 1 : nn), sf(1 : nps), bl(1 : nn), bu(1 : nn), maskpara, xnstd(1 : nn), &
-                    iicall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, ihistory_tmp, idot, comm)
+                    iicall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, ihistory_tmp, idot, comm, nproc)
 #else
             call cce(s(1 : nps, 1 : nn), sf(1 : nps), bl(1 : nn), bu(1 : nn), maskpara, xnstd(1 : nn), &
                     iicall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, ihistory_tmp, idot)
@@ -1275,7 +1263,7 @@ CONTAINS
             !  use the sub-complex to generate new point(s)
 #ifdef MPI
             call cce(s(1 : nps, 1 : nn), sf(1 : nps), bl(1 : nn), bu(1 : nn), maskpara, xnstd(1 : nn), &
-                    icall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, history_tmp, idot, comm)
+                    icall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, history_tmp, idot, comm, nproc)
 #else
             call cce(s(1 : nps, 1 : nn), sf(1 : nps), bl(1 : nn), bu(1 : nn), maskpara, xnstd(1 : nn), &
                     icall, maxn, maxit, gaussian_rng(ithread), objective, alpha, beta, history_tmp, idot)
@@ -1381,11 +1369,7 @@ CONTAINS
         ! Abort subroutine
         ! -----------------------
 #ifdef MPI
-        call MPI_Comm_size(comm, nproc, ierror)
-        do iproc = 1, nproc-1
-          do_obj_loop = .false.
-          call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-        end do
+        call notify_workers(comm, nproc, .false.)
 #endif
         return
       end if
@@ -1407,11 +1391,7 @@ CONTAINS
           ! Abort subroutine
           ! -----------------------
 #ifdef MPI
-          call MPI_Comm_size(comm, nproc, ierror)
-          do iproc = 1, nproc-1
-            do_obj_loop = .false.
-            call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-          end do
+          call notify_workers(comm, nproc, .false.)
 #endif
           return
         end if
@@ -1430,11 +1410,7 @@ CONTAINS
         ! Abort subroutine
         ! -----------------------
 #ifdef MPI
-        call MPI_Comm_size(comm, nproc, ierror)
-        do iproc = 1, nproc-1
-          do_obj_loop = .false.
-          call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-        end do
+        call notify_workers(comm, nproc, .false.)
 #endif
         return
       end if
@@ -1476,11 +1452,7 @@ CONTAINS
     call set_optional()
 
 #ifdef MPI
-      call MPI_Comm_size(comm, nproc, ierror)
-      do iproc = 1, nproc-1
-        do_obj_loop = .false.
-        call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-      end do
+    call notify_workers(comm, nproc, .false.)
 #endif
   contains
 
@@ -1638,6 +1610,21 @@ CONTAINS
     end subroutine set_optional
 
   end function sce
+
+#ifdef MPI
+  !> \brief Signal whether workers should perform another objective evaluation.
+  subroutine notify_workers(comm, nproc, do_obj_loop)
+    type(MPI_Comm), optional, intent(in) :: comm !< MPI worker communicator
+    integer, intent(in) :: nproc !< Number of ranks in the communicator, or one if absent
+    logical, intent(in) :: do_obj_loop !< True to evaluate the objective, false to stop
+    integer :: iproc
+
+    if (.not. present(comm)) return
+    do iproc = 1, nproc - 1
+      call MPI_Send(do_obj_loop, 1, MPI_LOGICAL, iproc, 0, comm)
+    end do
+  end subroutine notify_workers
+#endif
 
 
   subroutine parstt(x, bound, peps, mask, xnstd, gnrng, ipcnvg)
@@ -1894,7 +1881,7 @@ CONTAINS
   subroutine cce(s, sf, bl, bu, maskpara, xnstd, icall, maxn, maxit, gaussian_rng, objective, &
           alpha, beta, history, idot &
 #ifdef MPI
-          , comm &
+          , comm, nproc &
 #endif
           )
     !
@@ -1907,9 +1894,6 @@ CONTAINS
     use mo_rng, only : rng_t
     use iso_fortran_env, only : output_unit
     use mo_utils, only : is_finite
-#ifdef MPI
-    use mpi_f08
-#endif
 
     implicit none
 
@@ -1931,7 +1915,8 @@ CONTAINS
     real(dp), dimension(maxn), intent(inout) :: history ! history of best function value
     logical, intent(in) :: idot    ! if true: progress report with '.'
 #ifdef MPI
-    type(MPI_Comm), optional, intent(in)  :: comm                ! MPI communicator
+    type(MPI_Comm), optional, intent(in) :: comm !< MPI worker communicator
+    integer, intent(in) :: nproc !< Number of ranks in the communicator, or one if absent
 #endif
     !
     ! local variables
@@ -1949,11 +1934,6 @@ CONTAINS
     real(dp), dimension(size(s, 2)) :: snew    ! new point generated from the simplex
     real(dp) :: fw      ! function value of the worst point
     real(dp) :: fnew    ! function value of the new point
-#ifdef MPI
-    integer(i4) :: ierror
-    logical :: do_obj_loop
-    integer(i4) :: iproc, nproc
-#endif
 
     nps = size(s, 1)
     nn = size(s, 2)
@@ -2003,11 +1983,7 @@ CONTAINS
     if (idot) &
       call message('.')
 #ifdef MPI
-      call MPI_Comm_size(comm, nproc, ierror)
-      do iproc = 1, nproc-1
-        do_obj_loop = .true.
-        call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-      end do
+    call notify_workers(comm, nproc, .true.)
 #endif
     if (.not. maxit) then
       fnew = objective%evaluate(snew)
@@ -2037,11 +2013,7 @@ CONTAINS
       if (idot) &
         call message('.')
 #ifdef MPI
-      call MPI_Comm_size(comm, nproc, ierror)
-      do iproc = 1, nproc-1
-        do_obj_loop = .true.
-        call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-      end do
+      call notify_workers(comm, nproc, .true.)
 #endif
       if (.not. maxit) then
         fnew = objective%evaluate(snew)
@@ -2069,11 +2041,7 @@ CONTAINS
         if (idot) &
           call message('.')
 #ifdef MPI
-      call MPI_Comm_size(comm, nproc, ierror)
-      do iproc = 1, nproc-1
-        do_obj_loop = .true.
-        call MPI_Send(do_obj_loop,1, MPI_LOGICAL,iproc,0,comm,ierror)
-      end do
+        call notify_workers(comm, nproc, .true.)
 #endif
         if (.not. maxit) then
           fnew = objective%evaluate(snew)

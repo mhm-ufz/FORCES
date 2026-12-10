@@ -5,6 +5,9 @@ module test_mo_dds
   use mo_dds,  only: dds, mdds
   use mo_opt_functions,    only: griewank
   use mo_optimizee, only: function_optimizee
+#ifdef MPI
+  use mpi_f08, only: MPI_COMM_SELF, MPI_Finalize, MPI_Init, MPI_Initialized
+#endif
 
   implicit none
 
@@ -32,6 +35,11 @@ contains
 
     real(dp) :: costbest
     real(dp), allocatable :: history(:)
+#ifdef MPI
+    logical :: initialized
+    real(dp) :: mpi_opt(np), mpi_costbest
+    real(dp), allocatable :: mpi_history(:)
+#endif
 
     write(*,*) '--------------------------------------------------'
     write(*,*) '  Dynamically Dimensioned Search (DDS) Algorithm  '
@@ -57,6 +65,18 @@ contains
     @assertEqual(griewank(dv_opt), costbest, tolerance=1.e-12_dp)
     @assertEqual(nIterMax, size(history, kind=i8))
     @assertEqual(costbest, history(nIterMax))
+
+#ifdef MPI
+    call MPI_Initialized(initialized)
+    if (.not. initialized) call MPI_Init()
+    mpi_opt = dds(objective, dv_ini, dv_range, r=r_val, seed=seed, maxiter=nIterMax, maxit=to_max, &
+        comm=MPI_COMM_SELF, funcbest=mpi_costbest, history=mpi_history)
+    if (.not. initialized) call MPI_Finalize()
+
+    @assertEqual(dv_opt, mpi_opt)
+    @assertEqual(costbest, mpi_costbest)
+    @assertEqual(history, mpi_history)
+#endif
 
   end subroutine test_dds
 
