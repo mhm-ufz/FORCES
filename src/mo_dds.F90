@@ -21,6 +21,7 @@ module mo_dds
 
   PUBLIC :: DDS    ! Dynamically Dimensioned Search (DDS)
   PUBLIC :: MDDS   ! Modified Dynamically Dimensioned Search (DDS)
+  public :: neigh_value
 
   ! ------------------------------------------------------------------
 
@@ -638,18 +639,9 @@ CONTAINS
 
   ! ------------------------------------------------------------------
 
-  ! Purpose is to generate a neighboring decision variable value for a single
-  !  decision variable value being perturbed by the DDS optimization algorithm.
-  !  New DV value respects the upper and lower DV bounds.
-  !  Coded by Bryan Tolson, Nov 2005.
-
-  ! I/O variable definitions:
-  !  x_cur     - current decision variable (DV) value
-  !  x_min     - min DV value
-  !  x_max     - max DV value
-  !  r         - the neighborhood perturbation factor
-  !  new_value - new DV variable value (within specified min and max)
-
+  !> \brief Perturb one decision variable using DDS reflection at the bounds.
+  !> \author Bryan Tolson
+  !> \date Nov 2005
   subroutine neigh_value(x_cur, x_min, x_max, r, rng, new_value)
 
     use mo_kind, only : dp
@@ -657,9 +649,12 @@ CONTAINS
 
     implicit none
 
-    real(dp), intent(in) :: x_cur, x_min, x_max, r
-    type(rng_t), intent(inout) :: rng
-    real(dp), intent(out) :: new_value
+    real(dp), intent(in) :: x_cur !< Current decision variable value
+    real(dp), intent(in) :: x_min !< Lower bound
+    real(dp), intent(in) :: x_max !< Upper bound
+    real(dp), intent(in) :: r !< Neighborhood perturbation factor
+    type(rng_t), intent(inout) :: rng !< Caller-owned stream advanced by one normal draw
+    real(dp), intent(out) :: new_value !< Perturbed decision variable value within the bounds
     real(dp) :: x_range
     real(dp) :: zvalue
 

@@ -1,0 +1,305 @@
+module test_mo_padds
+
+  use funit
+  use mo_kind, only: i4, i8, dp
+  use mo_padds, only: padds, padds_hypervolume, padds_nondominated, padds_compromise, padds_reference_point, &
+                      padds_select_random, padds_select_crowding, padds_select_hvc_estimate, padds_select_hvc_exact
+  use mo_optimizee, only: multi_optimizee, multi_function_optimizee
+  use mo_rng, only: rng_t, rng_state_size
+
+  implicit none
+
+  integer :: n_calls = 0 !< evaluation counter for zdt1_late
+
+  type, extends(multi_optimizee) :: zdt1_rng_objective
+    type(rng_t) :: rng
+  contains
+    procedure :: evaluate_multi => zdt1_rng
+  end type zdt1_rng_objective
+
+contains
+
+  ! ZDT1 test problem (Zitzler et al. 2000), Pareto front f2 = 1 - sqrt(f1), HV(ref=(1,1)) = 2/3
+  subroutine zdt1(x, f)
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    real(dp) :: g
+    f(1) = x(1)
+    g = 1.0_dp + 9.0_dp * sum(x(2:)) / real(size(x) - 1, dp)
+    f(2) = g * (1.0_dp - sqrt(f(1) / g))
+  end subroutine zdt1
+
+  ! DTLZ2 test problem (Deb et al. 2002) with 3 objectives, Pareto front on the unit sphere
+  subroutine dtlz2(x, f)
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    real(dp) :: g, hpi
+    hpi = 2.0_dp * atan(1.0_dp)
+    g = sum((x(3:) - 0.5_dp)**2)
+    f(1) = (1.0_dp + g) * cos(x(1) * hpi) * cos(x(2) * hpi)
+    f(2) = (1.0_dp + g) * cos(x(1) * hpi) * sin(x(2) * hpi)
+    f(3) = (1.0_dp + g) * sin(x(1) * hpi)
+  end subroutine dtlz2
+
+  ! ZDT1 that fails (NaN) for x(1) > 0.8
+  subroutine zdt1_nan(x, f)
+    use, intrinsic :: ieee_arithmetic, only : ieee_value, ieee_quiet_nan
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    call zdt1(x, f)
+    if (x(1) > 0.8_dp) f = ieee_value(1.0_dp, ieee_quiet_nan)
+  end subroutine zdt1_nan
+
+  ! ZDT1 that fails (NaN) for the first 20 evaluations of a run
+  subroutine zdt1_late(x, f)
+    use, intrinsic :: ieee_arithmetic, only : ieee_value, ieee_quiet_nan
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    n_calls = n_calls + 1
+    call zdt1(x, f)
+    if (n_calls <= 20) f = ieee_value(1.0_dp, ieee_quiet_nan)
+  end subroutine zdt1_late
+
+  ! -Inf for the first evaluation of a run, then ZDT1
+  subroutine zdt1_neginf_first(x, f)
+    use, intrinsic :: ieee_arithmetic, only : ieee_value, ieee_negative_inf
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    n_calls = n_calls + 1
+    call zdt1(x, f)
+    if (n_calls == 1) f = ieee_value(1.0_dp, ieee_negative_inf)
+  end subroutine zdt1_neginf_first
+
+  ! always fails
+  subroutine all_nan(x, f)
+    use, intrinsic :: ieee_arithmetic, only : ieee_value, ieee_quiet_nan
+    real(dp), dimension(:), intent(in)  :: x
+    real(dp), dimension(:), intent(out) :: f
+    f = ieee_value(1.0_dp, ieee_quiet_nan) + 0.0_dp * x(1)
+  end subroutine all_nan
+
+  ! ZDT1 that advances an objective-owned stream at each evaluation
+  subroutine zdt1_rng(self, parameters, values)
+    class(zdt1_rng_objective), intent(inout) :: self
+    real(dp), dimension(:), intent(in) :: parameters
+    real(dp), dimension(:), intent(out) :: values
+    real(dp) :: draw
+
+    call self%rng%uniform(draw)
+    call self%rng%normal(draw)
+    call zdt1(parameters, values)
+  end subroutine zdt1_rng
+
+  @test
+  subroutine test_padds_hypervolume()
+    real(dp), dimension(2, 3) :: p2
+    real(dp), dimension(3, 2) :: p3
+    real(dp), dimension(3, 3) :: p3d
+    real(dp), dimension(2, 2) :: pa
+    real(dp), dimension(2) :: ref
+
+    ! staircase in 2D: 3 + 2 + 1
+    p2 = reshape([1.0_dp, 3.0_dp, 2.0_dp, 2.0_dp, 3.0_dp, 1.0_dp], [2, 3])
+    @assertEqual(6.0_dp, padds_hypervolume(p2, [4.0_dp, 4.0_dp]), tolerance=1.0e-12_dp)
+    ! two overlapping boxes in 3D: 2 + 2 - 1
+    p3 = reshape([0.0_dp, 1.0_dp, 1.0_dp, 1.0_dp, 0.0_dp, 1.0_dp], [3, 2])
+    @assertEqual(3.0_dp, padds_hypervolume(p3, [2.0_dp, 2.0_dp, 2.0_dp]), tolerance=1.0e-12_dp)
+    ! dominated and outside points do not contribute
+    p3d = reshape([0.0_dp, 1.0_dp, 1.0_dp, 1.0_dp, 1.0_dp, 1.5_dp, 3.0_dp, 0.0_dp, 0.0_dp], [3, 3])
+    @assertEqual(2.0_dp, padds_hypervolume(p3d, [2.0_dp, 2.0_dp, 2.0_dp]), tolerance=1.0e-12_dp)
+    @assertTrue(all(padds_nondominated(p3d) .eqv. [.true., .false., .true.]))
+    ! compromise of a symmetric front is the middle point
+    @assertEqual(2_i4, padds_compromise(p2))
+    ! reference point strictly above the maximum, also for adjacent representable values
+    pa(:, 1) = [1.0_dp, nearest(1.0_dp, 2.0_dp)]
+    pa(:, 2) = [nearest(1.0_dp, 2.0_dp), 1.0_dp]
+    call padds_reference_point(pa, ref)
+    @assertTrue(all(ref > maxval(pa, dim=2)))
+    ! both extreme points have a positive exclusive hypervolume contribution
+    @assertGreaterThan(padds_hypervolume(pa, ref) - padds_hypervolume(pa(:, 2:2), ref), 0.0_dp)
+    @assertGreaterThan(padds_hypervolume(pa, ref) - padds_hypervolume(pa(:, 1:1), ref), 0.0_dp)
+  end subroutine test_padds_hypervolume
+
+  @test
+  subroutine test_padds_zdt1()
+    type(multi_function_optimizee) :: objective
+    real(dp), dimension(10) :: pini, pc
+    real(dp), dimension(10, 2) :: prange
+    real(dp), dimension(2) :: fc
+    real(dp), dimension(:, :), allocatable :: px, pf, px2, pf2
+    integer(i4) :: metric
+
+    pini = 0.5_dp
+    prange(:, 1) = 0.0_dp
+    prange(:, 2) = 1.0_dp
+    objective%func_pointer => zdt1
+
+    do metric = padds_select_random, padds_select_hvc_exact
+      call padds(objective, 2_i4, pini, prange, maxiter=3000_i8, seed=1235876_i8, selection_metric=metric, &
+                 pareto_para=px, pareto_obj=pf, pcompromise=pc, fcompromise=fc)
+      @assertEqual(size(pf, 1), size(px, 1))
+      @assertTrue(all(padds_nondominated(transpose(pf))))
+      @assertTrue(all(px >= 0.0_dp) .and. all(px <= 1.0_dp))
+      ! optimum 2/3; PA-DDS reaches > 0.55 within 3000 evaluations for all selection metrics
+      @assertGreaterThan(padds_hypervolume(transpose(pf), [1.0_dp, 1.0_dp]), 0.55_dp)
+      @assertLessThan(padds_hypervolume(transpose(pf), [1.0_dp, 1.0_dp]), 2.0_dp / 3.0_dp)
+    end do
+
+    ! reproducible with the same seed
+    call padds(objective, 2_i4, pini, prange, maxiter=500_i8, seed=42_i8, pareto_para=px, pareto_obj=pf)
+    call padds(objective, 2_i4, pini, prange, maxiter=500_i8, seed=42_i8, pareto_para=px2, pareto_obj=pf2)
+    @assertEqual(size(pf, 1), size(pf2, 1))
+    @assertTrue(all(pf == pf2))
+    @assertTrue(all(px == px2))
+
+    ! history of all evaluations and named objectives
+    call padds(objective, 2_i4, pini, prange, maxiter=300_i8, seed=42_i8, pareto_obj=pf, eval_obj=pf2, &
+               objective_names=[character(len=16) :: 'x(1)', 'g*(1-sqrt(f1/g))'])
+    @assertEqual(300, size(pf2, 1))
+    @assertEqual(2, size(pf2, 2))
+    @assertLessThanOrEqual(minval(pf2(:, 1)), minval(pf(:, 1)))
+
+    ! masked parameters stay at their initial value
+    pini(10) = 0.0_dp
+    call padds(objective, 2_i4, pini, prange, maxiter=500_i8, seed=7_i8, &
+               mask=[.true., .true., .true., .true., .true., .true., .true., .true., .true., .false.], &
+               pareto_para=px, pareto_obj=pf)
+    @assertTrue(all(px(:, 10) == 0.0_dp))
+  end subroutine test_padds_zdt1
+
+  @test
+  subroutine test_padds_long_objective_names()
+    type(multi_function_optimizee) :: objective
+    character(len = *), parameter :: long_name = repeat('x', 256)
+    character(len = 32), parameter :: files(2) = [character(len = 32) :: 'padds_labels_history.out', 'padds_labels_front.out']
+    real(dp) :: pini(2), prange(2, 2)
+    character(len = len(long_name) + 16) :: record
+    integer :: i, unit, status
+    logical :: found
+
+    pini = 0.5_dp
+    prange(:, 1) = 0.0_dp
+    prange(:, 2) = 1.0_dp
+    objective%func_pointer => zdt1
+    call padds(objective, 2_i4, pini, prange, maxiter=2_i8, ninit=0_i8, seed=5_i8, &
+               tmp_file=files(1), pareto_file=files(2), objective_names=[character(len(long_name)) :: long_name, 'y'])
+
+    do i = 1, size(files)
+      found = .false.
+      open(newunit=unit, file=files(i), status='old', action='read')
+      do
+        read(unit, '(a)', iostat=status) record
+        if (status /= 0) exit
+        if (record == ' # f(1) = ' // long_name) then
+          found = .true.
+          exit
+        end if
+      end do
+      close(unit, status='delete')
+      @assertTrue(found)
+    end do
+  end subroutine test_padds_long_objective_names
+
+  @test
+  subroutine test_padds_robustness()
+    use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
+    type(multi_function_optimizee) :: objective
+    real(dp), dimension(10) :: pini
+    real(dp), dimension(10, 2) :: prange
+    real(dp), dimension(:, :), allocatable :: px, pf
+    real(dp), dimension(10) :: pc
+
+    pini = 0.5_dp
+    prange(:, 1) = 0.0_dp
+    prange(:, 2) = 1.0_dp
+
+    ! failed evaluations never enter the archive
+    objective%func_pointer => zdt1_nan
+    call padds(objective, 2_i4, pini, prange, maxiter=500_i8, seed=3_i8, pareto_para=px, pareto_obj=pf)
+    @assertTrue(all(ieee_is_finite(pf)))
+    @assertTrue(all(px(:, 1) <= 0.8_dp))
+
+    ! recovery: pini and all initial samples fail, the first finite results arrive in the main loop
+    n_calls = 0
+    objective%func_pointer => zdt1_late
+    call padds(objective, 2_i4, pini, prange, maxiter=300_i8, seed=3_i8, ninit=10_i8, pareto_obj=pf)
+    @assertTrue(size(pf, 1) > 0)
+    @assertTrue(all(ieee_is_finite(pf)))
+    @assertTrue(all(padds_nondominated(transpose(pf))))
+
+    ! failed initial evaluation [-Inf, -Inf] without random initial samples must not block finite results
+    n_calls = 0
+    objective%func_pointer => zdt1_neginf_first
+    call padds(objective, 2_i4, pini, prange, maxiter=100_i8, seed=3_i8, ninit=0_i8, pareto_obj=pf)
+    @assertTrue(size(pf, 1) > 0)
+    @assertTrue(all(ieee_is_finite(pf)))
+
+    ! no finite result at all: empty front, compromise = pini
+    objective%func_pointer => all_nan
+    call padds(objective, 2_i4, pini, prange, maxiter=50_i8, seed=3_i8, pareto_para=px, pareto_obj=pf, &
+               pcompromise=pc)
+    @assertEqual(0, size(pf, 1))
+    @assertEqual(0, size(px, 1))
+    @assertTrue(all(pc == pini))
+    @assertEqual(0_i4, padds_compromise(transpose(pf)))
+  end subroutine test_padds_robustness
+
+  @test
+  subroutine test_padds_rng_isolation()
+    type(multi_function_optimizee) :: objective
+    type(zdt1_rng_objective) :: drawing_objective
+    type(rng_t) :: reference_rng
+    integer(i8), parameter :: seed = 5_i8, budget = 300_i8
+    integer(i8) :: i, reference_state(rng_state_size), callback_state(rng_state_size)
+    real(dp) :: pini(10), prange(10, 2), draw
+    real(dp), allocatable :: px(:, :), px_draws(:, :), history(:, :), history_draws(:, :)
+
+    pini = 0.5_dp
+    prange(:, 1) = 0.0_dp
+    prange(:, 2) = 1.0_dp
+
+    objective%func_pointer => zdt1
+    call padds(objective, 2_i4, pini, prange, maxiter=budget, seed=seed, pareto_para=px, eval_obj=history)
+    call drawing_objective%rng%initialize(seed)
+    call padds(drawing_objective, 2_i4, pini, prange, maxiter=budget, seed=seed, &
+               pareto_para=px_draws, eval_obj=history_draws)
+
+    ! Drawing in the objective leaves the entire search history intact.
+    @assertEqual(size(history, 1), size(history_draws, 1))
+    @assertTrue(all(history == history_draws))
+    @assertEqual(size(px, 1), size(px_draws, 1))
+    @assertTrue(all(px == px_draws))
+
+    ! PA-DDS advances only its own streams. The objective drew once from each distribution per evaluation.
+    call reference_rng%initialize(seed)
+    do i = 1_i8, budget
+      call reference_rng%uniform(draw)
+      call reference_rng%normal(draw)
+    end do
+    call reference_rng%get_state(reference_state)
+    call drawing_objective%rng%get_state(callback_state)
+    @assertTrue(all(callback_state == reference_state))
+  end subroutine test_padds_rng_isolation
+
+  @test
+  subroutine test_padds_dtlz2()
+    type(multi_function_optimizee) :: objective
+    real(dp), dimension(7) :: pini
+    real(dp), dimension(7, 2) :: prange
+    real(dp), dimension(:, :), allocatable :: pf
+    real(dp), parameter :: pi = 3.141592653589793238_dp
+
+    pini = 0.5_dp
+    prange(:, 1) = 0.0_dp
+    prange(:, 2) = 1.0_dp
+    objective%func_pointer => dtlz2
+
+    call padds(objective, 3_i4, pini, prange, maxiter=2000_i8, seed=11_i8, &
+               selection_metric=padds_select_hvc_exact, pareto_obj=pf)
+    @assertTrue(all(padds_nondominated(transpose(pf))))
+    ! optimum: 1.1**3 - pi/6 = 0.8074
+    @assertGreaterThan(padds_hypervolume(transpose(pf), [1.1_dp, 1.1_dp, 1.1_dp]), 0.72_dp)
+    @assertLessThan(padds_hypervolume(transpose(pf), [1.1_dp, 1.1_dp, 1.1_dp]), 1.331_dp - pi / 6.0_dp)
+  end subroutine test_padds_dtlz2
+
+end module test_mo_padds
