@@ -1,5 +1,5 @@
 !> \file mo_boxcox.f90
-!> \copydoc mo_boxcox
+!> \copybrief mo_boxcox
 
 !> \brief Box-Cox transformation of data.
 !> \details This module contains routines to calculate the Box-Cox transformation

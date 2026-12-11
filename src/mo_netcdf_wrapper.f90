@@ -1,5 +1,5 @@
 !> \file mo_netcdf_wrapper.f90
-!> \copydoc mo_netcdf_wrapper
+!> \copybrief mo_netcdf_wrapper
 
 
 

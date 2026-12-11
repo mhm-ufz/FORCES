@@ -1,5 +1,5 @@
 !> \file    mo_forces_info.F90
-!> \copydoc mo_forces_info
+!> \copybrief mo_forces_info
 
 #ifndef FORCESVERSION
 #define FORCESVERSION "0.0.0-dev0"

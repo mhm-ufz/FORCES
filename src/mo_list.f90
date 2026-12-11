@@ -1,5 +1,5 @@
-!> \file    mo_list.F90
-!> \copydoc mo_list
+!> \file    mo_list.f90
+!> \copybrief mo_list
 
 !> \brief   Module providing a linked list.
 !> \details A simple logging framework derived from flist (https://github.com/jacobwilliams/flist).
@@ -94,7 +94,6 @@ module mo_list
   implicit none
   private
 
-  !> \class key_class
   !> \brief Abstract class for list keys.
   !> \details Can be used as a key for the list.
   !! it can be extended to use any data as a key.
@@ -103,33 +102,38 @@ module mo_list
   !! allowed to be used.
   type, abstract, public :: key_class
   contains
+    !> \brief Implement equality for a concrete key type.
     procedure(key_equal_func), deferred :: key_equal
+    !> \brief Implement assignment to a concrete key type.
     procedure(key_assign_func), deferred :: key_assign
+    !> \brief Compare two keys using the equality operation of their concrete type.
     generic :: operator(==) => key_equal
+    !> \brief Copy a key using the assignment operation of its concrete type.
     generic :: assignment(=) => key_assign
   end type key_class
 
   !> \brief interface for equality operator for \ref key_class.
   abstract interface
+    !> \brief Test whether the two keys represent the same value.
     pure elemental logical function key_equal_func(this, that)
       import :: key_class
       implicit none
       class(key_class), intent(in) :: this
-      class(key_class), intent(in) :: that
+      class(key_class), intent(in) :: that !< Right-hand key to compare.
     end function key_equal_func
   end interface
 
   !> \brief interface for assignment operator for \ref key_class.
   abstract interface
+    !> \brief Copy the source key into the left-hand key.
     subroutine key_assign_func(this, that)
       import :: key_class
       implicit none
       class(key_class), intent(inout) :: this
-      class(key_class), intent(in) :: that
+      class(key_class), intent(in) :: that !< Source key.
     end subroutine key_assign_func
   end interface
 
-  !> \class item
   !> \brief an item in the linked list.
   !> \details This is the container to the unlimited polymorphic `value` variable.
   type, private :: item
@@ -145,7 +149,6 @@ module mo_list
     procedure :: get_data => get_item_data      ! get data from an item
   end type item
 
-  !> \class list
   !> \brief Linked list of pointers to polymorphic types.
   type, public :: list
     private
@@ -172,20 +175,23 @@ module mo_list
     !private routines:
     procedure :: get_data                        ! get a pointer to an item in the list
     procedure :: list_copy ! copy a list
+    !> \brief Copy the elements of one list into another list.
     generic, public :: assignment(=) => list_copy
     final :: list_finalizer
   end type list
 
-  !> \class key_list
   !> \brief Linked list for key listings.
   !> \details Provides a special method \ref get_key to return valid key-values.
   type, public, extends(list) :: key_list
   contains
     procedure, public :: eqv => key_list_eqv
+    !> \brief Test whether the lists contain equivalent keys regardless of order.
     generic :: operator(.eqv.) => eqv
     procedure, public :: eq => key_list_eq
+    !> \brief Test whether the lists contain equal keys in the same order.
     generic :: operator(==) => eq
     procedure, private :: get_string, get_integer, get_key_class
+    !> \brief Look up the key value for a list entry by its ID.
     generic, public :: get_key => get_string, get_integer, get_key_class
     procedure, public :: get_type
   end type key_list
@@ -193,6 +199,7 @@ module mo_list
 contains
 
   !> \brief Get a string value from a key list.
+  !! \private
   subroutine get_string(this, id, value)
     class(key_list), intent(in) :: this
     integer(i4), intent(in) :: id !< key id
@@ -419,7 +426,7 @@ contains
     nullify (this%value)
   end subroutine destroy_item_data
 
-  !> just a wrapper for \ref destroy_list.
+  !> \brief Finalize the list by calling \ref list::destroy.
   impure elemental subroutine list_finalizer(this)
     implicit none
     type(list), intent(inout) :: this

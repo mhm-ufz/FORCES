@@ -1,5 +1,5 @@
 !> \file mo_nml.f90
-!> \copydoc mo_nml
+!> \copybrief mo_nml
 
 !> \brief Deal with namelist files.
 !> \details This module provides routines to open, close and position namelist files.
@@ -63,9 +63,9 @@ CONTAINS
   !!    \endcode
   !!    See also example in test directory
 
-  !>        \param[in] "character(len=*) :: file"   namelist filename
-  !>        \param[in] "integer          :: unit"   namelist unit
-  !>       \param[in] "logical, optional :: quiet"   Be verbose or not (default: .true.)\n
+  !>        \param[in] file   namelist filename
+  !>        \param[in] unit   namelist unit
+  !>       \param[in] quiet   Be verbose or not (default: .true.)\n
   !!                                                            .true.:  no messages\n
   !!                                                            .false.: write out messages
 
@@ -116,7 +116,7 @@ CONTAINS
   !!    \endcode
   !!    See also example in test directory
 
-  !>    \param[in] "integer, optional :: unit"   namelist unit
+  !>    \param[in] unit   namelist unit
 
   !>    \note
   !!    open_nml remembers the namelist unit in the public, save variable nunitnml.\n
@@ -164,13 +164,13 @@ CONTAINS
   !!    call position_nml('myname',nnml)
   !!    \endcode
 
-  !>    \param[in] "character(len=*) :: name"     namelist name (case independent)
-  !>    \param[in] "integer, optional :: unit"    namelist unit (default: nunitnml)
-  !>    \param[in] "logical, optional :: first"   start search at beginning,
+  !>    \param[in] name     namelist name (case independent)
+  !>    \param[in] unit    namelist unit (default: nunitnml)
+  !>    \param[in] first   start search at beginning,
   !!                                              i.e. rewind the namelist first (default: .true.)\n
   !!                                              .true.:  rewind\n
   !!                                              .false.: continue search from current file pointer
-  !>    \param[out] "integer(i4), optional :: status"   Set on output to either of\n
+  !>    \param[out] status   Set on output to either of\n
   !!                                                    POSITIONED (0)   - correct\n
   !!                                                    MISSING (1)      - name not found\n
   !!                                                    LENGTH_ERROR (2) - namelist length longer then 256 characters\n

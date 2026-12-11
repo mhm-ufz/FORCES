@@ -1,12 +1,14 @@
 !> \file mo_tdigest.F90
-!> \copydoc mo_tdigest
+!> \copybrief mo_tdigest
 
 !> \brief Weighted streaming distributions using the merging t-digest and Crick's K_1 scale.
 !> \details Prepare a digest after adding or merging samples. Prepared queries can share a digest
 !!          across threads. Updates and merges require an exclusive destination and a stable source.
 !!          The merging t-digest algorithm is adapted from the Apache-2.0 reference in info/t-digest.
+!!          The \ref mo_tdigest::write_tdigests and \ref mo_tdigest::read_tdigests
+!!          checkpoint routines require `FORCES_WITH_NETCDF=ON`.
 !! \par Example
-!! \ref 01_quantile_mapping.f90 "Weighted t-digests and grid quantile mapping"
+!! \ref 06_tdigest/01_quantile_mapping.f90 "Weighted t-digests and grid quantile mapping"
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_statistics
@@ -31,17 +33,17 @@ module mo_tdigest
   integer(i4), parameter :: buffer_capacity = 32_i4
   real(dp), parameter :: pi = acos(-1.0_dp)
 
-  !> \class centroid_t
   !> \brief An ordered centroid or a knot in the prepared rank curve.
   type :: centroid_t
     real(dp) :: mean = 0.0_dp !< Sample value or grouped mean.
     real(dp) :: weight = 0.0_dp !< Sample weight or normalized rank at a query knot.
   end type centroid_t
 
-  ! Use scalar initialization for Intel Fortran 2020 compatibility.
+  !> \private
+  !> \brief Zero-length stream for absent centroid inputs.
+  !! Scalar initialization supports Intel Fortran 2020.
   type(centroid_t), parameter :: empty_stream(0) = centroid_t(0.0_dp, 0.0_dp)
 
-  !> \class tdigest_t
   !> \brief A single weighted distribution with explicitly prepared read-only queries.
   type :: tdigest_t
     private
@@ -86,6 +88,7 @@ module mo_tdigest
 contains
 
   !> \brief Reset a digest and optionally select its compression.
+  !> \private
   subroutine tdigest_init(this, compression)
     class(tdigest_t), intent(out) :: this
     real(dp), optional, intent(in) :: compression !< Finite value of at least 10 (default: 100).

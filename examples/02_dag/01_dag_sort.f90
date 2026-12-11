@@ -1,8 +1,9 @@
 !> \file    02_dag/01_dag_sort.f90
 !> \copydoc dag_sort
+!> \sa \ref 02_dag/01_dag_sort.f90 "Full example with source code"
 
 !> \example 02_dag/01_dag_sort.f90
-!> \copydoc dag_sort
+!> \details \copydoc dag_sort
 
 !> \brief   Example for creating and sorting a DAG.
 !> \details This program demonstrates how to create a directed acyclic graph (DAG) and how to sort it.

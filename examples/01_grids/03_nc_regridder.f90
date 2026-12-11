@@ -1,8 +1,9 @@
 !> \file    01_grids/03_nc_regridder.f90
 !> \copydoc netcdf_regridder
+!> \sa \ref 01_grids/03_nc_regridder.f90 "Full example with source code"
 
 !> \example 01_grids/03_nc_regridder.f90
-!> \copydoc netcdf_regridder
+!> \details \copydoc netcdf_regridder
 
 !> \brief   NetCDF regridding example.
 !> \details This program demonstrates regridding a static variable from a NetCDF file.

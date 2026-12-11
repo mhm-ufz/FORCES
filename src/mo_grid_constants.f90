@@ -1,5 +1,5 @@
 !> \file    mo_grid_constants.f90
-!> \copydoc mo_grid_constants
+!> \copybrief mo_grid_constants
 
 !> \brief   Shared constants for grid handling.
 !> \details This module owns the selector constants shared by `mo_grid`

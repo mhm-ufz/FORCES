@@ -1,5 +1,5 @@
 !> \file    mo_dag.f90
-!> \copydoc mo_dag
+!> \copybrief mo_dag
 
 !> \brief   Module providing an implementation of an directed acyclic graph (DAG).
 !> \details A simple DAG implementation based on daglib (https://github.com/jacobwilliams/daglib).
@@ -54,7 +54,6 @@ module mo_dag
   integer(i8), parameter :: dfs_stop_all      = 2_i8  !< Stop traversal entirely
   integer(i8), target :: empty_int_vec(0) = [ integer(i8) :: ] !< Shared zero-length target for empty adjacency lists
 
-  !> \class traversal_handler
   !> \brief Abstract base type for DFS traversal handlers.
   !> \details Users should extend this type and implement the deferred `visit()` procedure.
   !! The handler can maintain state, such as visited status, counters, or data accumulators.
@@ -83,14 +82,12 @@ module mo_dag
     end function
   end interface
 
-  !> \class traversal_visit
   !> \brief Simple traversal handler to visit all dependencies.
   type, extends(traversal_handler) :: traversal_visit
   contains
     procedure :: visit => visit_simple
   end type traversal_visit
 
-  !> \class order_t
   !> \brief Store level based ordering of a DAG.
   type :: order_t
     integer(i8), allocatable :: id(:)           !< Node indices in topological order
@@ -104,7 +101,6 @@ module mo_dag
     procedure :: sort => order_sort
   end type order_t
 
-  !> \class dag_base
   !> \brief Abstract base class shared by all DAG implementations.
   !> \details Provides the read-only traversal API that algorithms can rely on
   !! regardless of the underlying storage.
@@ -133,10 +129,11 @@ module mo_dag
 
   !> \brief Abstract interfaces used by \ref dag_base for adjacency access.
   abstract interface
+    !> \brief Return the number of neighbours in the requested adjacency list.
     pure integer(i8) function dag_base_count_if(this, id)
       import :: dag_base, i8
       class(dag_base), intent(in), target :: this
-      integer(i8), intent(in) :: id
+      integer(i8), intent(in) :: id !< Internal one-based node index.
     end function dag_base_count_if
 
     !> \brief Provide pointer view to adjacency list for node `id`.
@@ -145,12 +142,11 @@ module mo_dag
     subroutine dag_base_view_if(this, id, view)
       import :: dag_base, i8
       class(dag_base), intent(in), target :: this
-      integer(i8), intent(in) :: id
-      integer(i8), pointer :: view(:)
+      integer(i8), intent(in) :: id !< Internal one-based node index.
+      integer(i8), pointer :: view(:) !< Borrowed adjacency list for the requested node.
     end subroutine dag_base_view_if
   end interface
 
-  !> \class node
   !> \brief A node of a directed acyclic graph (DAG)
   type :: node
     !> The upstream nodes that this node depends on (directed sources of the graph).
@@ -168,7 +164,6 @@ module mo_dag
     procedure, private :: add_target => node_add_target
   end type node
 
-  !> \class dag
   !> \brief A directed acyclic graph (DAG).
   !> \details A collection of nodes that are connected (have a dependency) to other nodes.
   !!
@@ -193,7 +188,6 @@ module mo_dag
     procedure, private :: rebuild_tag_map   => dag_rebuild_tag_map
   end type dag
 
-  !> \class branching
   !> \brief DAG specialization optimized for river-like branching structures.
   !! \details Stores a single downstream connection per node and compressed
   !! upstream adjacency using CSR-like arrays.
@@ -209,6 +203,7 @@ module mo_dag
     procedure :: n_roots         => branching_n_roots
     procedure :: n_leaves        => branching_n_leaves
     procedure :: roots           => branching_roots
+    !> \brief Get the indices of nodes with no upstream neighbours.
     procedure :: leaves          => branching_leaves
     procedure :: n_sources       => branching_n_sources
     procedure :: n_targets       => branching_n_targets
@@ -496,7 +491,7 @@ contains
   end subroutine dag_base_destroy
 
   !> \brief Generate the adjacency matrix for the DAG.
-  !> \details This is an \(n \times n \) logical matrix with elements \(A_{ij}\)
+  !> \details This is an \f$n \times n\f$ logical matrix with elements \f$A_{ij}\f$
   !! such that \(A_{ij}\) is true when node \(i\) depends on node \(j\).
   subroutine dag_base_adjacency_matrix(this, mat)
     class(dag_base), intent(in), target :: this
@@ -1130,7 +1125,7 @@ contains
   subroutine dag_set_sources(this,id,sources)
     class(dag),intent(inout)            :: this
     integer(i8),intent(in)              :: id !< node id
-    integer(i8),dimension(:),intent(in) :: sources
+    integer(i8),dimension(:),intent(in) :: sources !< IDs of nodes that feed the given node.
     integer(i8) :: i
     call this%nodes(id)%set_sources(sources)
     do i = 1_i8, this%nodes(id)%n_sources()
@@ -1337,9 +1332,11 @@ contains
     !$omp end parallel do
   end subroutine branching_roots
 
+  !> \brief Collect the nodes with no upstream neighbours.
+  !! With OpenMP, the order of the returned indices can vary.
   subroutine branching_leaves(this, leaves)
     class(branching), intent(in), target :: this
-    integer(i8), allocatable, intent(out) :: leaves(:)
+    integer(i8), allocatable, intent(out) :: leaves(:) !< Newly allocated array of internal node indices.
     integer(i8) :: i, count, idx
     allocate(leaves(this%n_leaves()))
     count = 0_i8

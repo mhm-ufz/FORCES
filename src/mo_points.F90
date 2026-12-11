@@ -1,11 +1,16 @@
 !> \file    mo_points.F90
-!> \copydoc mo_points
+!> \copybrief mo_points
 
 !> \brief   Unstructured point-set handling.
 !> \details Provides \ref points_t for data locations that are not arranged on
 !!          a structured grid. A point set stores only coordinates; mesh
 !!          topology and point identifiers are intentionally not part of this
 !!          representation.
+!!
+!! \par Public re-exports
+!! Import the coordinate-system selectors \ref mo_grid_constants::cartesian "cartesian"
+!! and \ref mo_grid_constants::spherical "spherical" directly from `mo_points`.
+!!
 !! \par Examples
 !! - \ref 01_points_io.f90 : \copybrief 01_points_io.f90
 !! - \ref 02_points_nearest.f90 : \copybrief 02_points_nearest.f90
@@ -38,7 +43,6 @@ module mo_points
   public :: cartesian
   public :: spherical
 
-  !> \class points_t
   !> \brief Unstructured set of point coordinates.
   !> \details Coordinates are stored as x/y for cartesian systems and lon/lat for
   !!          spherical systems, selected by \ref coordsys.
@@ -51,29 +55,42 @@ module mo_points
     real(dp), allocatable :: x(:)       !< Cartesian x or spherical longitude.
     real(dp), allocatable :: y(:)       !< Cartesian y or spherical latitude.
   contains
+    !> \name Initialization and point I/O
+    !! @{
+
     procedure, public :: init => points_init
     procedure, public :: destroy => points_destroy
 #ifdef FORCES_WITH_NETCDF
     procedure, private :: from_nc_file => points_from_nc_file
     procedure, private :: from_nc_dataset => points_from_nc_dataset
+    !> \brief Read point coordinates from a NetCDF file or open dataset.
     generic, public :: from_netcdf => from_nc_file, from_nc_dataset
     procedure, private :: to_nc_file => points_to_nc_file
     procedure, private :: to_nc_dataset => points_to_nc_dataset
+    !> \brief Write point coordinates to a NetCDF file or open dataset.
     generic, public :: to_netcdf => to_nc_file, to_nc_dataset
 #endif
+    !> @}
+
+    !> \name Point geometry and spatial queries
+    !! @{
+
     procedure, public :: coords => points_coords
     procedure, public :: build_spatial_index => points_build_spatial_index
     procedure, private :: closest_point_id_scalar => points_closest_point_id_scalar
     procedure, private :: closest_point_id_batch => points_closest_point_id_batch
+    !> \brief Find the nearest point for one coordinate pair or a batch of pairs.
     generic, public :: closest_point_id => closest_point_id_scalar, closest_point_id_batch
     procedure, public :: polygon_mask => points_polygon_mask
     procedure, public :: is_matching => points_is_matching
     procedure, public :: copy_to => points_copy_to
+    !> @}
   end type points_t
 
 contains
 
   !> \brief Release coordinates and reset the point set.
+  !! \private
   subroutine points_destroy(this)
     class(points_t), intent(inout) :: this
 

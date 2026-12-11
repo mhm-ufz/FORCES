@@ -1,8 +1,9 @@
 !> \file    01_grids/02_nc_output.f90
 !> \copydoc netcdf_output
+!> \sa \ref 01_grids/02_nc_output.f90 "Full example with source code"
 
 !> \example 01_grids/02_nc_output.f90
-!> \copydoc netcdf_output
+!> \details \copydoc netcdf_output
 
 !> \brief   Output example.
 !> \details This program demonstrates writing a NetCDF file with a time dimension.

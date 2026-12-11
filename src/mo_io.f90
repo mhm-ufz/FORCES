@@ -1,5 +1,5 @@
 !> \file    mo_io.f90
-!> \copydoc mo_io
+!> \copybrief mo_io
 
 !> \brief   File reading routines.
 !> \details This module provides routines to load a file into an array.

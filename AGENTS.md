@@ -1,4 +1,4 @@
-# FORCES repository instructions {#repository_instructions}
+# FORCES repository instructions <!--! {#repository_instructions} -->
 
 These rules apply throughout the repository to new or touched code. Read the
 [developer guide](doc/development-guide.md) for module relationships and extension
@@ -97,9 +97,9 @@ The [README](README.md) provides the quick start.
 
 ## Documentation and examples
 
-- Follow nearby file/module headers: exact filename and case, `\copydoc` target,
-  factual authorship, dates, copyright, and license. Preserve donor attribution;
-  do not invent authors or dates.
+- Use exact filenames and case in module file headers. Give the file page a
+  `\copybrief` from the module. Preserve factual authorship, dates, copyright,
+  license notices, and donor attribution in the module documentation.
 - Every production module declares one primary `\ingroup` immediately before
   its module declaration. Define topics and directory descriptions centrally in
   `doc/directories.dox`, using these exact IDs:
@@ -115,14 +115,24 @@ The [README](README.md) provides the quick start.
 
 - Group C helper files and headers with their related functionality. Document C
   arguments, results, buffer ownership, truncation, and platform differences.
-- Document types with `!> \class type_name`, procedures with `\brief`, and
-  non-obvious assumptions with short block comments.
+- Put a `!> \brief` immediately before a derived type or procedure. Use
+  `\name` member groups when they help readers navigate a long type declaration.
+  Document dummies on their declarations with `!<`, including in abstract
+  interfaces. Document a generic interface's shared behavior at the generic
+  declaration and describe individual arguments in its specific procedures.
+  If Doxygen exposes a private first routine after `contains`, use `\private`
+  on its documentation and check any public type-bound alias.
+- List explicit public re-exports in the exporting module's
+  `\par Public re-exports` section. Link each name with `\ref` to its original
+  qualified declaration, label it with the name callers can import, and state
+  any feature requirements. Update the list when the public exports change.
 - Examples need matching `\file` and `\example` paths relative to `examples/`,
   each with `\copydoc` pointing to the program's documented name. Document input
   files, outputs, and optional dependencies; run fixture-based examples from the
   repository root.
-- Keep the Examples index automatic. Customize its introduction in
-  `doc/doxygen-layout.xml`; do not replace it with a manually maintained catalogue.
+- Keep the Program index automatic. The Examples navigation entry links to the
+  grouped overview in `examples/README.md`, which reuses the example lists in
+  `doc/directories.dox`.
 - Keep documentation generation rooted at the repository top. Use the pinned
   Doxygen environment and HTML/PDF commands in the
   [documentation guide](doc/documentation-guide.md). Preserve figures,

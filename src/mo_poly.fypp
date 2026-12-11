@@ -1,5 +1,5 @@
 !> \file    mo_poly.f90
-!> \copydoc mo_poly
+!> \copybrief mo_poly
 
 #:include "common.fypp"
 
@@ -32,7 +32,7 @@ module mo_poly
 #:for proc in PROCEDURES
   public :: ${proc}$
 
-  !> \copydoc mo_poly::${proc}$_${KINDS_TYPES[0][0]}$
+  !> \copydoc mo_poly::${proc}$::${proc}$_${KINDS_TYPES[0][0]}$
   interface ${proc}$
   #:for kind, type in KINDS_TYPES
     module procedure ${proc}$_${kind}$

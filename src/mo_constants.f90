@@ -1,5 +1,5 @@
 !> \file mo_constants.f90
-!> \copydoc mo_constants
+!> \copybrief mo_constants
 
 !> \brief Provides computational, mathematical, physical, and file constants
 !> \details Provides computational constants like epsilon, mathematical constants such as Pi,

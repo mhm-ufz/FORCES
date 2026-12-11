@@ -1,8 +1,9 @@
 !> \file    02_dag/02_branching.f90
 !> \copydoc dag_branching
+!> \sa \ref 02_dag/02_branching.f90 "Full example with source code"
 
 !> \example 02_dag/02_branching.f90
-!> \copydoc dag_branching
+!> \details \copydoc dag_branching
 
 !> \brief   Example for using the branching DAG representation.
 !> \details Demonstrates how to initialize a branching DAG with a downstream

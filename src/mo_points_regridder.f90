@@ -1,5 +1,5 @@
 !> \file    mo_points_regridder.f90
-!> \copydoc mo_points_regridder
+!> \copybrief mo_points_regridder
 
 !> \brief   Nearest-neighbor mapping for point sets.
 !> \details Provides nearest-neighbor mappings between structured grids and
@@ -28,7 +28,6 @@ module mo_points_regridder
   public :: nearest_points_to_grid_t
   public :: nearest_points_to_points_t
 
-  !> \class nearest_grid_to_points_t
   !> \brief Nearest-neighbor mapper from grid cells to target points.
   !! \par Examples
   !! - \ref 02_points_nearest.f90 : \copybrief 02_points_nearest.f90
@@ -42,10 +41,10 @@ module mo_points_regridder
     procedure, public :: destroy => grid_to_points_destroy
     procedure, private :: grid_to_points_exe_dp
     procedure, private :: grid_to_points_exe_i4
+    !> \brief Map packed source grid values to target points using the nearest cell for each point.
     generic, public :: execute => grid_to_points_exe_dp, grid_to_points_exe_i4
   end type nearest_grid_to_points_t
 
-  !> \class nearest_points_to_grid_t
   !> \brief Nearest-neighbor mapper from source points to grid cells.
   !! \par Examples
   !! - \ref 02_points_nearest.f90 : \copybrief 02_points_nearest.f90
@@ -59,10 +58,10 @@ module mo_points_regridder
     procedure, public :: destroy => points_to_grid_destroy
     procedure, private :: points_to_grid_exe_dp
     procedure, private :: points_to_grid_exe_i4
+    !> \brief Fill packed target grid cells with values from the nearest source points.
     generic, public :: execute => points_to_grid_exe_dp, points_to_grid_exe_i4
   end type nearest_points_to_grid_t
 
-  !> \class nearest_points_to_points_t
   !> \brief Nearest-neighbor mapper between two point sets.
   !! \par Examples
   !! - \ref 02_points_nearest.f90 : \copybrief 02_points_nearest.f90
@@ -75,12 +74,14 @@ module mo_points_regridder
     procedure, public :: destroy => points_to_points_destroy
     procedure, private :: points_to_points_exe_dp
     procedure, private :: points_to_points_exe_i4
+    !> \brief Map source point values to the nearest point for each target point.
     generic, public :: execute => points_to_points_exe_dp, points_to_points_exe_i4
   end type nearest_points_to_points_t
 
 contains
 
   !> \brief Release the mapping without destroying its source or target.
+  !! \private
   subroutine grid_to_points_destroy(this)
     class(nearest_grid_to_points_t), intent(inout) :: this
 

@@ -1,8 +1,9 @@
 !> \file    03_log/01_logging_cli.F90
 !> \copydoc logging_cli
+!> \sa \ref 03_log/01_logging_cli.F90 "Full example with source code"
 
 !> \example 03_log/01_logging_cli.F90
-!> \copydoc logging_cli
+!> \details \copydoc logging_cli
 
 !> \brief   Demonstrates configuring and using the logging framework via `mo_cli`.
 !> \details The program exposes all logger command-line options, optionally redirects

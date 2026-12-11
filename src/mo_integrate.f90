@@ -1,5 +1,5 @@
 !> \file mo_integrate.f90
-!> \copydoc mo_integrate
+!> \copybrief mo_integrate
 
 !> \brief Provides integration routines
 !> \details This module provides routine for numerical integration such a Newton-Cotes formulas, etc.

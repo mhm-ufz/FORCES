@@ -1,5 +1,5 @@
 !> \file mo_timer.f90
-!> \copydoc mo_timer
+!> \copybrief mo_timer
 
 !> \brief Timing routines
 !> \details This module uses F90 cpu time routines to allowing setting of
@@ -110,7 +110,7 @@ contains
   !!        call timer_check(3)
   !!        \endcode
 
-  !>        \param[in] "integer(i4) :: timer"        timer number
+  !>        \param[in] timer        timer number
 
   !>        \author Matthias Cuntz
   !>        \date Aug 2012
@@ -147,7 +147,7 @@ contains
   !!        call timer_clear()
   !!        \endcode
 
-  !>        \param[in] "integer(i4), optional :: timer"        timer number if given.\n
+  !>        \param[in] timer        timer number if given.\n
   !!                                                           If missing, all timers will be reset.
 
   !>        \author Matthias Cuntz
@@ -182,7 +182,7 @@ contains
   !!        call timer_get(3)
   !!        \endcode
 
-  !>        \param[in] "integer(i4) :: timer"        timer number
+  !>        \param[in] timer        timer number
 
   !>        \author Matthias Cuntz
   !>        \date Aug 2012
@@ -218,7 +218,7 @@ contains
   !!        call timer_print(3)
   !!        \endcode
 
-  !>        \param[in] "integer(i4) :: timer"        timer number
+  !>        \param[in] timer        timer number
 
   !>        \author Matthias Cuntz
   !>        \date Aug 2012
@@ -260,7 +260,7 @@ contains
   !!        call timer_start(3)
   !!        \endcode
 
-  !>        \param[in] "integer(i4) :: timer"        timer number
+  !>        \param[in] timer        timer number
 
   !>        \author Matthias Cuntz
   !>        \date Aug 2012
@@ -294,7 +294,7 @@ contains
   !!        call timer_stop(3)
   !!        \endcode
 
-  !>        \param[in] "integer(i4) :: timer"        timer number
+  !>        \param[in] timer        timer number
 
   !>        \author Matthias Cuntz
   !>        \date Aug 2012

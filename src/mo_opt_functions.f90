@@ -1,5 +1,5 @@
 !> \file mo_opt_functions.f90
-!> \copydoc mo_opt_functions
+!> \copybrief mo_opt_functions
 
 !> \brief Added for testing purposes of test_mo_sce, test_mo_dds, test_mo_mcmc
 !> \author Matthias Cuntz
@@ -154,11 +154,12 @@ CONTAINS
   !    Input, real(dp) X, the argument of the objective function.
   !
 
+  !> \brief Evaluate the shifted one-dimensional quadratic benchmark.
   function quadratic( x )
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point as a one-element array.
     real(dp)                           :: quadratic
 
     if (size(x,1) .gt. 1_i4) &
@@ -199,11 +200,12 @@ CONTAINS
   !    Input, real(dp) X, the argument of the objective function.
   !
 
+  !> \brief Evaluate the one-dimensional quadratic plus exponential benchmark.
   function quadratic_exponential( x )
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point as a one-element array.
     real(dp)                           :: quadratic_exponential
 
     if (size(x,1) .gt. 1_i4) &
@@ -244,11 +246,12 @@ CONTAINS
   !    Input, real(dp) X, the argument of the objective function.
   !
 
+  !> \brief Evaluate the one-dimensional quartic benchmark.
   function quartic( x )
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point as a one-element array.
     real(dp)                           :: quartic
 
     if (size(x,1) .gt. 1_i4) &
@@ -301,11 +304,12 @@ CONTAINS
   !    Input, real(dp) X, the argument of the objective function.
   !
 
+  !> \brief Evaluate the steep-valley benchmark with exponential and reciprocal terms.
   function steep_valley( x )
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point as a one-element array with a nonzero coordinate.
     real(dp)                           :: steep_valley
 
     if (size(x,1) .gt. 1_i4) &
@@ -351,11 +355,12 @@ CONTAINS
   !    Input, real(dp) X, the argument of the objective function.
   !
 
+  !> \brief Evaluate the second steep-valley benchmark with an inverse-square term.
   function steep_valley2( x )
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point as a one-element array with a nonzero coordinate.
     real(dp)                           :: steep_valley2
 
     if (size(x,1) .gt. 1_i4) &
@@ -397,11 +402,12 @@ CONTAINS
   !    Input, real(dp) X, the argument of the objective function.
   !
 
+  !> \brief Evaluate the Dying Snake benchmark with its Gaussian envelope.
   function dying_snake(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point as a one-element array.
     real(dp)                           :: dying_snake
 
     if (size(x,1) .gt. 1_i4) &
@@ -453,6 +459,7 @@ CONTAINS
   !    Input, real(dp) X, the argument of the objective function.
   !
 
+  !> \brief Evaluate the Thin Pole benchmark with a logarithmic well near pi.
   function thin_pole(x)
 
     use mo_constants, only: pi_dp
@@ -460,7 +467,7 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point as a one-element array.
     real(dp)                           :: thin_pole
 
     if (size(x,1) .gt. 1_i4) &
@@ -505,11 +512,12 @@ CONTAINS
   !    Input, real(dp) X, the argument of the objective function.
   !
 
+  !> \brief Evaluate the oscillatory parabola benchmark.
   function oscillatory_parabola(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point as a one-element array.
     real(dp)                           :: oscillatory_parabola
 
     if (size(x,1) .gt. 1_i4) &
@@ -572,11 +580,12 @@ CONTAINS
   !    Input, real(dp) X, the argument of the objective function.
   !
 
+  !> \brief Evaluate the one-dimensional combination of cosines.
   function cosine_combo(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point as a one-element array.
     real(dp)                           :: cosine_combo
 
     if (size(x,1) .gt. 1_i4) &
@@ -617,11 +626,12 @@ CONTAINS
   !    Input, real(dp) X, the argument of the objective function.
   !
 
+  !> \brief Evaluate the one-dimensional absolute-value benchmark.
   function abs1(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point as a one-element array.
     real(dp)                           :: abs1
 
     if (size(x,1) .gt. 1_i4) &
@@ -785,6 +795,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Fletcher–Powell helical-valley benchmark.
   function fletcher_powell_helical_valley(x)
 
     use mo_constants, only: pi_dp
@@ -795,7 +806,7 @@ CONTAINS
 
     real(dp) :: fletcher_powell_helical_valley
     real(dp) :: th
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 3 coordinates.
 
     if ( 0.0_dp < x(1) ) then
        th = 0.5_dp * atan ( x(2) / x(1) ) / pi_dp
@@ -840,6 +851,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the six-parameter Biggs EXP6 least-squares benchmark.
   function biggs_exp6(x)
 
     implicit none
@@ -850,7 +862,7 @@ CONTAINS
     real(dp) :: biggs_exp6
     real(dp) :: fi
     integer(i4) ::i
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 6 coordinates.
 
     biggs_exp6 = 0.0_dp
 
@@ -895,13 +907,14 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Gaussian least-squares fitting benchmark.
   function gaussian(x)
 
     implicit none
 
     !    integer(i4) :: n
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 3 coordinates.
     real(dp)                           :: gaussian
 
     integer(i4) :: i
@@ -962,6 +975,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate Powell's badly scaled benchmark.
   function powell_badly_scaled(x)
 
     implicit none
@@ -971,7 +985,7 @@ CONTAINS
     real(dp) :: powell_badly_scaled
     real(dp) :: f1
     real(dp) :: f2
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     f1 = 10000.0_dp * x(1) * x(2) - 1.0_dp
     f2 = exp ( - x(1) ) + exp ( - x(2) ) - 1.0001_dp
@@ -1008,6 +1022,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate Box's three-dimensional exponential fitting benchmark.
   function box_3dimensional(x)
 
     implicit none
@@ -1018,7 +1033,7 @@ CONTAINS
     real(dp) :: box_3dimensional
     real(dp) :: fi
     integer(i4) ::i
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 3 coordinates.
 
     box_3dimensional = 0.0_dp
 
@@ -1066,6 +1081,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the variably dimensioned least-squares benchmark.
   function variably_dimensioned(x)
 
     implicit none
@@ -1076,7 +1092,7 @@ CONTAINS
     real(dp) :: f1
     real(dp) :: f2
     integer(i4) ::i
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
 
     n = size(x)
     f1 = 0.0_dp
@@ -1134,6 +1150,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate Watson's least-squares benchmark.
   function watson(x)
 
     implicit none
@@ -1146,7 +1163,7 @@ CONTAINS
     integer(i4) ::j
     real(dp) :: s1
     real(dp) :: s2
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with at least two coordinates.
 
     n = size(x)
     watson = 0.0_dp
@@ -1221,11 +1238,12 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the first penalty benchmark.
   function penalty1(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
     real(dp)                           :: penalty1
 
     integer(i4)         :: n
@@ -1297,6 +1315,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the second penalty benchmark.
   function penalty2(x)
 
     implicit none
@@ -1313,7 +1332,7 @@ CONTAINS
     real(dp) :: t1
     real(dp) :: t2
     real(dp) :: t3
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
 
     n = size(x)
     t1 = -1.0_dp
@@ -1360,6 +1379,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate Brown's badly scaled benchmark.
   function brown_badly_scaled(x)
 
     implicit none
@@ -1367,7 +1387,7 @@ CONTAINS
     !    integer(i4) :: n
 
     real(dp) :: brown_badly_scaled
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     brown_badly_scaled = ( x(1) - 1000000.0_dp )**2 &
          + ( x(2) - 0.000002_dp )**2 &
@@ -1400,6 +1420,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Brown–Dennis least-squares benchmark.
   function brown_dennis(x)
 
     implicit none
@@ -1411,7 +1432,7 @@ CONTAINS
     real(dp) :: f1
     real(dp) :: f2
     integer(i4) ::i
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 4 coordinates.
 
     brown_dennis = 0.0_dp
 
@@ -1452,6 +1473,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Gulf research and development fitting benchmark.
   function gulf_rd(x)
 
     implicit none
@@ -1463,7 +1485,7 @@ CONTAINS
     integer(i4) ::i
     real(dp) :: r
     real(dp) :: t
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 3 coordinates.
     character(len=32000) :: diagnostic_text ! Local reusable diagnostic formatting buffer
     real(dp) :: sqrtHuge
 
@@ -1541,6 +1563,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the trigonometric least-squares benchmark.
   function trigonometric(x)
 
     implicit none
@@ -1551,7 +1574,7 @@ CONTAINS
     integer(i4) ::j
     real(dp) :: s1
     real(dp) :: t
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
 
     n = size(x)
     s1 = sum ( cos ( x(1:n) ) )
@@ -1596,6 +1619,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the extended Rosenbrock parabolic-valley benchmark.
   function ext_rosenbrock_parabolic_valley(x)
 
     implicit none
@@ -1604,7 +1628,7 @@ CONTAINS
 
     real(dp) :: ext_rosenbrock_parabolic_valley
     integer(i4) ::j
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point to evaluate, with coordinates grouped in consecutive pairs.
 
     n = size(x)
     ext_rosenbrock_parabolic_valley = 0.0_dp
@@ -1657,6 +1681,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the extended Powell singular quartic benchmark.
   function ext_powell_singular_quartic(x)
 
     implicit none
@@ -1669,7 +1694,7 @@ CONTAINS
     real(dp) :: f3
     real(dp) :: f4
     integer(i4) ::j
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point to evaluate. The last group of four coordinates may be incomplete.
     real(dp) :: xjp1
     real(dp) :: xjp2
     real(dp) :: xjp3
@@ -1777,6 +1802,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate Beale's least-squares benchmark.
   function beale(x)
 
     implicit none
@@ -1787,7 +1813,7 @@ CONTAINS
     real(dp) :: f1
     real(dp) :: f2
     real(dp) :: f3
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     f1 = 1.5_dp   - x(1) * ( 1.0_dp - x(2)    )
     f2 = 2.25_dp  - x(1) * ( 1.0_dp - x(2) * x(2) )
@@ -1828,6 +1854,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Wood benchmark.
   function wood(x)
 
     implicit none
@@ -1841,7 +1868,7 @@ CONTAINS
     real(dp) :: f4
     real(dp) :: f5
     real(dp) :: f6
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 4 coordinates.
 
     f1 = x(2) - x(1) * x(1)
     f2 = 1.0_dp - x(1)
@@ -1896,6 +1923,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Chebyquad quadrature benchmark.
   function chebyquad(x)
 
     implicit none
@@ -1903,7 +1931,7 @@ CONTAINS
     integer(i4) :: n
 
     real(dp) :: chebyquad
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
 
     real(dp), dimension(size(x)) :: fvec
     integer(i4) :: i
@@ -1986,6 +2014,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate Leon's cubic-valley benchmark.
   function leon_cubic_valley(x)
 
     implicit none
@@ -1995,7 +2024,7 @@ CONTAINS
     real(dp) :: leon_cubic_valley
     real(dp) :: f1
     real(dp) :: f2
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     f1 = x(2) - x(1) * x(1) * x(1)
     f2 = 1.0_dp - x(1)
@@ -2043,6 +2072,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Gregory–Karney tridiagonal matrix benchmark.
   function gregory_karney_tridia_matrix(x)
 
     implicit none
@@ -2051,7 +2081,7 @@ CONTAINS
 
     real(dp) :: gregory_karney_tridia_matrix
     integer(i4) ::i
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
 
     n = size(x)
     gregory_karney_tridia_matrix = x(1) * x(1) + 2.0_dp * sum ( x(2:n)**2 )
@@ -2105,6 +2135,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Hilbert matrix quadratic benchmark.
   function hilbert(x)
 
     implicit none
@@ -2114,7 +2145,7 @@ CONTAINS
     real(dp) :: hilbert
     integer(i4) ::i
     integer(i4) ::j
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
 
     n = size(x)
     hilbert = 0.0_dp
@@ -2159,6 +2190,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate De Jong's F1 sum-of-squares benchmark.
   function de_jong_f1(x)
 
     implicit none
@@ -2166,7 +2198,7 @@ CONTAINS
     integer(i4) :: n
 
     real(dp) :: de_jong_f1
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point to evaluate. The standard benchmark uses 3 coordinates.
 
     n = size(x)
     de_jong_f1 = sum ( x(1:n)**2 )
@@ -2205,6 +2237,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate De Jong's F2 Rosenbrock benchmark.
   function de_jong_f2(x)
 
     implicit none
@@ -2212,7 +2245,7 @@ CONTAINS
     !    integer(i4) :: n
 
     real(dp) :: de_jong_f2
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     de_jong_f2 = 100.0_dp * ( x(1) * x(1) - x(2) )**2 + ( 1.0_dp - x(1) )**2
 
@@ -2252,6 +2285,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate De Jong's discontinuous F3 step benchmark.
   function de_jong_f3(x)
 
     implicit none
@@ -2259,7 +2293,7 @@ CONTAINS
     integer(i4) :: n
 
     real(dp) :: de_jong_f3
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point to evaluate. The standard benchmark uses 5 coordinates.
 
     n = size(x)
     ! Original: conversion to int only possible up to i8, else "Floating invalid operation - aborting"
@@ -2319,6 +2353,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate De Jong's F4 quartic benchmark with Gaussian noise.
   function de_jong_f4(x)
 
     implicit none
@@ -2329,7 +2364,7 @@ CONTAINS
     real(dp) :: gauss
     integer(i4) ::i
     real(dp) :: p
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point to evaluate. The standard benchmark uses 30 coordinates.
 
     real(dp), save :: p_save = 1.0_dp
 
@@ -2378,6 +2413,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate De Jong's F5 foxholes benchmark.
   function de_jong_f5(x)
 
     implicit none
@@ -2394,7 +2430,7 @@ CONTAINS
     integer(i4) ::j2
     integer(i4), parameter :: jroot = 5
     integer(i4), parameter :: k = 500
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     fi = real(k,dp)
 
@@ -2454,6 +2490,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate Schaffer's F6 radial benchmark.
   function schaffer_f6(x)
 
     implicit none
@@ -2464,7 +2501,7 @@ CONTAINS
     real(dp) :: b
     real(dp) :: schaffer_f6
     real(dp) :: r
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     r = sqrt ( x(1)**2 + x(2)**2 )
 
@@ -2512,6 +2549,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate Schaffer's F7 radial benchmark.
   function schaffer_f7(x)
 
     implicit none
@@ -2520,7 +2558,7 @@ CONTAINS
 
     real(dp) :: schaffer_f7
     real(dp) :: r
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     r = sqrt ( x(1)**2 + x(2)**2 )
 
@@ -2567,6 +2605,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Goldstein–Price polynomial benchmark.
   function goldstein_price_polynomial(x)
 
     implicit none
@@ -2578,7 +2617,7 @@ CONTAINS
     real(dp) :: c
     real(dp) :: d
     real(dp) :: goldstein_price_polynomial
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     a = x(1) + x(2) + 1.0_dp
 
@@ -2630,6 +2669,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Branin RCOS benchmark.
   function branin_rcos(x)
 
     use mo_constants, only: pi_dp
@@ -2645,7 +2685,7 @@ CONTAINS
     real(dp), parameter :: e = 10.0_dp
     real(dp) :: branin_rcos
     real(dp) :: ff
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     b = 5.1_dp / ( 4.0_dp * pi_dp**2 )
     c = 5.0_dp / pi_dp
@@ -2694,6 +2734,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Shekel benchmark with five wells.
   function shekel_sqrn5(x)
 
     implicit none
@@ -2711,7 +2752,7 @@ CONTAINS
          (/ 0.1_dp, 0.2_dp, 0.2_dp, 0.4_dp, 0.6_dp /)
     real(dp) :: shekel_sqrn5
     integer(i4) ::j
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 4 coordinates.
 
     n = size(x)
     shekel_sqrn5 = 0.0_dp
@@ -2755,6 +2796,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Shekel benchmark with seven wells.
   function shekel_sqrn7(x)
 
     implicit none
@@ -2774,7 +2816,7 @@ CONTAINS
          (/ 0.1_dp, 0.2_dp, 0.2_dp, 0.4_dp, 0.6_dp, 0.6_dp, 0.3_dp /)
     real(dp) :: shekel_sqrn7
     integer(i4) ::j
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 4 coordinates.
 
     n = size(x)
     shekel_sqrn7 = 0.0_dp
@@ -2818,6 +2860,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Shekel benchmark with ten wells.
   function shekel_sqrn10(x)
 
     implicit none
@@ -2842,7 +2885,7 @@ CONTAINS
          0.6_dp, 0.3_dp, 0.7_dp, 0.5_dp, 0.5_dp /)
     real(dp) :: shekel_sqrn10
     integer(i4) ::j
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 4 coordinates.
 
     n = size(x)
     shekel_sqrn10 = 0.0_dp
@@ -2887,6 +2930,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the six-hump camel-back polynomial benchmark.
   function six_hump_camel_back_polynomial(x)
 
     implicit none
@@ -2894,7 +2938,7 @@ CONTAINS
     !    integer(i4) :: n
 
     real(dp) :: six_hump_camel_back_polynomial
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     six_hump_camel_back_polynomial = ( 4.0_dp - 2.1_dp * x(1)**2 + x(1)**4 / 3.0_dp ) * x(1)**2 &
          + x(1) * x(2) + 4.0_dp * ( x(2)**2 - 1.0_dp ) * x(2)**2
@@ -2945,6 +2989,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Shubert cosine-product benchmark.
   function shubert(x)
 
     implicit none
@@ -2956,7 +3001,7 @@ CONTAINS
     integer(i4) ::i
     integer(i4) ::k
     real(dp) :: k_r8
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point to evaluate. The standard benchmark uses 2 coordinates.
 
     n = size(x)
     shubert = 1.0_dp
@@ -3006,6 +3051,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Stuckman benchmark.
   function stuckman(x)
 
     use mo_utils, only: eq, le
@@ -3024,7 +3070,7 @@ CONTAINS
     real(dp) :: r12
     real(dp) :: r21
     real(dp) :: r22
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     real(dp), save :: b_save = 0.0_dp
     real(dp), save :: m1_save = 0.0_dp
@@ -3094,6 +3140,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Easom benchmark with its narrow well.
   function easom(x)
 
     use mo_constants, only: pi_dp
@@ -3104,7 +3151,7 @@ CONTAINS
 
     real(dp) :: arg
     real(dp) :: easom
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     arg = - ( x(1) - pi_dp )**2 - ( x(2) - pi_dp )**2
     easom = - cos ( x(1) ) * cos ( x(2) ) * exp ( arg )
@@ -3144,6 +3191,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the first Bohachevsky benchmark.
   function bohachevsky1(x)
 
     use mo_constants, only: pi_dp
@@ -3153,7 +3201,7 @@ CONTAINS
     !    integer(i4) :: n
 
     real(dp) :: bohachevsky1
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     bohachevsky1 =           x(1) * x(1) - 0.3_dp * cos ( 3.0_dp * pi_dp * x(1) ) &
          + 2.0_dp * x(2) * x(2) - 0.4_dp * cos ( 4.0_dp * pi_dp * x(2) ) &
@@ -3193,6 +3241,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the second Bohachevsky benchmark.
   function bohachevsky2(x)
 
     use mo_constants, only: pi_dp
@@ -3202,7 +3251,7 @@ CONTAINS
     !    integer(i4) :: n
 
     real(dp) :: bohachevsky2
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     bohachevsky2 = x(1) * x(1) + 2.0_dp * x(2) * x(2) &
          - 0.3_dp * cos ( 3.0_dp * pi_dp * x(1) ) &
@@ -3252,6 +3301,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the third Bohachevsky benchmark.
   function bohachevsky3(x)
 
     use mo_constants, only: pi_dp
@@ -3261,7 +3311,7 @@ CONTAINS
     !    integer(i4) :: n
 
     real(dp) :: bohachevsky3
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     bohachevsky3 = x(1)**2 + 2.0_dp * x(2)**2 &
          - 0.3_dp * cos ( 3.0_dp * pi_dp * x(1)  &
@@ -3301,6 +3351,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the four-variable Colville polynomial.
   function colville_polynomial(x)
 
     implicit none
@@ -3308,7 +3359,7 @@ CONTAINS
     !    integer(i4) :: n
 
     real(dp) :: colville_polynomial
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 4 coordinates.
 
     colville_polynomial = 100.0_dp * ( x(2) - x(1)**2 )**2 &
          + ( 1.0_dp - x(1) )**2 &
@@ -3350,6 +3401,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the three-variable Powell benchmark.
   function powell3d(x)
 
     use mo_constants, only: pi_dp
@@ -3362,7 +3414,7 @@ CONTAINS
     real(dp) :: arg
     real(dp) :: powell3d
     real(dp) :: term
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 3 coordinates.
 
     if ( eq(x(2),0.0_dp) ) then
        term = 0.0_dp
@@ -3427,6 +3479,7 @@ CONTAINS
   !    Input, real(dp) :: X(N), the argument of the objective function.
   !
 
+  !> \brief Evaluate the Himmelblau least-squares benchmark.
   function himmelblau(x)
 
     implicit none
@@ -3434,7 +3487,7 @@ CONTAINS
     !    integer(i4) :: n
 
     real(dp) :: himmelblau
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
 
     himmelblau = ( x(1)**2 + x(2) - 11.0_dp )**2 &
          + ( x(1) + x(2)**2 - 7.0_dp )**2
@@ -3457,13 +3510,15 @@ CONTAINS
   !     x_values -      an array of decision variable values (size nopt)
   !     fvalue   -      the value of the objective function with x_values as input
 
+  !> \brief Evaluate the Griewank sum-and-product benchmark.
+  !! The quadratic term is divided by 200 for two coordinates and by 4000 otherwise.
   function griewank(x_values)
 
     use mo_kind, only: i4, dp
 
     implicit none
 
-    real(dp), dimension(:), intent(in)  :: x_values
+    real(dp), dimension(:), intent(in)  :: x_values !< Point to evaluate.
     real(dp) :: griewank
 
     integer(i4) :: nopt
@@ -3516,11 +3571,12 @@ CONTAINS
   !    Input, real(dp) X(2), the argument.
   !
 
+  !> \brief Evaluate the Rosenbrock benchmark across adjacent coordinates.
   function rosenbrock(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with at least two coordinates.
     real(dp) :: rosenbrock
 
     real(dp) :: fx
@@ -3551,11 +3607,12 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the sphere benchmark as a sum of squares.
   function sphere_model(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
     real(dp) :: sphere_model
 
     integer(i4) :: n
@@ -3585,13 +3642,14 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the multimodal Rastrigin benchmark.
   function rastrigin(x)
 
     use mo_constants, only: pi_dp
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
     real(dp) :: rastrigin
 
     integer(i4) :: n
@@ -3633,11 +3691,12 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the Schwefel sine benchmark.
   function schwefel(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
     real(dp) :: schwefel
 
     integer(i4) :: n
@@ -3662,13 +3721,14 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the Ackley exponential and cosine benchmark.
   function ackley(x)
 
     use mo_constants, only: pi_dp
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
     real(dp) :: ackley
 
     integer(i4) :: n
@@ -3728,13 +3788,14 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the Michalewicz sine-power benchmark.
   function michalewicz(x)
 
     use mo_constants, only: pi_dp
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
     real(dp)                           :: michalewicz
 
     integer(i4) :: n
@@ -3782,11 +3843,12 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the Booth least-squares benchmark.
   function booth(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
     real(dp) :: booth
 
     booth = (x(1)+2.0_dp*x(2)-7.0_dp)**2 + (2.0_dp*x(1)+x(2)-5.0_dp)**2
@@ -3819,11 +3881,12 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the shifted six-hump camel-back benchmark.
   function hump(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
     real(dp) :: hump
 
     hump = 1.0316285_dp + 4.0_dp*x(1)**2 - 2.1_dp*x(1)**4 + x(1)**6 / 3.0_dp + x(1)*x(2) - 4.0_dp*x(2)**2 + 4.0_dp*x(2)**4
@@ -3845,13 +3908,14 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the Levy benchmark.
   function levy(x)
 
     use mo_constants, only: pi_dp
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with at least two coordinates.
     real(dp) :: levy
 
     integer(i4) :: n
@@ -3883,11 +3947,12 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the Matyas quadratic benchmark.
   function matyas(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 2 coordinates.
     real(dp) :: matyas
 
     matyas = 0.26_dp * (x(1)**2 + x(2)**2) -0.48_dp*x(1)*x(2)
@@ -3909,11 +3974,12 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the Perm benchmark with a coefficient of 0.5.
   function perm(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with any positive number of coordinates.
     real(dp) :: perm
 
     integer(i4) :: n
@@ -3950,11 +4016,12 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the four-variable power-sum benchmark.
   function power_sum(x)
 
     implicit none
 
-    real(dp), dimension(:), intent(in) :: x
+    real(dp), dimension(:), intent(in) :: x !< Point with 4 coordinates.
     real(dp) :: power_sum
 
     integer(i4) :: n
@@ -4042,11 +4109,12 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the sphere benchmark for each column of the input.
   function sphere_model_2d(x)
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of shape (coordinate, point), with one point per column.
     real(dp), dimension(size(x,2)) :: sphere_model_2d
 
     integer(i4) :: m
@@ -4097,11 +4165,12 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the axis-parallel hyperellipsoid benchmark for each column of the input.
   function axis_parallel_hyper_ellips_2d(x)
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of shape (coordinate, point), with one point per column.
     real(dp), dimension(size(x,2)) :: axis_parallel_hyper_ellips_2d
 
     integer(i4) :: m
@@ -4159,11 +4228,12 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the rotated hyperellipsoid benchmark for each column of the input.
   function rotated_hyper_ellipsoid_2d(x)
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of shape (coordinate, point), with one point per column.
     real(dp), dimension(size(x,2)) :: rotated_hyper_ellipsoid_2d
 
     integer(i4) :: m
@@ -4220,11 +4290,12 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the Rosenbrock benchmark for each column of the input.
   function rosenbrock_2d(x)
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of shape (coordinate, point), with one point per column.
     real(dp), dimension(size(x,2)) :: rosenbrock_2d
 
     integer(i4) :: m
@@ -4270,13 +4341,14 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the Rastrigin benchmark for each column of the input.
   function rastrigin_2d(x)
 
     use mo_constants, only: pi_dp
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of shape (coordinate, point), with one point per column.
     real(dp), dimension(size(x,2)) :: rastrigin_2d
 
     integer(i4) :: m
@@ -4331,11 +4403,12 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the Schwefel benchmark for each column of the input.
   function schwefel_2d(x)
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of shape (coordinate, point), with one point per column.
     real(dp), dimension(size(x,2)) :: schwefel_2d
 
     integer(i4) :: m
@@ -4380,11 +4453,12 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the Griewank benchmark for each column of the input.
   function griewank_2d(x)
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of shape (coordinate, point), with one point per column.
     real(dp), dimension(size(x,2)) :: griewank_2d
 
     integer(i4) :: m
@@ -4434,11 +4508,12 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the power-sum benchmark for each column of the input.
   function power_sum_2d(x)
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of four coordinates per point, with one point per column.
     real(dp), dimension(size(x,2)) :: power_sum_2d
 
     integer(i4) :: m
@@ -4487,13 +4562,14 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the Ackley benchmark for each column of the input.
   function ackley_2d(x)
 
     use mo_constants, only: pi_dp
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of shape (coordinate, point), with one point per column.
     real(dp), dimension(size(x,2)) :: ackley_2d
 
     integer(i4) :: m
@@ -4544,13 +4620,14 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the Michalewicz benchmark for each column of the input.
   function michalewicz_2d(x)
 
     use mo_constants, only: pi_dp
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of shape (coordinate, point), with one point per column.
     real(dp), dimension(size(x,2)) :: michalewicz_2d
 
     integer(i4) :: m
@@ -4601,11 +4678,12 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the Drop-Wave benchmark for each column of the input.
   function drop_wave_2d(x)
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of shape (coordinate, point), with one point per column.
     real(dp), dimension(size(x,2)) :: drop_wave_2d
 
     integer(i4) :: m
@@ -4661,13 +4739,14 @@ CONTAINS
   !    Output, real(dp), dimension(size(x,2)) :: f, the function evaluated at the arguments.
   !
 
+  !> \brief Evaluate the Deceptive benchmark for each column of the input.
   function deceptive_2d(x)
 
     use mo_utils, only: le
 
     implicit none
 
-    real(dp), dimension(:,:), intent(in) :: x
+    real(dp), dimension(:,:), intent(in) :: x !< Array of shape (coordinate, point), with one point per column.
     real(dp), dimension(size(x,2)) :: deceptive_2d
 
     integer(i4) :: m
@@ -4724,6 +4803,7 @@ CONTAINS
   ! content/TP_NSGA2/
   ! ------------------------------------------------------------------
 
+  !> \brief Evaluate the 3-objective DTLZ2 benchmark.
   subroutine dtlz2_3d(paraset,obj)
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
 
@@ -4765,8 +4845,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)  :: paraset
-    real(dp), dimension(:), allocatable, intent(out) :: obj
+    real(dp), dimension(:),              intent(in)  :: paraset !< At least three decision variables, conventionally in [0, 1].
+    real(dp), dimension(:), allocatable, intent(out) :: obj !< Newly allocated array of 3 objective values.
 
     ! local variables
     integer(i4)                          :: ii, npara, nobj
@@ -4809,6 +4889,7 @@ CONTAINS
 
   end subroutine dtlz2_3d
 
+  !> \brief Evaluate the 5-objective DTLZ2 benchmark.
   subroutine dtlz2_5d(paraset,obj)
 
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
@@ -4851,8 +4932,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)  :: paraset
-    real(dp), dimension(:), allocatable, intent(out) :: obj
+    real(dp), dimension(:),              intent(in)  :: paraset !< At least five decision variables, conventionally in [0, 1].
+    real(dp), dimension(:), allocatable, intent(out) :: obj !< Newly allocated array of 5 objective values.
 
     ! local variables
     integer(i4)                          :: ii, npara, nobj
@@ -4894,6 +4975,7 @@ CONTAINS
 
   end subroutine dtlz2_5d
 
+  !> \brief Evaluate the 10-objective DTLZ2 benchmark.
   subroutine dtlz2_10d(paraset,obj)
 
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
@@ -4936,8 +5018,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)  :: paraset
-    real(dp), dimension(:), allocatable, intent(out) :: obj
+    real(dp), dimension(:),              intent(in)  :: paraset !< At least ten decision variables, conventionally in [0, 1].
+    real(dp), dimension(:), allocatable, intent(out) :: obj !< Newly allocated array of 10 objective values.
 
     ! local variables
     integer(i4)                          :: ii, npara, nobj
@@ -4979,6 +5061,7 @@ CONTAINS
 
   end subroutine dtlz2_10d
 
+  !> \brief Evaluate the 2-objective Fonseca–Fleming benchmark.
   subroutine fon_2d(paraset,obj)
 
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
@@ -5016,8 +5099,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)  :: paraset
-    real(dp), dimension(:), allocatable, intent(out) :: obj
+    real(dp), dimension(:),              intent(in)  :: paraset !< Three decision variables.
+    real(dp), dimension(:), allocatable, intent(out) :: obj !< Newly allocated array of 2 objective values.
 
     ! local variables
     integer(i4) :: ii, npara, nobj
@@ -5046,6 +5129,7 @@ CONTAINS
 
   end subroutine fon_2d
 
+  !> \brief Evaluate the 2-objective Kursawe benchmark.
   subroutine kur_2d(paraset,obj)
 
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
@@ -5097,8 +5181,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)  :: paraset
-    real(dp), dimension(:), allocatable, intent(out) :: obj
+    real(dp), dimension(:),              intent(in)  :: paraset !< Decision variables in their original order.
+    real(dp), dimension(:), allocatable, intent(out) :: obj !< Newly allocated array of 2 objective values.
 
     ! local variables
     integer(i4) :: ii, npara, nobj
@@ -5122,6 +5206,7 @@ CONTAINS
 
   end subroutine kur_2d
 
+  !> \brief Evaluate the 2-objective Poloni benchmark.
   subroutine pol_2d(paraset,obj)
 
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
@@ -5166,8 +5251,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)  :: paraset
-    real(dp), dimension(:), allocatable, intent(out) :: obj
+    real(dp), dimension(:),              intent(in)  :: paraset !< Two decision variables.
+    real(dp), dimension(:), allocatable, intent(out) :: obj !< Newly allocated array of 2 objective values.
 
     ! local variables
     integer(i4) :: npara, nobj
@@ -5193,6 +5278,7 @@ CONTAINS
 
   end subroutine pol_2d
 
+  !> \brief Evaluate the 2-objective Schaffer benchmark.
   subroutine sch_2d(paraset,obj)
 
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
@@ -5230,8 +5316,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)   :: paraset
-    real(dp), dimension(:), allocatable, intent(out)  :: obj
+    real(dp), dimension(:),              intent(in)   :: paraset !< One decision variable.
+    real(dp), dimension(:), allocatable, intent(out)  :: obj !< Newly allocated array of 2 objective values.
 
     ! local variables
     integer(i4) :: npara, nobj
@@ -5251,6 +5337,7 @@ CONTAINS
 
   end subroutine sch_2d
 
+  !> \brief Evaluate the 2-objective ZDT1 benchmark.
   subroutine zdt1_2d(paraset, obj)
 
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
@@ -5316,8 +5403,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)  :: paraset
-    real(dp), dimension(:), allocatable, intent(out) :: obj
+    real(dp), dimension(:),              intent(in)  :: paraset !< At least two decision variables, conventionally in [0, 1].
+    real(dp), dimension(:), allocatable, intent(out) :: obj !< Newly allocated array of 2 objective values.
 
     ! local variables
     integer(i4) :: ii, npara, nobj
@@ -5341,6 +5428,7 @@ CONTAINS
 
   end subroutine zdt1_2d
 
+  !> \brief Evaluate the 2-objective ZDT2 benchmark.
   subroutine zdt2_2d(paraset,obj)
 
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
@@ -5386,8 +5474,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)  :: paraset
-    real(dp), dimension(:), allocatable, intent(out) :: obj
+    real(dp), dimension(:),              intent(in)  :: paraset !< At least two decision variables, conventionally in [0, 1].
+    real(dp), dimension(:), allocatable, intent(out) :: obj !< Newly allocated array of 2 objective values.
 
     ! local variables
     integer(i4) :: npara, nobj
@@ -5407,6 +5495,7 @@ CONTAINS
 
   end subroutine zdt2_2d
 
+  !> \brief Evaluate the 2-objective ZDT3 benchmark.
   subroutine zdt3_2d(paraset,obj)
 
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
@@ -5456,8 +5545,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)  :: paraset
-    real(dp), dimension(:), allocatable, intent(out) :: obj
+    real(dp), dimension(:),              intent(in)  :: paraset !< At least two decision variables, conventionally in [0, 1].
+    real(dp), dimension(:), allocatable, intent(out) :: obj !< Newly allocated array of 2 objective values.
 
     ! local variables
     integer(i4)         :: npara, nobj
@@ -5478,6 +5567,7 @@ CONTAINS
 
   end subroutine zdt3_2d
 
+  !> \brief Evaluate the 2-objective ZDT4 benchmark.
   subroutine zdt4_2d(paraset,obj)
 
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
@@ -5524,8 +5614,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)  :: paraset
-    real(dp), dimension(:), allocatable, intent(out) :: obj
+    real(dp), dimension(:),              intent(in)  :: paraset !< At least two variables. The first is conventionally in [0, 1].
+    real(dp), dimension(:), allocatable, intent(out) :: obj !< Newly allocated array of 2 objective values.
 
     ! local variables
     integer(i4)         :: ii, npara, nobj
@@ -5549,6 +5639,7 @@ CONTAINS
 
   end subroutine zdt4_2d
 
+  !> \brief Evaluate the 2-objective ZDT6 benchmark.
   subroutine zdt6_2d(paraset,obj)
 
     ! Has to be a subroutine because not all compilers can handle allocatable returns of functions, e.g. gnu v4.6
@@ -5595,8 +5686,8 @@ CONTAINS
 
     implicit none
 
-    real(dp), dimension(:),              intent(in)  :: paraset
-    real(dp), dimension(:), allocatable, intent(out) :: obj
+    real(dp), dimension(:),              intent(in)  :: paraset !< At least two decision variables, conventionally in [0, 1].
+    real(dp), dimension(:), allocatable, intent(out) :: obj !< Newly allocated array of 2 objective values.
 
     ! local variables
     integer(i4)         :: npara, nobj
@@ -5632,17 +5723,18 @@ CONTAINS
   !    Input, real(dp) X(N), the argument.
   !
 
+  !> \brief Evaluate the Ackley benchmark through the optimization callback interface.
   function ackley_objective(parameterset, eval, arg1, arg2, arg3)
 
     use mo_constants, only: pi_dp
 
     implicit none
 
-    real(dp), intent(in), dimension(:) :: parameterset
-    procedure(eval_interface), INTENT(IN), pointer :: eval
-    real(dp), optional, intent(in) :: arg1
-    real(dp), optional, intent(out) :: arg2
-    real(dp), optional, intent(out) :: arg3
+    real(dp), intent(in), dimension(:) :: parameterset !< Point to evaluate.
+    procedure(eval_interface), INTENT(IN), pointer :: eval !< Callback invoked with the point and a request for the et field.
+    real(dp), optional, intent(in) :: arg1 !< Optional argument reserved by the callback interface.
+    real(dp), optional, intent(out) :: arg2 !< Optional output slot. This benchmark leaves it undefined.
+    real(dp), optional, intent(out) :: arg3 !< Optional output slot. This benchmark leaves it undefined.
     real(dp) :: ackley_objective
 
     integer(i4) :: n
@@ -5667,17 +5759,18 @@ CONTAINS
 
   end function ackley_objective
 
+  !> \brief Evaluate the Griewank benchmark through the optimization callback interface.
   function griewank_objective(parameterset, eval, arg1, arg2, arg3)
 
     use mo_kind, only: i4, dp
 
     implicit none
 
-    real(dp), intent(in), dimension(:) :: parameterset
-    procedure(eval_interface), INTENT(IN), pointer :: eval
-    real(dp), optional, intent(in) :: arg1
-    real(dp), optional, intent(out) :: arg2
-    real(dp), optional, intent(out) :: arg3
+    real(dp), intent(in), dimension(:) :: parameterset !< Point to evaluate.
+    procedure(eval_interface), INTENT(IN), pointer :: eval !< Callback invoked with the point and a request for the et field.
+    real(dp), optional, intent(in) :: arg1 !< Optional argument reserved by the callback interface.
+    real(dp), optional, intent(out) :: arg2 !< Optional output slot. This benchmark leaves it undefined.
+    real(dp), optional, intent(out) :: arg3 !< Optional output slot. This benchmark leaves it undefined.
     real(dp) :: griewank_objective
 
     integer(i4) :: nopt
@@ -5709,13 +5802,14 @@ CONTAINS
   end function griewank_objective
 
 
+  !> \brief Supply zero-valued test data for the supported requested simulation fields.
   subroutine eval_dummy(config, sim_data)
     use mo_kind, only : dp
 
     implicit none
 
-    type(config_t), intent(in) :: config
-    type(sim_data_t), dimension(:), pointer, optional, intent(inout) :: sim_data
+    type(config_t), intent(in) :: config !< Configuration provided by the evaluator. This test callback ignores it.
+    type(sim_data_t), dimension(:), pointer, optional, intent(inout) :: sim_data !< Associated requests, one per domain.
 
     real(dp), dimension(:, :), pointer :: dummyDataPtr_2d
     real(dp), dimension(:), pointer :: dummyDataPtr_1d

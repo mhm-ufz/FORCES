@@ -1,5 +1,5 @@
 !> \file mo_optimizee.f90
-!> \copydoc mo_optimizee
+!> \copybrief mo_optimizee
 
 !> \brief Utility functions, such as interface definitions, for optimization routines.
 !> \details An abstract type \ref optimizee is provided to be used with the optimization functions
@@ -109,6 +109,7 @@ module mo_optimizee
 
   !> \brief Abstract interface for the deferred multi-objective evaluation
   abstract interface
+    !> \brief Evaluate one parameter vector into a caller-provided objective vector.
     subroutine evaluate_multi_interface(self, parameters, values)
       use mo_kind, only : dp
       import :: multi_optimizee
@@ -118,7 +119,8 @@ module mo_optimizee
     end subroutine evaluate_multi_interface
   end interface
 
-  !> \brief Multi-objective optimizee for a simple subroutine: call f(vec, values)
+  !> \brief Multi-objective optimizee that wraps a subroutine.
+  !! Associate func_pointer before evaluating and keep its target valid for all evaluations.
   type, extends(multi_optimizee) :: multi_function_optimizee
     procedure(multi_func_interface), pointer, nopass :: func_pointer => null()  !< Pointer to the subroutine
   contains
@@ -127,6 +129,7 @@ module mo_optimizee
 
   !> \brief Abstract interface for the multi-objective subroutine pointer
   abstract interface
+    !> \brief Compute each objective value for the supplied parameter vector.
     subroutine multi_func_interface(parameters, values)
       use mo_kind, only : dp
       real(dp), dimension(:), intent(in)  :: parameters !< parameter set
@@ -137,6 +140,7 @@ module mo_optimizee
 contains
 
   !> \brief Implementation of the evaluate_multi procedure for a simple subroutine
+  !> \private
   subroutine evaluate_multi_function(self, parameters, values)
     class(multi_function_optimizee), intent(inout) :: self
     real(dp), dimension(:), intent(in)  :: parameters !< parameter set
@@ -150,6 +154,7 @@ contains
   end subroutine evaluate_multi_function
 
   !> \brief Implementation of the evaluate procedure for a simple function
+  !! \private
   function evaluate_function(self, parameters, sigma, stddev_new, likeli_new) result(value)
       class(function_optimizee), intent(inout) :: self
       real(dp), dimension(:), intent(in) :: parameters !< parameter set

@@ -1,5 +1,5 @@
 !> \file mo_nelmin.f90
-!> \copydoc mo_nelmin
+!> \copybrief mo_nelmin
 
 !> \brief Nelder-Mead algorithm
 !> \details This module provides NELMIN, which minimizes a function using the Nelder-Mead algorithm
@@ -87,28 +87,25 @@ MODULE mo_nelmin
   !!        3. R ONeill, Algorithm AS 47: Function Minimization Using a Simplex Procedure,
   !!           Applied Statistics, Volume 20, Number 3, 1971, pages 338-345.
   !!
-  !>        \param[in] "real(dp) :: func(p,xx,yy)"            Function on which to search the minimum
-  !>        \param[in] "real(dp) :: pstart(:)"                Starting point for the iteration.
-  !>        \param[in] "real(dp) :: xx"                       (ONLY nelminxy) First values to pass as function arguments
-  !>        \param[in] "real(dp) :: yy"                       (ONLY nelminxy) Second values to pass as function arguments
-  !>        \param[in] "real(dp) :: prange(:,2)"              (ONLY nelminrange) Range of parameters (upper and lower bound).
-  !>        \param[in] "real(dp), optional :: varmin"         the terminating limit for the variance
+  !>        \param[in] func            Function on which to search the minimum
+  !>        \param[in] pstart                Starting point for the iteration.
+  !>        \param[in] varmin         the terminating limit for the variance
   !!                                                          of the function values. varmin>0 is required.
-  !>        \param[in] "real(dp), optional :: step(:)"        determines the size and shape of the initial simplex.
+  !>        \param[in] step        determines the size and shape of the initial simplex.
   !!                                                          The relative magnitudes of its elements should reflect
   !!                                                          the units of the variables. size(step)=size(start)
-  !>        \param[in] "integer(i4), optional :: konvge"      the convergence check is carried out every konvge iterations.
+  !>        \param[in] konvge      the convergence check is carried out every konvge iterations.
   !!                                                          konvge>0 is required.
-  !>        \param[in] "integer(i4), optional :: maxeval"     the maximum number of function evaluations.
+  !>        \param[in] maxeval     the maximum number of function evaluations.
   !!                                                          default: 1000
-  !>        \param[out] "real(dp), optional    :: funcmin"    the minimum value of the function.
-  !>        \param[out] "integer(i4), optional :: neval"      the number of function evaluations used.
-  !>        \param[out] "integer(i4), optional :: numrestart" the number of restarts.
-  !>        \param[out] "integer(i4), optional :: ierror"     error indicator.
+  !>        \param[out] funcmin    the minimum value of the function.
+  !>        \param[out] neval      the number of function evaluations used.
+  !>        \param[out] numrestart the number of restarts.
+  !>        \param[out] ierror     error indicator.
   !!                                                          0: no errors detected.
   !!                                                          1: varmin or konvge have an illegal value.
   !!                                                          2: terminated because maxeval was exceeded without convergence.
-  !>        \param[out] "real(dp), optional, allocatable :: history(:)" the history of best function values, history(neval)=funcmin
+  !>        \param[out] history the history of best function values, history(neval)=funcmin
   !>        \return real(sp/dp) :: nelmin(size(start)) &mdash; coordinates of the point which is estimated to minimize the function.
 
   !>        \author Matthias Cuntz
@@ -492,8 +489,8 @@ CONTAINS
        END FUNCTION func
     END INTERFACE
     real(dp),              intent(IN)  :: pstart(:)
-    real(dp),              intent(IN)  :: xx(:)
-    real(dp),              intent(IN)  :: yy(:)
+    real(dp),              intent(IN)  :: xx(:) !< First data vector passed to the objective function.
+    real(dp),              intent(IN)  :: yy(:) !< Second data vector passed to the objective function.
     real(dp),    optional, intent(OUT) :: funcmin
     real(dp),    optional, intent(IN)  :: varmin
     real(dp),    optional, intent(IN)  :: step(:)
@@ -822,6 +819,7 @@ CONTAINS
 
   end function nelminxy
 
+  !> \copydoc nelminrange
   function nelminrange_dp(func, pstart, prange, varmin, step, konvge, maxeval, &
        funcmin, neval, numrestart, ierror, history)
 
@@ -836,7 +834,7 @@ CONTAINS
        END FUNCTION func
     END INTERFACE
     real(dp),              intent(IN)  :: pstart(:)
-    real(dp),              intent(IN)  :: prange(:,:)
+    real(dp),              intent(IN)  :: prange(:,:) !< Lower and upper bounds for each parameter in columns 1 and 2.
     real(dp),    optional, intent(IN)  :: varmin
     real(dp),    optional, intent(IN)  :: step(:)
     integer(i4), optional, intent(IN)  :: konvge
@@ -1183,6 +1181,7 @@ CONTAINS
 
   end function nelminrange_dp
 
+  !> \copydoc nelminrange
   function nelminrange_sp(func, pstart, prange, varmin, step, konvge, maxeval, &
        funcmin, neval, numrestart, ierror, history)
 
@@ -1197,7 +1196,7 @@ CONTAINS
        END FUNCTION func
     END INTERFACE
     real(sp),              intent(IN)  :: pstart(:)
-    real(sp),              intent(IN)  :: prange(:,:)
+    real(sp),              intent(IN)  :: prange(:,:) !< Lower and upper bounds for each parameter in columns 1 and 2.
     real(sp),    optional, intent(IN)  :: varmin
     real(sp),    optional, intent(IN)  :: step(:)
     integer(i4), optional, intent(IN)  :: konvge

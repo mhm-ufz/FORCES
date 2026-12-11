@@ -1,11 +1,11 @@
-# Building and publishing the documentation {#forces_documentation}
+# Building and publishing the documentation <!--! {#forces_documentation} -->
 
 Generate the HTML/PDF manual and maintain the GitLab and Read the Docs
 publishing workflows. Run all commands from the repository root. For writing
 module and example documentation, see the
 [developer guide](development-guide.md).
 
-[TOC]
+<!--! \tableofcontents -->
 
 ## Generate HTML and PDF
 
@@ -17,7 +17,7 @@ make -C latex
 ```
 
 Open `html/index.html` to browse the manual or `latex/refman.pdf` for the PDF.
-The Library sections view organizes the API by purpose: core utilities and data
+Library sections lists Fortran modules by purpose: core utilities and data
 structures, spatial data and regridding, dates and time series, file I/O and
 operating system support, statistics and numerical methods, and optimization and
 sampling.
@@ -31,10 +31,18 @@ The desktop tree starts with FORCES library and uses the README heading
 for the page entry; the layout title controls the tab/mobile label. Local CSS in
 `doc/html_files/header.css` hides the outer FORCES project row and removes its
 indentation, leaving Doxygen's tree structure and navigation logic intact.
-The Guides menu links to the usage, development and documentation pages; API
-reference groups the generated Fortran module, derived type and source file
-indices. About links to the changelog, license and repository
-instructions, which are also linked from the main page.
+The Guides menu links to the usage, development and documentation pages. API
+reference provides the alphabetical Module list and the indexes for procedures
+and variables, derived types, source files, and example programs. The Module
+list opens the generated index. The stylesheet hides its sidebar expansion
+because Library sections lists the individual modules by topic. About links to
+the changelog, license and repository instructions, which are also linked from
+the main page.
+Examples opens the [grouped overview](../examples/README.md), which uses the
+`forces_examples` page ID and includes the folder lists from
+`doc/directories.dox`. Opening an example selects its entry under Program index
+in the desktop tree. With `IMPLICIT_DIR_DOCS = NO`, directory references take
+their descriptions from explicit `\dir` blocks.
 Guides, About and API reference use `url="[none]"` so their labels
 expand or collapse the group without opening a generated landing page.
 Maintain this structure in `doc/doxygen-layout.xml`, using page IDs or Markdown
@@ -42,22 +50,42 @@ file references and keeping the library sections, examples and API indices
 automatic. Add new standalone pages to the appropriate navigation group. Check
 both the mobile menu and desktop navigation tree after layout changes.
 
-Give standalone Markdown pages an explicit ID on their first heading, such as
-`# Changelog {#changelog}`, to obtain a readable filename (`changelog.html`).
-The guides already use `forces_usage`, `forces_development` and
-`forces_documentation`; project pages use `changelog`, `license` and
-`repository_instructions`. Link to these IDs with `@ref` in the layout, and keep
-relative Markdown links in the guides so they also work in the repository.
-`MARKDOWN_ID_STYLE = GITHUB` produces readable section anchors such as
-`index.html#quick-start`. Add explicit heading IDs when an anchor must remain
-stable across heading changes; duplicate heading text may require a suffix in
-automatically generated IDs. Doxygen continues to name API pages and member
-anchors. Existing external links to the former generated page names and numbered
-section anchors need updating.
+API pages put the detailed description above the member lists. Set
+`REPEAT_BRIEF = NO` to show the opening summary once. `BRIEF_MEMBER_DESC = YES`
+keeps member summaries in the lists. The layout lists member declarations
+explicitly so Doxygen places them after the description when it merges the
+default layout.
+
+Use relative Markdown links for repository pages and sections so they work on
+GitHub, GitLab, and in the manual. From a guide in `doc/`, write
+`[README quick start](../README.md#quick-start)`. With
+`MARKDOWN_ID_STYLE = GITHUB`, Doxygen links this to `index.html#quick-start`.
+Use the heading slug for links shared by all renderers. Prefer unique section
+slugs for cross-page links because Doxygen can resolve a duplicate slug to
+another page.
+
+Put Doxygen directives in special HTML comments. Attach an explicit ID
+immediately after the heading text to preserve a stable Doxygen page filename
+or section anchor. Put a table of contents directive on its own line.
+
+```markdown
+# Changelog <!--! {#changelog} -->
+
+<!--! \tableofcontents -->
+```
+
+GitHub and GitLab hide the comments. Doxygen uses the ID to produce
+`changelog.html`. The guides use `forces_usage`, `forces_development` and
+`forces_documentation`. Project pages use `changelog`, `license` and
+`repository_instructions`. Link to these IDs with `@ref` in the layout.
+For links to Doxygen-generated API pages within Markdown, keep the topic label
+visible and place the supplemental `\ref` in a special comment.
 
 Documentation builds need a Fortran compiler for `doc/pre-proc.sh`, Graphviz, and
 Doxygen 1.18.0, pinned in `doc/rtd-environment.yml`. Export `FC` to select a compiler;
-the preprocessor otherwise uses `gfortran` when available. System TeX Live provides
+the preprocessor otherwise uses `gfortran` when available. The filter keeps
+source line numbers so API links point into the original Fortran listings.
+System TeX Live provides
 the PDF tools, including `makeindex`, and the `newunicodechar`, `xltabular`, and
 `tabularray` packages. The extra stylesheet `doc/forces_api_tables.sty` uses
 `longtable` for API parameter tables and `xltabular` for simple documentation tables
@@ -67,6 +95,19 @@ standard renderer. The manual retains its source listings and index.
 The vendored theme is [doxygen-awesome v2.5.0](https://github.com/jothepro/doxygen-awesome-css/releases/tag/v2.5.0),
 copied unchanged under `doc/doxygen-awesome-css/`. The header displays the project
 version from `version.txt`. Local and GitLab builds retain Doxygen's local search.
+The HTML member overview groups the specific procedures of each type-bound
+generic into an expandable list. Each overload retains its Doxygen detail link.
+Use `\callgraph` or `\callergraph` on individual routines that benefit from a
+graph.
+
+## Export cross-references
+
+The Read the Docs Doxygen configuration generates `html/forces.tag`. Each
+published version serves `forces.tag` beside its `index.html`. Consumers pair
+the tag with the HTML from that same version in their `TAGFILES` setting.
+For a re-exported name, use the original qualified declaration in downstream
+`\ref` commands. For example, use `mo_grid_helper::read_ascii_grid` for the
+routine that callers can import from `mo_grid`.
 
 ## GitLab publishing
 

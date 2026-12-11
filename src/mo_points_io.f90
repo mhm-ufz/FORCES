@@ -1,11 +1,16 @@
 !> \file    mo_points_io.f90
-!> \copydoc mo_points_io
+!> \copybrief mo_points_io
 
 !> \brief   NetCDF IO for data on unstructured point sets.
 !> \details This module writes and reads variables defined on a \ref points_t.
 !!          Data variables use either a time-slice layout or a station time-series
 !!          layout. The module intentionally does not encode
 !!          UGRID mesh topology; topology can be composed around point sets later.
+!!
+!! \par Public re-exports
+!! Import the variable metadata type \ref mo_netcdf_utils::var "var" and
+!! the append routine \ref mo_netcdf_utils::add_var "add_var" directly from `mo_points_io`.
+!!
 !> \authors Sebastian Müller
 !> \date Jun 2026
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
@@ -52,7 +57,6 @@ module mo_points_io
     module procedure points_id_indices_i8
   end interface points_id_indices
 
-  !> \class points_output_variable
   !> \brief NetCDF output variable buffer for point-set data.
   type, extends(var) :: points_output_variable
     type(NcVariable) :: nc                             !< NetCDF variable handle
@@ -71,44 +75,63 @@ module mo_points_io
     procedure, public :: init => points_out_var_init
     procedure, private :: points_out_var_update_sp, points_out_var_update_dp, points_out_var_update_i1, points_out_var_update_i2,&
         & points_out_var_update_i4, points_out_var_update_i8
+    !> \brief Copy values into this point variable's output buffer.
     generic, public :: update => points_out_var_update_sp, points_out_var_update_dp, points_out_var_update_i1,&
         & points_out_var_update_i2, points_out_var_update_i4, points_out_var_update_i8
     procedure, public :: write => points_out_var_write
   end type points_output_variable
 
-  !> \class points_output_dataset
   !> \brief NetCDF writer for static or temporal variables on a point set.
   !! \par Examples
   !! - \ref 01_points_io.f90 : \copybrief 01_points_io.f90
   type :: points_output_dataset
+    !> \name Point set and dataset
+    !! @{
+
     type(points_t), pointer :: points => null()          !< point-set geometry
     character(:), allocatable :: path                    !< output path
     type(NcDataset) :: nc                                !< NetCDF dataset
     type(points_output_variable), allocatable :: vars(:) !< output variable buffers
     integer(i4) :: nvars = 0_i4                          !< number of variables
     logical :: static = .true.                           !< all variables are static
+    !> @}
+
+    !> \name Output time axis
+    !! @{
+
     integer(i4) :: counter = 0_i4                        !< number of written time steps
     type(datetime) :: previous_time                      !< previous temporal write time
     type(datetime) :: start_time                         !< temporal output start time
     type(datetime) :: ref_time                           !< time-unit reference time
     type(timedelta) :: delta                             !< time-unit delta
     integer(i4) :: timestamp = end_timestamp             !< timestamp location selector
+    !> @}
+
+    !> \name NetCDF storage settings
+    !! @{
+
     integer(i4) :: deflate_level = 6_i4                  !< NetCDF deflate level
     logical :: time_series = .false.                     !< temporal variables use station time-series layout
+    !> @}
   contains
     procedure, public :: init => points_output_init
     procedure, private :: points_output_update_sp, points_output_update_dp, points_output_update_i1, points_output_update_i2,&
         & points_output_update_i4, points_output_update_i8
+    !> \name Updating and writing values
+    !! @{
+
+    !> \brief Update a named point variable in the current output buffer.
     generic, public :: update => points_output_update_sp, points_output_update_dp, points_output_update_i1,&
         & points_output_update_i2, points_output_update_i4, points_output_update_i8
     procedure, public :: write => points_output_write
     procedure, public :: write_static => points_output_write_static
+    !> @}
+
     procedure, public :: meta => points_output_meta
     procedure, public :: close => points_output_close
     procedure, private :: var_index => points_output_var_index
   end type points_output_dataset
 
-  !> \class points_series_output_variable
   !> \brief NetCDF output variable for complete point time series.
   type, extends(var) :: points_series_output_variable
     type(NcVariable) :: nc                               !< NetCDF variable handle
@@ -122,6 +145,7 @@ module mo_points_io
         & points_series_out_var_write_i2, points_series_out_var_write_i4, points_series_out_var_write_i8,&
         & points_series_out_var_write_matrix_sp, points_series_out_var_write_matrix_dp, points_series_out_var_write_matrix_i1,&
         & points_series_out_var_write_matrix_i2, points_series_out_var_write_matrix_i4, points_series_out_var_write_matrix_i8
+    !> \brief Write a time series for one point into this variable.
     generic, public :: write => points_series_out_var_write_sp, points_series_out_var_write_dp, points_series_out_var_write_i1,&
         & points_series_out_var_write_i2, points_series_out_var_write_i4, points_series_out_var_write_i8,&
         & points_series_out_var_write_matrix_sp, points_series_out_var_write_matrix_dp, points_series_out_var_write_matrix_i1,&
@@ -129,12 +153,12 @@ module mo_points_io
     procedure, private :: points_series_out_var_write_static_sp, points_series_out_var_write_static_dp,&
         & points_series_out_var_write_static_i1, points_series_out_var_write_static_i2, points_series_out_var_write_static_i4,&
         & points_series_out_var_write_static_i8
+    !> \brief Write this variable's static point values.
     generic, public :: write_static => points_series_out_var_write_static_sp, points_series_out_var_write_static_dp,&
         & points_series_out_var_write_static_i1, points_series_out_var_write_static_i2, points_series_out_var_write_static_i4,&
         & points_series_out_var_write_static_i8
   end type points_series_output_variable
 
-  !> \class points_series_output_dataset
   !> \brief NetCDF writer for complete point time series.
   !! \par Examples
   !! - \ref 03_points_timeseries_io.f90 : \copybrief 03_points_timeseries_io.f90
@@ -153,6 +177,10 @@ module mo_points_io
         & points_series_output_write_i2, points_series_output_write_i4, points_series_output_write_i8,&
         & points_series_output_write_matrix_sp, points_series_output_write_matrix_dp, points_series_output_write_matrix_i1,&
         & points_series_output_write_matrix_i2, points_series_output_write_matrix_i4, points_series_output_write_matrix_i8
+    !> \name Writing series, static values, and IDs
+    !! @{
+
+    !> \brief Write a named time series for one point or write the entire point-by-time matrix.
     generic, public :: write_series => points_series_output_write_sp, points_series_output_write_dp,&
         & points_series_output_write_i1, points_series_output_write_i2, points_series_output_write_i4,&
         & points_series_output_write_i8, points_series_output_write_matrix_sp, points_series_output_write_matrix_dp,&
@@ -161,18 +189,21 @@ module mo_points_io
     procedure, private :: points_series_output_write_static_sp, points_series_output_write_static_dp,&
         & points_series_output_write_static_i1, points_series_output_write_static_i2, points_series_output_write_static_i4,&
         & points_series_output_write_static_i8
+    !> \brief Write static point values for a named variable.
     generic, public :: write_static => points_series_output_write_static_sp, points_series_output_write_static_dp,&
         & points_series_output_write_static_i1, points_series_output_write_static_i2, points_series_output_write_static_i4,&
         & points_series_output_write_static_i8
     procedure, private :: points_series_output_set_ids_i4, points_series_output_set_ids_i8
+    !> \brief Write integer station identifiers in point-set order.
     generic, public :: set_ids => points_series_output_set_ids_i4, points_series_output_set_ids_i8
+    !> @}
+
     procedure, public :: meta => points_series_output_meta
     procedure, public :: close => points_series_output_close
     procedure, private :: var_index => points_series_output_var_index
     procedure, private :: has_var => points_series_output_has_var
   end type points_series_output_dataset
 
-  !> \class points_input_variable
   !> \brief NetCDF input variable handle for point-set data.
   type, extends(var) :: points_input_variable
     type(NcVariable) :: nc                         !< NetCDF variable handle
@@ -184,35 +215,45 @@ module mo_points_io
     procedure, public :: init => points_in_var_init
     procedure, private :: points_in_var_read_sp, points_in_var_read_dp, points_in_var_read_i1, points_in_var_read_i2,&
         & points_in_var_read_i4, points_in_var_read_i8
+    !> \brief Read one point record by NetCDF record index.
     generic, public :: read => points_in_var_read_sp, points_in_var_read_dp, points_in_var_read_i1, points_in_var_read_i2,&
         & points_in_var_read_i4, points_in_var_read_i8
     procedure, private :: points_in_var_read_chunk_sp, points_in_var_read_chunk_dp, points_in_var_read_chunk_i1,&
         & points_in_var_read_chunk_i2, points_in_var_read_chunk_i4, points_in_var_read_chunk_i8
+    !> \brief Read consecutive point records by start index and count.
     generic, public :: read_chunk => points_in_var_read_chunk_sp, points_in_var_read_chunk_dp, points_in_var_read_chunk_i1,&
         & points_in_var_read_chunk_i2, points_in_var_read_chunk_i4, points_in_var_read_chunk_i8
     procedure, private :: points_in_var_read_series_sp, points_in_var_read_series_dp, points_in_var_read_series_i1,&
         & points_in_var_read_series_i2, points_in_var_read_series_i4, points_in_var_read_series_i8,&
         & points_in_var_read_series_matrix_sp, points_in_var_read_series_matrix_dp, points_in_var_read_series_matrix_i1,&
         & points_in_var_read_series_matrix_i2, points_in_var_read_series_matrix_i4, points_in_var_read_series_matrix_i8
+    !> \brief Read consecutive series records for one point or all points.
     generic, public :: read_series => points_in_var_read_series_sp, points_in_var_read_series_dp, points_in_var_read_series_i1,&
         & points_in_var_read_series_i2, points_in_var_read_series_i4, points_in_var_read_series_i8,&
         & points_in_var_read_series_matrix_sp, points_in_var_read_series_matrix_dp, points_in_var_read_series_matrix_i1,&
         & points_in_var_read_series_matrix_i2, points_in_var_read_series_matrix_i4, points_in_var_read_series_matrix_i8
   end type points_input_variable
 
-  !> \class points_input_dataset
   !> \brief NetCDF reader for static or temporal variables on a point set.
   !! \par Examples
   !! - \ref 01_points_io.f90 : \copybrief 01_points_io.f90
   !! - \ref 02_points_nearest.f90 : \copybrief 02_points_nearest.f90
   !! - \ref 03_points_timeseries_io.f90 : \copybrief 03_points_timeseries_io.f90
   type :: points_input_dataset
+    !> \name Point set and dataset
+    !! @{
+
     type(points_t), pointer :: points => null()         !< point-set geometry
     character(:), allocatable :: path                   !< input path
     type(NcDataset) :: nc                               !< NetCDF dataset
     type(points_input_variable), allocatable :: vars(:) !< input variable handles
     integer(i4) :: nvars = 0_i4                         !< number of variables
     logical :: static = .true.                          !< all variables are static
+    !> @}
+
+    !> \name Input time axis
+    !! @{
+
     type(datetime) :: start_time                        !< start of time frame in the file
     type(datetime) :: ref_time                          !< time-unit reference time
     type(timedelta) :: delta                            !< time-unit delta
@@ -223,31 +264,41 @@ module mo_points_io
     integer(i4), allocatable :: t_bounds(:)             !< time-axis bounds
     character(:), allocatable :: time_units             !< CF time units string
     type(datetime), allocatable :: times(:)             !< timestamps for time-span ends
+    !> @}
     character(:), allocatable :: point_dim_name         !< inferred point dimension name
   contains
     procedure, public :: init => points_input_init
     procedure, private :: points_input_read_sp, points_input_read_dp, points_input_read_i1, points_input_read_i2,&
         & points_input_read_i4, points_input_read_i8
+    !> \name Reading records and time series
+    !! @{
+
+    !> \brief Read a named point record by time or NetCDF record index.
     generic, public :: read => points_input_read_sp, points_input_read_dp, points_input_read_i1, points_input_read_i2,&
         & points_input_read_i4, points_input_read_i8
     procedure, private :: points_input_read_chunk_sp, points_input_read_chunk_dp, points_input_read_chunk_i1,&
         & points_input_read_chunk_i2, points_input_read_chunk_i4, points_input_read_chunk_i8
+    !> \brief Read a named point variable over a time interval.
     generic, public :: read_chunk => points_input_read_chunk_sp, points_input_read_chunk_dp, points_input_read_chunk_i1,&
         & points_input_read_chunk_i2, points_input_read_chunk_i4, points_input_read_chunk_i8
     procedure, private :: points_input_read_series_sp, points_input_read_series_dp, points_input_read_series_i1,&
         & points_input_read_series_i2, points_input_read_series_i4, points_input_read_series_i8,&
         & points_input_read_series_matrix_sp, points_input_read_series_matrix_dp, points_input_read_series_matrix_i1,&
         & points_input_read_series_matrix_i2, points_input_read_series_matrix_i4, points_input_read_series_matrix_i8
+    !> \brief Read the selected time interval for one point or for all points in a named variable.
     generic, public :: read_series => points_input_read_series_sp, points_input_read_series_dp, points_input_read_series_i1,&
         & points_input_read_series_i2, points_input_read_series_i4, points_input_read_series_i8,&
         & points_input_read_series_matrix_sp, points_input_read_series_matrix_dp, points_input_read_series_matrix_i1,&
         & points_input_read_series_matrix_i2, points_input_read_series_matrix_i4, points_input_read_series_matrix_i8
+    !> @}
+
     procedure, public :: time_index => points_input_time_index
     procedure, public :: time_axis => points_input_time_axis
     procedure, public :: chunk_times => points_input_chunk_times
     procedure, public :: meta => points_input_meta
     procedure, public :: is_time_series_layout => points_input_is_time_series_layout
     procedure, private :: points_input_get_ids_i4, points_input_get_ids_i8
+    !> \brief Read integer station identifiers in point-set order.
     generic, public :: get_ids => points_input_get_ids_i4, points_input_get_ids_i8
     procedure, public :: close => points_input_close
     procedure, private :: var_index => points_input_var_index
@@ -257,6 +308,7 @@ module mo_points_io
 contains
 
   !> \brief Read and unpack CF data into a one-dimensional i1 integer array.
+  !! \private
   subroutine points_read_cf_integer_1d_i1(packing, nc_var, data, name, start, cnt)
     type(netcdf_packing), intent(in) :: packing
     type(NcVariable), intent(in) :: nc_var
@@ -288,6 +340,7 @@ contains
     !$omp end parallel workshare
   end subroutine points_read_cf_integer_2d_i1
   !> \brief Read and unpack CF data into a one-dimensional i2 integer array.
+  !! \private
   subroutine points_read_cf_integer_1d_i2(packing, nc_var, data, name, start, cnt)
     type(netcdf_packing), intent(in) :: packing
     type(NcVariable), intent(in) :: nc_var
@@ -319,6 +372,7 @@ contains
     !$omp end parallel workshare
   end subroutine points_read_cf_integer_2d_i2
   !> \brief Read and unpack CF data into a one-dimensional i4 integer array.
+  !! \private
   subroutine points_read_cf_integer_1d_i4(packing, nc_var, data, name, start, cnt)
     type(netcdf_packing), intent(in) :: packing
     type(NcVariable), intent(in) :: nc_var
@@ -350,6 +404,7 @@ contains
     !$omp end parallel workshare
   end subroutine points_read_cf_integer_2d_i4
   !> \brief Read and unpack CF data into a one-dimensional i8 integer array.
+  !! \private
   subroutine points_read_cf_integer_1d_i8(packing, nc_var, data, name, start, cnt)
     type(netcdf_packing), intent(in) :: packing
     type(NcVariable), intent(in) :: nc_var

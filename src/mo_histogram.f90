@@ -1,5 +1,5 @@
 !> \file    mo_histogram.f90
-!> \copydoc mo_histogram
+!> \copybrief mo_histogram
 
 !> \brief   Histogram generation utilities.
 !> \details This module provides routines to compute histogram bin counts for

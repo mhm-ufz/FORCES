@@ -1,6 +1,6 @@
-# LICENSE {#license}
+# LICENSE <!--! {#license} -->
 
-[TOC]
+<!--! \tableofcontents -->
 
 ## COPYRIGHT
 

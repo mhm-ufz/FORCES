@@ -1,6 +1,6 @@
-# Changelog {#changelog}
+# Changelog <!--! {#changelog} -->
 
-[TOC]
+<!--! \tableofcontents -->
 
 All notable changes to **FORCES** will be documented in this file.
 
@@ -429,7 +429,7 @@ All notable changes to **FORCES** will be documented in this file.
     - ascii grid in/out routines
     - aux-coords upscaling support (lat-lon coordinates estimated from fine grid by averaging)
     - derive coarse/fine grids based on target resolution or scaling factor
-   - supports flipping y-axis (top-down or bottom-up)
+    - supports flipping y-axis (top-down or bottom-up)
 - add `mo_grid_io`: ([80](https://git.ufz.de/chs/forces/-/merge_requests/80))
   - handlers for netcdf files based on a grid (`input_dataset`, `output_dataset`)
   - uses `datetime` to select data on time dimension

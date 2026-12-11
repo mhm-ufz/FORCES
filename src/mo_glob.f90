@@ -1,5 +1,5 @@
 !> \file    mo_glob.f90
-!> \copydoc mo_glob
+!> \copybrief mo_glob
 
 !> \brief   Glob pattern matching utilities.
 !> \authors Sebastian Mueller

@@ -1,5 +1,5 @@
 !> \file mo_forces_message.f90
-!> \copydoc mo_forces_message
+!> \copybrief mo_forces_message
 
 !> \brief FORCES diagnostics with a library-owned default scope.
 !> \details Import the needed routines once at module level. Omitted scopes use 'forces',

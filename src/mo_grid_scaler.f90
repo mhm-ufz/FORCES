@@ -1,5 +1,5 @@
 !> \file    mo_grid_scaler.f90
-!> \copydoc mo_grid_scaler
+!> \copybrief mo_grid_scaler
 
 !> \brief   Regridding utils.
 !> \details This module provides a scaler for rectangular grids with cellsizes that have an integer ratio.
@@ -66,7 +66,6 @@ module mo_grid_scaler
   integer(i4), public, parameter :: weight_count = 1_i4 !< sub-cell count based weights
   !!@}
 
-  !> \class   scaler_t
   !> \brief   Scaler type to remap data on regular grids with an integer cellsize ratio and aligned lower-left corners.
   !> \details Scaler to up or down scale values on given grid. Provides an \ref execute method to regrid packed/unpacked data.
   !!          With `fill_missing=.true.`, equal-resolution and upscaled target gaps are filled from nearest completed target
@@ -115,14 +114,27 @@ module mo_grid_scaler
   !! - \ref 01_regridding.f90 : \copybrief 01_regridding.f90
   !! - \ref 03_nc_regridder.f90 : \copybrief 03_nc_regridder.f90
   type, public :: scaler_t
+    !> \name Scaling direction and grids
+    !! @{
+
     integer(i4) :: scaling_mode = no_scaling                !< \ref up_scaling (0), \ref down_scaling (1) or \ref no_scaling (-1)
     type(grid_t), pointer :: source_grid => null()          !< source grid
     type(grid_t), pointer :: target_grid => null()          !< target grid
     type(grid_t), pointer :: fine_grid => null()            !< fine grid (source for upscaling, target otherwise; borrowed)
     type(grid_t), pointer :: coarse_grid => null()          !< coarse grid (target for upscaling, source otherwise; borrowed)
+    !> @}
+
+    !> \name Default operators and weights
+    !! @{
+
     integer(i4) :: upscaling_operator = up_a_mean           !< default upscaling operator when executing (default: arithmetic mean)
     integer(i4) :: downscaling_operator = down_nearest      !< default downscaling operator when executing (default: nearest)
     integer(i4) :: weight_mode = weight_area                !< upscaling weight mode (default: normalized area based)
+    !> @}
+
+    !> \name Grid alignment and configuration
+    !! @{
+
     integer(i4) :: factor = 0_i4                            !< coarse_grid % cellsize / fine_grid % cellsize
     !> Coarse lower-left displacement relative to the fine grid, in fine cells (east, north).
     integer(i4) :: offset(2) = [0_i4, 0_i4]
@@ -130,6 +142,7 @@ module mo_grid_scaler
     logical :: cache_bounds = .false.                       !< flag to cache bounds for coarse cells
     logical :: fill_missing = .false.                       !< Fill missing target results from nearest valid target results.
     logical :: use_index_distance = .false.                 !< Use regular-grid index distance when filling missing target results.
+    !> @}
     integer(i4), private, dimension(:), allocatable :: y_lb !< cached lower bound for y-id on fine grid (coarse\%ncells)
     integer(i4), private, dimension(:), allocatable :: y_ub !< cached upper bound for y-id on fine grid (coarse\%ncells)
     integer(i4), private, dimension(:), allocatable :: x_lb !< cached lower bound for x-id on fine grid (coarse\%ncells)
@@ -145,10 +158,20 @@ module mo_grid_scaler
     procedure, public :: init => scaler_init
     procedure, public :: destroy => scaler_destroy
     procedure, private :: reset => scaler_reset
+    !> \name Grid index mapping
+    !! @{
+
     procedure, private :: scaler_coarse_ij, scaler_coarse_ij_cell
+    !> \brief Map a fine-grid cell to coarse-grid indices using fine indices or a packed cell ID.
     generic, public :: coarse_ij => scaler_coarse_ij, scaler_coarse_ij_cell
     procedure, private :: scaler_coarse_bounds, scaler_coarse_bounds_cell
+    !> \brief Return the fine-grid index bounds for a coarse cell given indices or a packed cell ID.
     generic, public :: coarse_bounds => scaler_coarse_bounds, scaler_coarse_bounds_cell
+    !> @}
+
+    !> \name Scaling operators and execution
+    !! @{
+
     procedure, public :: operator_init
     procedure, public :: cell_fraction => scaler_cell_fraction
     procedure, private :: init_fill_map => scaler_init_fill_map
@@ -175,17 +198,13 @@ module mo_grid_scaler
     procedure, private :: scaler_exe_dp_1d_1d, scaler_exe_dp_1d_2d, scaler_exe_dp_2d_1d, scaler_exe_dp_2d_2d
     procedure, private :: scaler_exe_i4_1d_1d, scaler_exe_i4_1d_2d, scaler_exe_i4_2d_1d, scaler_exe_i4_2d_2d
     procedure, private :: scaler_exe_i4_dp_1d_1d, scaler_exe_i4_dp_1d_2d, scaler_exe_i4_dp_2d_1d, scaler_exe_i4_dp_2d_2d
-    !> \brief Execute scaler.
-    !> \details Execute scaler for various IO data formats and types with a specified operator.
-    !! Used operator depends on the scaling mode of the scaler (fine to coarse or coarse to fine).
-    !> \param[in] "integer(i4)/real(dp) :: in_data(..)" packed or unpacked input data on source grid
-    !> \param[out] "integer(i4)/real(dp) :: out_data(..)" packed or unpacked output data on target grid
-    !> \param[in] "integer(i4), optional :: upscaling_operator" upscaling operator (\ref up_a_mean by default)
-    !> \param[in] "integer(i4), optional :: downscaling_operator" downscaling operator (\ref down_nearest by default)
-    !> \param[in] "real(dp), optional :: p" exponent for power norm \ref up_p_mean
-    !> \param[in] "integer(i4), optional :: class_id" class id for \ref up_fraction operator
-    !> \param[in] "integer(i4), optional :: vmin" minimum of values to speed up \ref up_laf operator
-    !> \param[in] "integer(i4), optional :: vmax" maximum of values to speed up \ref up_laf operator
+    !> \brief Scale data from the source grid to the target grid.
+    !! `in_data` and `out_data` can each use the corresponding grid's packed vector
+    !! or full two-dimensional array layout. The overloads accept integer and real data.
+    !! An optional operator overrides the scaler's configured default for its direction.
+    !! For upscaling, the initial default is \ref up_a_mean, and for downscaling it is \ref down_nearest.
+    !! Use `p` for \ref up_p_mean, `class_id` for \ref up_fraction, and optional
+    !! `vmin` and `vmax` to limit the range considered by \ref up_laf where supported.
     !!
     !! Upscaling operator (`upscaling_operator`) can be the following:
     !! - \ref up_p_mean (0): power mean upscaling operator
@@ -237,9 +256,10 @@ module mo_grid_scaler
     procedure, private :: scaler_minloc_dp_1d, scaler_minloc_dp_2d, scaler_minloc_i4_1d, scaler_minloc_i4_2d
     !> \brief Find location of minimum value in coarse cell on fine grid by cell id.
     generic, public :: minloc => scaler_minloc_dp_1d, scaler_minloc_dp_2d, scaler_minloc_i4_1d, scaler_minloc_i4_2d
+    !> @}
+
   end type scaler_t
 
-  !> \class nearest_regridder_t
   !> \brief Nearest-neighbor regridder for arbitrary source and target grids.
   !> \details Builds a target-to-source cell map once and reuses it for packed
   !! and unpacked execute calls. Mapping is done over active source cells only
@@ -288,6 +308,7 @@ module mo_grid_scaler
 contains
 
   !> \brief Clear scaler-owned mappings and caches before initialization.
+  !! \private
   subroutine scaler_reset(this)
     class(scaler_t), intent(inout) :: this !< Scaler to reset.
 
@@ -872,11 +893,12 @@ contains
     !$omp end parallel do
   end subroutine scaler_pack_equal_fraction_1d
 
-  !> \brief Setup nearest-neighbor regridder from source and target grids.
-  !> \details Builds a transient spatial index over the active source cells and
-  !! stores the nearest source cell id for every active target cell. When
-  !! `derive_target_mask=.true.`, the target grid mask is first reduced by
-  !! local source-cell containment before the final active-cell mapping is built.
+  !> \brief Set up nearest-neighbor regridding between source and target grids.
+  !! The resulting map stores one source cell ID per active target cell for
+  !! reuse by `execute`. With mask derivation enabled, initialization can
+  !! modify the supplied target grid in place.
+  !!
+  !! \dotfile nearest-regridder-init.dot "Nearest-neighbor regridder initialization"
   subroutine nearest_regridder_init(this, source_grid, target_grid, use_aux, derive_target_mask)
     class(nearest_regridder_t), intent(inout) :: this
     type(grid_t), pointer, intent(in) :: source_grid

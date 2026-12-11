@@ -1,8 +1,9 @@
 !> \file    01_grids/04_nc_nearest.f90
 !> \copydoc netcdf_nearest_regridder
+!> \sa \ref 01_grids/04_nc_nearest.f90 "Full example with source code"
 
 !> \example 01_grids/04_nc_nearest.f90
-!> \copydoc netcdf_nearest_regridder
+!> \details \copydoc netcdf_nearest_regridder
 
 !> \brief   NetCDF nearest-neighbor regridding example.
 !> \details This program demonstrates nearest-neighbor remapping from a

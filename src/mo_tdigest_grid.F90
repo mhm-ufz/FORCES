@@ -1,5 +1,5 @@
 !> \file mo_tdigest_grid.F90
-!> \copydoc mo_tdigest_grid
+!> \copybrief mo_tdigest_grid
 
 !> \brief Spatial collections of independent or shared t-digests.
 !> \details The caller keeps the grid alive and its geometry, mask, and packing stable.
@@ -7,10 +7,11 @@
 !!          valid cell. Non-finite samples and queries are skipped. Excluded cells, empty digests, and
 !!          non-finite queries yield quiet NaN. Full fields additionally use the grid fill at masked cells.
 !!          Prepare the collection once after updates or merges before evaluating queries.
-!!          Store one digest collection per NetCDF checkpoint. Write the grid's default NetCDF axes first.
+!!          Checkpoint methods require `FORCES_WITH_NETCDF=ON`. Store one digest collection per
+!!          NetCDF checkpoint and write the grid's default NetCDF axes first.
 !!          On read, optionally initialize the caller's grid from the axes and digest_id mask.
 !! \par Example
-!! \ref 01_quantile_mapping.f90 "Weighted t-digests and grid quantile mapping"
+!! \ref 06_tdigest/01_quantile_mapping.f90 "Weighted t-digests and grid quantile mapping"
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_spatial
@@ -33,7 +34,6 @@ module mo_tdigest_grid
 
   public :: tdigest_grid_t
 
-  !> \class tdigest_grid_t
   !> \brief Owned digests and packed cell IDs associated with a caller-owned grid.
   type :: tdigest_grid_t
     private
@@ -82,6 +82,7 @@ module mo_tdigest_grid
 contains
 
   !> \brief Bind an initialized grid and initialize independent digests.
+  !> \private
   subroutine tdgrid_init(this, grid, ndigest, cell_to_digest, compression)
     class(tdigest_grid_t), intent(out) :: this
     type(grid_t), pointer, intent(in) :: grid !< Caller-owned grid target.
@@ -251,7 +252,8 @@ contains
   !> \brief Merge a stable source into an exclusive destination in this collection.
   subroutine tdgrid_merge_ids(this, dst, src)
     class(tdigest_grid_t), intent(inout) :: this
-    integer(i4), intent(in) :: dst, src !< Distinct one-based digest IDs.
+    integer(i4), intent(in) :: dst !< One-based ID of the destination digest.
+    integer(i4), intent(in) :: src !< One-based ID of a distinct source digest.
 
     if (.not.allocated(this%digests)) call error_message("tdigest_grid: collection must be initialized")
     if (min(dst,src) < 1_i4 .or. max(dst,src) > size(this%digests)) &
@@ -417,7 +419,8 @@ contains
     class(tdigest_grid_t), intent(in) :: this
     real(dp), intent(in) :: values(:,:) !< Grid values in (x,y) order.
     real(dp), intent(out) :: probabilities(:,:) !< CDF results in grid order.
-    real(dp), intent(out) :: input_scratch(:), output_scratch(:) !< Packed scratch arrays.
+    real(dp), intent(out) :: input_scratch(:) !< Scratch for packed input values, length grid%ncells.
+    real(dp), intent(out) :: output_scratch(:) !< Scratch for packed probabilities, length grid%ncells.
 
     call this%check_packed(size(input_scratch,kind=i8))
     call this%grid%pack_into(values, input_scratch)
@@ -430,7 +433,8 @@ contains
     class(tdigest_grid_t), intent(in) :: this
     real(dp), intent(in) :: probabilities(:,:) !< Probabilities in grid order.
     real(dp), intent(out) :: values(:,:) !< Quantile results in grid order.
-    real(dp), intent(out) :: input_scratch(:), output_scratch(:) !< Packed scratch arrays.
+    real(dp), intent(out) :: input_scratch(:) !< Scratch for packed probabilities, length grid%ncells.
+    real(dp), intent(out) :: output_scratch(:) !< Scratch for packed quantile values, length grid%ncells.
 
     call this%check_packed(size(input_scratch,kind=i8))
     call this%grid%pack_into(probabilities, input_scratch)

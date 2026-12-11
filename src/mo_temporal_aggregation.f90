@@ -1,5 +1,5 @@
 !> \file mo_temporal_aggregation.f90
-!> \copydoc mo_temporal_aggregation
+!> \copybrief mo_temporal_aggregation
 
 !> \brief Temporal aggregation for time series (averaging)
 !> \details This module does temporal aggregation (averaging) of time series

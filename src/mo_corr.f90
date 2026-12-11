@@ -1,5 +1,5 @@
 !> \file mo_corr.f90
-!> \copydoc mo_corr
+!> \copybrief mo_corr
 
 !> \brief Provides autocorrelation function calculations.
 !> \author Sebastian Mueller
@@ -66,15 +66,17 @@ CONTAINS
 
   ! ------------------------------------------------------------------
 
+  !> \brief Compute double-precision autocorrelation at one lag.
+  !! Each lag requires at least one included pair and nonzero variance among the included values.
   FUNCTION autocorr_dp(x, k, mask) result(acf)
 
     USE mo_moment, ONLY: moment
 
     IMPLICIT NONE
 
-    REAL(dp), DIMENSION(:), INTENT(IN) :: x
-    INTEGER(i4), INTENT(IN) :: k
-    LOGICAL, DIMENSION(:), OPTIONAL, INTENT(IN) :: mask
+    REAL(dp), DIMENSION(:), INTENT(IN) :: x !< Time series at equally spaced steps.
+    INTEGER(i4), INTENT(IN) :: k !< Lag in time steps. Its absolute value must be smaller than size(x).
+    LOGICAL, DIMENSION(:), OPTIONAL, INTENT(IN) :: mask !< Mask of the same length as x. Include both samples in a pair.
     REAL(dp) :: acf
 
     INTEGER(i4) :: kk  ! absolute value of lag k
@@ -104,15 +106,17 @@ CONTAINS
 
   END FUNCTION autocorr_dp
 
+  !> \brief Compute single-precision autocorrelation at one lag.
+  !! Each lag requires at least one included pair and nonzero variance among the included values.
   FUNCTION autocorr_sp(x, k, mask) result(acf)
 
     USE mo_moment, ONLY: moment
 
     IMPLICIT NONE
 
-    REAL(sp), DIMENSION(:), INTENT(IN) :: x
-    INTEGER(i4), INTENT(IN) :: k
-    LOGICAL, DIMENSION(:), OPTIONAL, INTENT(IN) :: mask
+    REAL(sp), DIMENSION(:), INTENT(IN) :: x !< Time series at equally spaced steps.
+    INTEGER(i4), INTENT(IN) :: k !< Lag in time steps. Its absolute value must be smaller than size(x).
+    LOGICAL, DIMENSION(:), OPTIONAL, INTENT(IN) :: mask !< Mask of the same length as x. Include both samples in a pair.
     REAL(sp) :: acf
 
     INTEGER(i4) :: kk  ! absolute value of lag k
@@ -142,13 +146,15 @@ CONTAINS
 
   END FUNCTION autocorr_sp
 
+  !> \brief Compute double-precision autocorrelation at multiple lags.
+  !! Each lag requires at least one included pair and nonzero variance among the included values.
   FUNCTION autocorr_1d_dp(x, k, mask) result(acf)
 
     IMPLICIT NONE
 
-    REAL(dp), DIMENSION(:), INTENT(IN) :: x
-    INTEGER(i4), DIMENSION(:), INTENT(IN) :: k
-    LOGICAL, DIMENSION(:), OPTIONAL, INTENT(IN) :: mask
+    REAL(dp), DIMENSION(:), INTENT(IN) :: x !< Time series at equally spaced steps.
+    INTEGER(i4), DIMENSION(:), INTENT(IN) :: k !< Lags in time steps. Each absolute lag must be smaller than size(x).
+    LOGICAL, DIMENSION(:), OPTIONAL, INTENT(IN) :: mask !< Mask of the same length as x. Include both samples in a pair.
     INTEGER(i4) :: i
     REAL(dp), DIMENSION(size(k)) :: acf
 
@@ -165,13 +171,15 @@ CONTAINS
 
   END FUNCTION autocorr_1d_dp
 
+  !> \brief Compute single-precision autocorrelation at multiple lags.
+  !! Each lag requires at least one included pair and nonzero variance among the included values.
   FUNCTION autocorr_1d_sp(x, k, mask) result(acf)
 
     IMPLICIT NONE
 
-    REAL(sp), DIMENSION(:), INTENT(IN) :: x
-    INTEGER(i4), DIMENSION(:), INTENT(IN) :: k
-    LOGICAL, DIMENSION(:), OPTIONAL, INTENT(IN) :: mask
+    REAL(sp), DIMENSION(:), INTENT(IN) :: x !< Time series at equally spaced steps.
+    INTEGER(i4), DIMENSION(:), INTENT(IN) :: k !< Lags in time steps. Each absolute lag must be smaller than size(x).
+    LOGICAL, DIMENSION(:), OPTIONAL, INTENT(IN) :: mask !< Mask of the same length as x. Include both samples in a pair.
     INTEGER(i4) :: i
     REAL(sp), DIMENSION(size(k)) :: acf
 

@@ -1,5 +1,5 @@
 !> \file mo_utils.f90
-!> \copydoc mo_utils
+!> \copybrief mo_utils
 
 !> \brief General utilities for the CHS library
 !> \details This module provides general utilities such as comparisons of two reals.
@@ -532,17 +532,21 @@ MODULE mo_utils
 
   !> \brief abstract interface for a relational operator on double precision arguments
   abstract interface
+    !> \brief Compare two double-precision values using a caller-supplied relation.
     logical pure function relational_operator_dp(a, b) result(boolean)
       import dp
-      real(dp), intent(in) :: a, b
+      real(dp), intent(in) :: a !< Left operand.
+      real(dp), intent(in) :: b !< Right operand.
     end function relational_operator_dp
   end interface
 
   !> \brief abstract interface for a relational operator on single precision arguments
   abstract interface
+    !> \brief Compare two single-precision values using a caller-supplied relation.
     logical pure function relational_operator_sp(a, b) result(boolean)
       import sp
-      real(sp), intent(in) :: a, b
+      real(sp), intent(in) :: a !< Left operand.
+      real(sp), intent(in) :: b !< Right operand.
     end function relational_operator_sp
   end interface
 

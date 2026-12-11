@@ -1,5 +1,5 @@
 !> \file mo_standard_score.f90
-!> \copydoc mo_standard_score
+!> \copybrief mo_standard_score
 
 !> \brief Routines for calculating the normalization (anomaly)/standard score/z score and the
 !!        deseasonalized (standard score on monthly basis) values of a time series.

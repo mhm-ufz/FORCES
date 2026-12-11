@@ -34,6 +34,7 @@ spatial patterns. Dataset readers and writers are collected in \ref f_io.
 - \ref 01_grids/04_nc_nearest.f90 demonstrates nearest-neighbor grid mapping.
 - \ref 01_grids/05_grid_fill_border.f90 fills missing DEM cells from its border.
 - \ref 05_points/02_points_nearest.f90 maps the nearest gauge onto a grid.
+- \ref 06_tdigest/01_quantile_mapping.f90 applies quantile mapping to packed grid cells.
 */
 
 /**
@@ -67,18 +68,23 @@ locate files and directories.
 \defgroup f_statistics Statistics and numerical methods
 \brief Descriptive statistics, transformations, regression, errors, and integration.
 \details Statistical routines provide moments, percentiles, histograms,
-autocorrelation, normalization, outlier detection, and random number generation.
+autocorrelation, normalization, outlier detection, explicit-state random number
+generation, and weighted streaming distributions.
 Numerical tools cover polynomial operations and integration, linear and kernel
 regression, density estimation, and error measures. Parameter optimization and
 posterior sampling are collected in \ref f_optimization.
+\par Example
+\ref 06_tdigest/01_quantile_mapping.f90 queries a weighted t-digest and applies quantile mapping.
 */
 
 /**
 \defgroup f_optimization Optimization and sampling
 \brief Parameter search algorithms, objective interfaces, and posterior sampling.
 \details Simulated annealing, Dynamically Dimensioned Search, Nelder-Mead, and
-Shuffled Complex Evolution minimize objective functions. Markov chain Monte
-Carlo samples posterior distributions. Shared objective types, evaluation
+Shuffled Complex Evolution minimize objective functions. Pareto Archived
+Dynamically Dimensioned Search approximates a multi-objective Pareto front,
+and one-at-a-time finite differences estimate local parameter sensitivity.
+Markov chain Monte Carlo samples posterior distributions. Shared objective types, evaluation
 helpers, and benchmark cost and likelihood functions support these algorithms.
 */
 
@@ -98,66 +104,89 @@ PDF styles, figures, release history, and Read the Docs build support.
 /**
 \dir examples
 \brief Standalone programs demonstrating the FORCES library.
-\details Examples cover structured grids, directed acyclic graphs, logging,
-array utilities, and point time series. Build and run a program from the
-repository root, for example:
-\code{.sh}
-cmake -S . -B build_example -DFORCES_EXE=examples/04_utils/01_prefix_sum.f90
-cmake --build build_example --parallel 4
-./build_example/main
-\endcode
-Use the repository root as the working directory for examples that read fixtures
-from \c src/pf_tests/files. NetCDF examples require FORCES_WITH_NETCDF=ON.
+\details See the \ref forces_examples "Examples overview" in the Examples menu.
+
+\par Choose an example
+\snippet{doc} examples/README.md example-scopes
+
+\par Build and run
+\snippet{doc} examples/README.md example-build
 */
 
 /**
 \dir examples/01_grids
 \brief Structured grid regridding, NetCDF output, and border filling.
-\details
-- \ref 01_grids/01_regridding.f90 demonstrates DEM regridding from an ASCII input.
-- \ref 01_grids/02_nc_output.f90 writes grid variables to NetCDF.
-- \ref 01_grids/03_nc_regridder.f90 regrids NetCDF data between structured grids.
-- \ref 01_grids/04_nc_nearest.f90 demonstrates nearest-neighbor grid mapping.
-- \ref 01_grids/05_grid_fill_border.f90 writes a DEM border mask and fills missing
-  cells using nearest source border cells.
+\par Examples
+<!-- [example-grids] -->
+- \ref 01_grids/01_regridding.f90 "01_regridding.f90" regrids a DEM from an ASCII input.
+- \ref 01_grids/02_nc_output.f90 "02_nc_output.f90" writes grid variables to NetCDF.
+- \ref 01_grids/03_nc_regridder.f90 "03_nc_regridder.f90" regrids NetCDF data between structured grids.
+- \ref 01_grids/04_nc_nearest.f90 "04_nc_nearest.f90" demonstrates nearest-neighbor grid mapping.
+- \ref 01_grids/05_grid_fill_border.f90 "05_grid_fill_border.f90" writes a DEM border mask and fills
+  missing cells using the nearest source border cells.
+<!-- [example-grids] -->
 */
 
 /**
 \dir examples/02_dag
 \brief Directed acyclic graph construction and ordering.
-\details
-- \ref 02_dag/01_dag_sort.f90 demonstrates topological and level-based sorting.
-- \ref 02_dag/02_branching.f90 builds a branching graph from downstream links
+\par Examples
+<!-- [example-dag] -->
+- \ref 02_dag/01_dag_sort.f90 "01_dag_sort.f90" demonstrates topological and level-based sorting.
+- \ref 02_dag/02_branching.f90 "02_branching.f90" builds a branching graph from downstream links
   and traverses its levels from either roots or leaves.
+<!-- [example-dag] -->
 */
 
 /**
 \dir examples/03_log
 \brief Command-line configuration of application logging.
-\details \ref 03_log/01_logging_cli.F90 combines mo_cli with the logging.h macros
-and mo_logging. It demonstrates log-level options and redirection to a log file.
-The uppercase \c .F90 extension enables preprocessing of the logging macros.
+\par Examples
+<!-- [example-log] -->
+- \ref 03_log/01_logging_cli.F90 "01_logging_cli.F90" configures log levels and log-file redirection
+  with mo_cli, mo_logging, and the logging.h macros. The uppercase `.F90` extension enables
+  preprocessing of the logging macros.
+<!-- [example-log] -->
 */
 
 /**
 \dir examples/04_utils
-\brief Array and string utility examples.
-\details \ref 04_utils/01_prefix_sum.f90 compares mo_utils prefix sums and
-cumulative sums, including shifted output and a starting offset. With OpenMP
-enabled, it also reports timings for larger arrays. \ref 04_utils/02_strings.f90
-demonstrates heterogeneous string lengths and per-element conversion diagnostics.
+\brief Array, string, and CSV utility examples.
+\par Examples
+<!-- [example-utils] -->
+- \ref 04_utils/01_prefix_sum.f90 "01_prefix_sum.f90" compares mo_utils prefix and cumulative sums
+  with shifted output and a starting offset. It also times larger arrays with OpenMP enabled.
+- \ref 04_utils/02_strings.f90 "02_strings.f90" demonstrates heterogeneous string lengths and
+  per-element conversion diagnostics.
+- \ref 04_utils/03_csv.f90 "03_csv.f90" reads typed columns from a soil lookup table. Run it from
+  the repository root to resolve \c examples/04_utils/data/soil.csv.
+<!-- [example-utils] -->
 */
 
 /**
 \dir examples/05_points
 \brief Point data, nearest-neighbor mapping, and time-series NetCDF I/O.
-\details
-- \ref 05_points/01_points_io.f90 writes synthetic discharge on gauge locations.
-- \ref 05_points/02_points_nearest.f90 maps the nearest gauge onto a regular grid.
-- \ref 05_points/03_points_timeseries_io.f90 writes station IDs and discharge
+\par Examples
+<!-- [example-points] -->
+- \ref 05_points/01_points_io.f90 "01_points_io.f90" writes synthetic discharge on gauge locations.
+- \ref 05_points/02_points_nearest.f90 "02_points_nearest.f90" maps the nearest gauge onto a regular grid.
+- \ref 05_points/03_points_timeseries_io.f90 "03_points_timeseries_io.f90" writes station IDs and discharge
   using a point time-series output dataset.
-- \ref 05_points/04_points_timeseries_resample.f90 resamples daily interval means
+- \ref 05_points/04_points_timeseries_resample.f90 "04_points_timeseries_resample.f90" resamples daily interval means
   to hourly values and writes the resulting point time series.
+
 These examples read gauge coordinates from \c src/pf_tests/files/scc_gauges.nc
 and require NetCDF support.
+<!-- [example-points] -->
+*/
+
+/**
+\dir examples/06_tdigest
+\brief Weighted t-digests and grid quantile mapping.
+\par Examples
+<!-- [example-tdigest] -->
+- \ref 06_tdigest/01_quantile_mapping.f90 "01_quantile_mapping.f90" evaluates a weighted CDF and maps
+  model values through reference quantiles in packed cell order. It uses in-memory samples and
+  writes to standard output.
+<!-- [example-tdigest] -->
 */

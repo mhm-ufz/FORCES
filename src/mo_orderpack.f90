@@ -1,7 +1,12 @@
 !> \file mo_orderpack.f90
-!> \copydoc mo_orderpack
+!> \copybrief mo_orderpack
 
 !> \brief Sort and ranking routines
+!> \authors Michel Olagnon
+!> \date 2000-2012
+!> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
+!! FORCES is released under the LGPLv3+ license \license_note
+!!
 !> \details
 !! This module is the Orderpack 2.0 from Michel Olagnon.
 !! It provides order and unconditional, unique, and partial
@@ -9,13 +14,13 @@
 !!
 !! <b> Unconditional ranking </b>
 !!
-!! \code{.f90} subroutine MRGRNK (XVALT, IMULT) \endcode
+!! `subroutine MRGRNK (XVALT, IMULT)`
 !!
 !! Ranks array XVALT into index array IRNGT, using merge-sort.
 !! For performance reasons, the first 2 passes are taken out of the
 !! standard loop, and use dedicated coding.
 !!
-!! \code{.f90} subroutine MRGREF (XVALT, IRNGT) \endcode
+!! `subroutine MRGREF (XVALT, IRNGT)`
 !!
 !! Ranks array XVALT into index array
 !! IRNGT, using merge-sort. This version is not optimized for performance,
@@ -23,7 +28,7 @@
 !!
 !! <b> Partial ranking </b>
 !!
-!! \code{.f90} subroutine RNKPAR (XVALT, IRNGT, NORD) \endcode
+!! `subroutine RNKPAR (XVALT, IRNGT, NORD)`
 !!
 !! Ranks partially XVALT by IRNGT,
 !! up to order NORD (refined for speed). This routine uses a pivoting
@@ -36,12 +41,12 @@
 !! exactly NORD, and then uses an insertion sort to rank this set, since
 !! it is supposedly small.
 !!
-!! \code{.f90} subroutine RAPKNR (XVALT, IRNGT, NORD) \endcode
+!! `subroutine RAPKNR (XVALT, IRNGT, NORD)`
 !!
 !! Same as RNKPAR, but in
 !! decreasing order (RAPKNR = RNKPAR spelt backwards).
 !!
-!! \code{.f90} subroutine REFPAR (XVALT, IRNGT, NORD) \endcode
+!! `subroutine REFPAR (XVALT, IRNGT, NORD)`
 !!
 !! Ranks partially XVALT by IRNGT,
 !! up to order NORD This version is not optimized for performance, and is
@@ -52,7 +57,7 @@
 !! number of values lower than the pivot to exactly NORD, and then uses
 !! an insertion sort to rank this set, since it is supposedly small.
 !!
-!! \code{.f90} subroutine RINPAR (XVALT, IRNGT, NORD) \endcode
+!! `subroutine RINPAR (XVALT, IRNGT, NORD)`
 !!
 !! Ranks partially XVALT by IRNGT,
 !! up to order NORD This version is not optimized for performance, and is
@@ -62,7 +67,7 @@
 !! behavior (intially inverse sorted) can easily happen. In many cases,
 !! the refined quicksort method is faster.
 !!
-!! \code{.f90} integer function INDNTH (XVALT, NORD) \endcode
+!! `integer function INDNTH (XVALT, NORD)`
 !!
 !! Returns the index of the NORDth
 !! value of XVALT (in increasing order) This routine uses a pivoting
@@ -75,7 +80,7 @@
 !! exactly NORD, and then takes out the original index of the maximum
 !! value in this set.
 !!
-!! \code{.f90} subroutine INDMED (XVALT, INDM) \endcode
+!! `subroutine INDMED (XVALT, INDM)`
 !!
 !! Returns the index of the median
 !! (((Size(XVALT)+1))/2th value) of XVALT This routine uses the recursive
@@ -90,7 +95,7 @@
 !!
 !! <b> Unique ranking </b>
 !!
-!! \code{.f90} subroutine UNIRNK (XVALT, IRNGT, NUNI) \endcode
+!! `subroutine UNIRNK (XVALT, IRNGT, NUNI)`
 !!
 !! Ranks an array, removing
 !! duplicate entries (uses merge sort).  The routine is similar to pure
@@ -98,7 +103,7 @@
 !! correspond to duplicate entries. For performance reasons, the first 2
 !! passes are taken out of the standard loop, and use dedicated coding.
 !!
-!! \code{.f90} subroutine UNIPAR (XVALT, IRNGT, NORD) \endcode
+!! `subroutine UNIPAR (XVALT, IRNGT, NORD)`
 !!
 !! Ranks partially XVALT by IRNGT,
 !! up to order NORD at most, removing duplicate entries This routine uses
@@ -113,7 +118,7 @@
 !! first values in ILOWT correspond to distinct values of the input
 !! array.
 !!
-!! \code{.f90} subroutine UNIINV (XVALT, IGOEST) \endcode
+!! `subroutine UNIINV (XVALT, IGOEST)`
 !!
 !! Inverse ranking of an array, with
 !! removal of duplicate entries The routine is similar to pure merge-sort
@@ -122,7 +127,7 @@
 !! performance reasons, the first 2 passes are taken out of the standard
 !! loop, and use dedicated coding.
 !!
-!! \code{.f90} subroutine MULCNT (XVALT, IMULT) \endcode
+!! `subroutine MULCNT (XVALT, IMULT)`
 !!
 !! Gives, for each array value, its
 !! multiplicity The number of times that a value appears in the array is
@@ -140,7 +145,7 @@
 !! such that no element moves from its initial location, and 1 such that
 !! the permutation is fully random.
 !!
-!! \code{.f90} subroutine CTRPER (XVALT, PCLS) \endcode
+!! `subroutine CTRPER (XVALT, PCLS)`
 !!
 !! Permute array XVALT randomly, but
 !! leaving elements close to their initial locations The routine takes
@@ -162,7 +167,7 @@
 !! i.e. to reconstruct a realistic dataset, though very likely not to be
 !! the true one.
 !!
-!! \code{.f90} program GIVCOR \endcode
+!! `program GIVCOR`
 !!
 !! Given two arrays of equal length of unordered values,
 !! find a "matching value" in the second array for each value in the
@@ -190,7 +195,7 @@
 !!
 !! <b> Full sorting </b>
 !!
-!! \code{.f90} subroutine INSSOR (XVALT) \endcode
+!! `subroutine INSSOR (XVALT)`
 !!
 !! Sorts XVALT into increasing order (Insertion
 !! sort) This subroutine uses insertion sort. It does not use any work
@@ -199,7 +204,7 @@
 !! sorted) can easily happen. In most cases, the quicksort or merge sort
 !! method is faster.
 !!
-!! \code{.f90} subroutine REFSOR (XVALT) \endcode
+!! `subroutine REFSOR (XVALT)`
 !!
 !! Sorts XVALT into increasing order (Quick
 !! sort) This version is not optimized for performance, and is thus not
@@ -209,7 +214,7 @@
 !!
 !! <b> Partial sorting </b>
 !!
-!! \code{.f90} subroutine INSPAR (XVALT, NORD) \endcode
+!! `subroutine INSPAR (XVALT, NORD)`
 !!
 !! Sorts partially XVALT, bringing the
 !! NORD lowest values at the begining of the array.  This subroutine uses
@@ -218,7 +223,7 @@
 !! but worst case behavior can happen fairly probably (initially inverse
 !! sorted). In many cases, the refined quicksort method is faster.
 !!
-!! \code{.f90} function FNDNTH (XVALT, NORD) \endcode
+!! `function FNDNTH (XVALT, NORD)`
 !!
 !! Finds out and returns the NORDth value
 !! in XVALT (ascending order) This subroutine uses insertion sort,
@@ -230,12 +235,12 @@
 !! method implemented by VALNTH / INDNTH is faster, though much more
 !! difficult to read and understand.
 !!
-!! \code{.f90} function VALNTH (XVALT, NORD) \endcode
+!! `function VALNTH (XVALT, NORD)`
 !!
 !! Finds out and returns the NORDth value
 !! in XVALT (ascending order) This subroutine simply calls INDNTH.
 !!
-!! \code{.f90} function VALMED (XVALT) \endcode
+!! `function VALMED (XVALT)`
 !!
 !! Finds out and returns the median(((Size(XVALT)+1))/2th value) of XVALT This routine uses the recursive
 !! procedure described in Knuth, The Art of Computer Programming, vol. 3,
@@ -244,7 +249,7 @@
 !! also has better worst case behavior than VALNTH/INDNTH, and is about
 !! 20% faster in average for random uniformly distributed values.
 !!
-!! \code{.f90} function OMEDIAN (XVALT) \endcode
+!! `function OMEDIAN (XVALT)`
 !!
 !! It is a modified version of VALMED that
 !! provides the average between the two middle values in the case
@@ -252,15 +257,14 @@
 !!
 !! <b> Unique sorting </b>
 !!
-!! \code{.f90} subroutine UNISTA (XVALT, NUNI) \endcode
+!! `subroutine UNISTA (XVALT, NUNI)`
 !!
 !! Removes duplicates from an array This
 !! subroutine uses merge sort unique inverse ranking. It leaves in the
 !! initial set only those entries that are unique, packing the array, and
 !! leaving the order of the retained values unchanged.
-!> \authors Michel Olagnon
-!> \date 2000-2012
-!> \changelog
+!!
+!> \par Changelog
 !! - Matthias Cuntz, Apr 2014
 !!   - adapted to UFZ library
 !!   - one module, cleaned all warnings
@@ -268,8 +272,7 @@
 !!   - replaced floating comparison by ne(), eq(), etc. from mo_utils
 !! - Matthias Cuntz, Jul 2015
 !!   - median -> omedian
-!> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
-!! FORCES is released under the LGPLv3+ license \license_note
+!!
 !> \ingroup f_core
 MODULE mo_orderpack
 

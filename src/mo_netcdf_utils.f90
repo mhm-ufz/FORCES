@@ -1,5 +1,5 @@
 !> \file    mo_netcdf_utils.f90
-!> \copydoc mo_netcdf_utils
+!> \copybrief mo_netcdf_utils
 
 !> \brief   Shared NetCDF helper routines.
 !> \details This module contains NetCDF-specific helpers that are shared by
@@ -44,7 +44,7 @@ module mo_netcdf_utils
   public :: convert_cf_integer
   public :: cf_packing_omp_min
 
-  integer(i8), parameter :: cf_packing_omp_min = 65536_i8
+  integer(i8), parameter :: cf_packing_omp_min = 65536_i8 !< Minimum element count for parallel CF packing or conversion.
 
   interface read_integral_time_data
     module procedure read_integral_time_data_1d
@@ -79,7 +79,6 @@ module mo_netcdf_utils
     module procedure convert_cf_integer_i8
   end interface convert_cf_integer
 
-  !> \class var
   !> \brief Variable metadata definition for NetCDF IO variables.
   type var
     character(:), allocatable :: name          !< variable name in the NetCDF file (required)
@@ -99,27 +98,29 @@ module mo_netcdf_utils
     procedure, public :: meta => var_meta
   end type var
 
-  !> \class netcdf_packing
   !> \brief Effective CF packing metadata used by the high-level IO modules.
+  !! Decode with `unpacked = packed * scale_factor + add_offset`.
+  !! On input, missing values and validity bounds are checked in the packed domain before decoding.
   type netcdf_packing
-    logical :: enabled = .false.
-    character(:), allocatable :: name
-    character(:), allocatable :: dtype
-    character(:), allocatable :: scale_dtype
-    character(:), allocatable :: kind
-    real(dp) :: scale_factor = 1.0_dp
-    real(dp) :: add_offset = 0.0_dp
-    real(dp) :: fill_value = 0.0_dp
-    real(dp), allocatable :: missing_values(:)
-    logical :: has_valid_min = .false.
-    logical :: has_valid_max = .false.
-    real(dp) :: valid_min = 0.0_dp
-    real(dp) :: valid_max = 0.0_dp
+    logical :: enabled = .false.                  !< Use the CF transform when a scale or offset is configured or present.
+    character(:), allocatable :: name              !< NetCDF variable name.
+    character(:), allocatable :: dtype             !< Integer storage type of the packed variable in the file.
+    character(:), allocatable :: scale_dtype       !< Precision of the transform and its attributes (`f32` or `f64`).
+    character(:), allocatable :: kind              !< Kind of the unpacked real array for output (`sp` or `dp`).
+    real(dp) :: scale_factor = 1.0_dp               !< Multiplier for packed values, defaulting to one.
+    real(dp) :: add_offset = 0.0_dp                  !< Offset added after scaling, defaulting to zero.
+    real(dp) :: fill_value = 0.0_dp                 !< Packed fill code selected for output or read from `_FillValue`.
+    real(dp), allocatable :: missing_values(:)     !< Packed input codes from `_FillValue` and `missing_value`.
+    logical :: has_valid_min = .false.             !< Whether the input defines a lower validity bound.
+    logical :: has_valid_max = .false.             !< Whether the input defines an upper validity bound.
+    real(dp) :: valid_min = 0.0_dp                 !< Inclusive lower bound on valid packed input values, when present.
+    real(dp) :: valid_max = 0.0_dp                 !< Inclusive upper bound on valid packed input values, when present.
   end type netcdf_packing
 
 contains
 
   !> \brief Get variable metadata.
+  !! \private
   !> \return \ref var metadata definition
   type(var) function var_meta(this)
     class(var), intent(in) :: this
@@ -1179,7 +1180,7 @@ contains
     integer(i4), intent(out) :: timestep !< time step indicator
     integer(i4), allocatable, dimension(:), intent(out) :: t_values !< time axis values for end of time spans
     integer(i4), allocatable, dimension(:), intent(out) :: t_bounds !< time axis bound values
-    integer(i4), optional, intent(in) :: timestamp !< timestamp selector when bounds are missing (default: \ref end_timestamp)
+    integer(i4), optional, intent(in) :: timestamp !< timestamp selector when bounds are missing (default: \ref mo_datetime::end_timestamp "end_timestamp")
 
     integer(i4), allocatable, dimension(:) :: tmp_arr
     type(timedelta) :: loc_delta

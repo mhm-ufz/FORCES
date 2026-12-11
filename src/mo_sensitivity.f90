@@ -1,5 +1,5 @@
 !> \file mo_sensitivity.f90
-!> \copydoc mo_sensitivity
+!> \copybrief mo_sensitivity
 
 !> \brief Local one-at-a-time (OAT) parameter sensitivity by finite differences
 !> \details This module computes the local sensitivity of one or several objectives (all of them
@@ -37,20 +37,22 @@
 !! Evaluations that return non-finite objective values (NaN, Inf) give non-finite derivatives for
 !! that parameter; they are reported, not removed.
 !!
-!! \ref composite_sensitivity combines the rows of the Jacobian to one value per parameter, the
-!! composite scaled sensitivity (Hill and Tiedeman 2007; PEST: composite sensitivity):
+!! \ref mo_sensitivity::composite_sensitivity "composite_sensitivity" reduces the Jacobian to one
+!! composite scaled sensitivity per parameter (Hill and Tiedeman 2007; PEST: composite sensitivity):
 !! \f[ css_j = \sqrt{ \frac{1}{m} \sum_{k=1}^{m} \left( w_k J_{kj} s_j \right)^2 } \f]
 !! with objective weights \f$ w_k \f$ (default 1), the number \f$ m \f$ of objectives with
 !! positive weight, and the parameter scaling \f$ s_j \f$ (default 1), e.g. \f$ s_j = |p_j| \f$ for
 !! the relative sensitivity of PEST, or \f$ s_j = p_{max,j} - p_{min,j} \f$ for a range-scaled sensitivity.
 !!
 !!
-!! \ref composite_sensitivity_pest gives the composite sensitivity as written by PEST in its
-!! sensitivity file (*.sen), without parameter scaling and with the division outside of the square root:
+!! \ref mo_sensitivity::composite_sensitivity_pest "composite_sensitivity_pest" gives the composite
+!! sensitivity as written by PEST in its sensitivity file (*.sen), without parameter scaling and
+!! with the division outside of the square root:
 !! \f[ s_j = \frac{1}{m} \sqrt{ \sum_{k=1}^{m} \left( w_k J_{kj} \right)^2 } \f]
 !!
 !! This is an independent implementation of these published methods in Fortran;
 !! it does not contain code from PEST.
+!! This module requires `FORCES_WITH_OPTIMIZATION=ON`.
 !!
 !! \b Literature
 !! 1. Doherty, J. (2015), _Calibration and Uncertainty Analysis for Complex Environmental Models_,
@@ -142,6 +144,11 @@ contains
   !! Number of evaluations: 1 + n (forward) or 1 + 2n (central) for n parameters in the mask,
   !! minus the runs that coincide with the base run at a bound (central differences).
   !!
+  !! Where a difference uses the base run, the optional evaluation values and objectives match
+  !! `pbase` and `fbase`, respectively. Each row of the optional evaluation log contains the
+  !! evaluation number, parameter index, direction (0 base, 1 up, -1 down), parameter value
+  !! and objective values in order.
+  !!
   !! \b Example
   !! \code{.f90}
   !! use mo_optimizee, only: multi_function_optimizee
@@ -160,25 +167,18 @@ contains
     integer(i4), intent(in) :: nobj !< number of objectives (>= 1)
     real(dp), dimension(:), intent(in) :: pbase !< base parameter set (npara), finite and within prange
     real(dp), dimension(:, :), intent(in) :: prange !< parameter ranges (npara, 2): min (:,1) and max (:,2)
-    !> Jacobian (nobj, npara): derivative of objective k with respect to parameter j;
-    !! 0 for parameters that are not in the mask
-    real(dp), dimension(:, :), allocatable, intent(out) :: jac
+    real(dp), dimension(:, :), allocatable, intent(out) :: jac !< Jacobian (nobj, npara), zero for masked-out parameters.
     integer(i4), optional, intent(in) :: forcen !< sens_forward (always_2) or sens_central (always_3, default)
-    !> increment type: sens_inc_relative (default), sens_inc_absolute or sens_inc_range
-    integer(i4), optional, intent(in) :: inctyp
+    integer(i4), optional, intent(in) :: inctyp !< sens_inc_relative (default), sens_inc_absolute or sens_inc_range.
     real(dp), optional, intent(in) :: derinc !< increment (> 0), see \ref oat_increment (default: 0.01)
     real(dp), optional, intent(in) :: derinclb !< lower bound of a relative increment (>= 0, default: 0)
     logical, dimension(:), optional, intent(in) :: mask !< parameters to be analysed (npara) (default: all .true.)
     real(dp), dimension(:), allocatable, optional, intent(out) :: fbase !< objectives of the base run (nobj)
-    !> objectives at the upper (fplus) and lower (fminus) parameter values (nobj, npara);
-    !! equal to fbase where the base run is used (forward differences, bounds, parameters not in the mask)
-    real(dp), dimension(:, :), allocatable, optional, intent(out) :: fplus, fminus
-    !> upper (pplus) and lower (pminus) parameter values used for the differences (npara);
-    !! equal to pbase where the base run is used
-    real(dp), dimension(:), allocatable, optional, intent(out) :: pplus, pminus
-    !> file with one line per evaluation: eval, parameter, direction (0 base, 1 up, -1 down),
-    !! parameter value, f(1:nobj) (default: none)
-    character(len = *), optional, intent(in) :: tmp_file
+    real(dp), dimension(:, :), allocatable, optional, intent(out) :: fplus !< Objectives at pplus (nobj, npara).
+    real(dp), dimension(:, :), allocatable, optional, intent(out) :: fminus !< Objectives at pminus (nobj, npara).
+    real(dp), dimension(:), allocatable, optional, intent(out) :: pplus !< Upper evaluation values (npara).
+    real(dp), dimension(:), allocatable, optional, intent(out) :: pminus !< Lower evaluation values (npara).
+    character(len = *), optional, intent(in) :: tmp_file !< Evaluation log path. Omit to skip logging.
     integer(i4), optional, intent(out) :: neval !< number of evaluations
 
     integer(i4) :: npara, j, iforcen, iinctyp, ne, nbad, u
@@ -332,11 +332,12 @@ contains
 
   contains
 
-    ! evaluate the objectives at x and append a line to tmp_file
+    !> \brief Evaluate all objectives at the current parameter set and optionally log the result.
+    !> \private
     subroutine run(ipara, direction, f)
-      integer(i4), intent(in) :: ipara     ! changed parameter (0: base run)
-      integer(i4), intent(in) :: direction ! 0 base, 1 up, -1 down
-      real(dp), dimension(:), intent(out) :: f
+      integer(i4), intent(in) :: ipara !< Changed parameter index, or zero for the base run.
+      integer(i4), intent(in) :: direction !< Zero for the base run, 1 for an increase, -1 for a decrease.
+      real(dp), dimension(:), intent(out) :: f !< Evaluated objectives in objective order.
       integer(i4) :: uu
       real(dp) :: xval
 

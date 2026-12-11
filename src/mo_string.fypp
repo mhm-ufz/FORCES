@@ -5,7 +5,7 @@
 #:set OPERATORS = [('eq', '=='), ('ne', '/='), ('lt', '<'), ('le', '<='), ('gt', '>'), ('ge', '>='), ('concat', '//')]
 #:set OPERANDS = [('string', 'string'), ('string', 'char'), ('char', 'string')]
 !> \file mo_string.f90
-!> \copydoc mo_string
+!> \copybrief mo_string
 
 !> \brief Variable-length strings with value semantics and checked typed conversions.
 !> \details A default-declared or cleared string has length zero. Character content is
@@ -17,6 +17,14 @@
 !! and FORCES `puredate`, `puretime`, and `datetime` values. Real and logical conversion follows mo_string_conversion.
 !! Use `write(unit, '(DT)') value` to write the exact text. List-directed output
 !! uses character formatting. Namelist output and DT options report an I/O error.
+!! \par Public re-exports
+!! - \ref mo_string_conversion::string_ok "STRING_OK"
+!! - \ref mo_string_conversion::string_err_syntax "STRING_ERR_SYNTAX"
+!! - \ref mo_string_conversion::string_err_range "STRING_ERR_RANGE"
+!! - \ref mo_string_conversion::string_err_format "STRING_ERR_FORMAT"
+!! - \ref mo_string_conversion::string_err_alloc "STRING_ERR_ALLOC"
+!! \par Example
+!! \ref 04_utils/02_strings.f90 "Store variable-length labels and convert text to integers"
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_core
@@ -34,7 +42,6 @@ module mo_string
 
   public :: string, STRING_OK, STRING_ERR_SYNTAX, STRING_ERR_RANGE, STRING_ERR_FORMAT, STRING_ERR_ALLOC
 
-  !> \class string
   !> \brief Owns an exact-length character value.
   !> \details Checked typed getters and setters accept optional stat and errmsg outputs.
   !! Either output enables recovery. On success stat is zero and errmsg is blank.
@@ -64,24 +71,36 @@ module mo_string
     #:for kind, dtype in VALUE_KINDS_TYPES
     procedure, private :: string_get_${kind}$, string_set_${kind}$
     #:endfor
+    !> \brief Copy the exact text or convert it to the type and kind of the supplied result.
     generic, public :: get => string_get_char, string_get_i1, string_get_i2, string_get_i4, string_get_i8, &
       string_get_sp, string_get_dp, string_get_lgt, string_get_puredate, string_get_puretime, string_get_datetime
+    !> \brief Replace the text with exact character input or the formatted value of a typed input.
     generic, public :: set => string_set_char, string_set_i1, string_set_i2, string_set_i4, string_set_i8, &
       string_set_sp, string_set_dp, string_set_lgt, string_set_puredate, string_set_puretime, string_set_datetime
+    !> \brief Assign exact default-character text to a string.
     generic, public :: assignment(=) => string_set_char
 
     procedure, private :: string_write_formatted
+    !> \brief Write the string using a DT edit descriptor or list-directed output.
     generic, public :: write(formatted) => string_write_formatted
 
     procedure, private :: string_equals_char, string_equals_string
+    !> \brief Compare with character text or another string, optionally including trailing blanks.
     generic, public :: equals => string_equals_char, string_equals_string
-    #:for name in ['index', 'scan', 'verify']
+    #:for name, summary in [('index', 'Find the position of a substring.'), &
+      & ('scan', 'Find a character from the supplied set.'), ('verify', 'Find a character outside the supplied set.')]
     procedure, private :: string_${name}$_char, string_${name}$_string
+    !> \brief ${summary}$
     generic, public :: ${name}$ => string_${name}$_char, string_${name}$_string
     #:endfor
     #:for name, op in OPERATORS
     procedure, private :: string_${name}$_string_string, string_${name}$_string_char
     procedure, private, pass(rhs) :: string_${name}$_char_string
+    #:if name == 'concat'
+    !> \brief Concatenate text with at least one string operand.
+    #:else
+    !> \brief Compare text with at least one string operand using intrinsic character comparison rules.
+    #:endif
     generic, public :: operator(${op}$) => string_${name}$_string_string, string_${name}$_string_char, string_${name}$_char_string
     #:endfor
   end type string

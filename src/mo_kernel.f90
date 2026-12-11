@@ -1,5 +1,5 @@
 !> \file mo_kernel.f90
-!> \copydoc mo_kernel
+!> \copybrief mo_kernel
 
 !> \brief   Module for kernel regression and kernel density estimation.
 !> \details This module provides routines for kernel regression of data as well as kernel density

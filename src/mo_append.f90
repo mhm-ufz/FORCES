@@ -1,5 +1,5 @@
 !> \file mo_append.f90
-!> \copydoc mo_append
+!> \copybrief mo_append
 
 !> \brief Append values on existing arrays.
 !> \details Provides routines to append (rows) and paste (columns) scalars, vectors,

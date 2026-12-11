@@ -1,5 +1,5 @@
 !> \file mo_percentile.f90
-!> \copydoc mo_percentile
+!> \copybrief mo_percentile
 
 !> \brief  Median and percentiles.
 !> \details This module provides routines for median and percentiles.

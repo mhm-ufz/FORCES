@@ -1,5 +1,5 @@
 !> \file mo_anneal.f90
-!> \copydoc mo_anneal
+!> \copybrief mo_anneal
 
 !> \brief Anneal optimization of cost function.
 !> \details Minimization of cost function and temperature finding of minima.
@@ -288,11 +288,12 @@ MODULE mo_anneal
   PRIVATE
 
   abstract interface
+    !> \brief Compute the bounds of one parameter at the current point.
     subroutine parameter_range(paraset, iPar, rangePar)
       import :: dp, i4
       real(dp), intent(in) :: paraset(:) !< current parameter set
       integer(i4), intent(in) :: iPar !< index of the parameter
-      real(dp), intent(out) :: rangePar(2) !< lower and upper bound of the parameter
+      real(dp), intent(out) :: rangePar(2) !< Lower and upper bounds in that order.
     end subroutine parameter_range
   end interface
 
@@ -317,7 +318,7 @@ CONTAINS
           result(parabest)
 
     IMPLICIT NONE
-    class(optimizee), intent(inout) :: objective                         !< objective to optimize
+    class(optimizee), intent(inout) :: objective                         !< Objective evaluated during the annealing search.
     procedure(parameter_range), optional :: prange_func                  !< parameter bounds at the current point
     real(dp), dimension(:), intent(in) :: para                         !< initial parameter
 
@@ -921,7 +922,7 @@ CONTAINS
   !> \brief Estimate temperature from the requested number of valid samples.
   real(dp) function GetTemperature_dp(objective, paraset, acc_goal, prange, prange_func, &
           samplesize, maskpara, seeds, printflag, weight, maxit, undef_funcval) result(temperature)
-    class(optimizee), intent(inout) :: objective !< objective to sample
+    class(optimizee), intent(inout) :: objective !< Objective evaluated to estimate the starting temperature.
     real(dp), intent(in) :: paraset(:) !< valid starting point
     real(dp), intent(in) :: acc_goal !< target acceptance ratio
     real(dp), optional, intent(in) :: prange(size(paraset), 2) !< lower and upper bound per parameter

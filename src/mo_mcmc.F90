@@ -1,5 +1,5 @@
-!> \file mo_mcmc.f90
-!> \copydoc mo_mcmc
+!> \file mo_mcmc.F90
+!> \copybrief mo_mcmc
 
 !> \brief Monte Carlo Markov Chain sampling.
 !> \details This module is Monte Carlo Markov Chain sampling of a posterior parameter distribution.

@@ -1,8 +1,9 @@
 !> \file    04_utils/01_prefix_sum.f90
 !> \copydoc compare_prefix_sum
+!> \sa \ref 04_utils/01_prefix_sum.f90 "Full example with source code"
 
 !> \example 04_utils/01_prefix_sum.f90
-!> \copydoc compare_prefix_sum
+!> \details \copydoc compare_prefix_sum
 
 !> \brief   Compare mo_utils prefix_sum and cumsum with optional shift/start.
 !> \details Runs small correctness cases and (with OpenMP) optional timing of large arrays.

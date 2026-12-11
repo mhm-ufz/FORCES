@@ -1,5 +1,5 @@
 !> \file mo_sce.F90
-!> \copydoc mo_sce
+!> \copybrief mo_sce
 
 !> \brief Shuffled Complex Evolution optimization algorithm.
 !> \details Optimization algorithm using Shuffled Complex Evolution strategy.
@@ -28,7 +28,10 @@ MODULE mo_sce
   !     PURPOSE
   !>        \brief Shuffled Complex Evolution (SCE) algorithm for global optimization.
   !
-  !>        \details  Shuffled Complex Evolution method for global optimization -- version 2.1\n
+  !>        \details MPI builds accept an optional worker communicator, `comm`. Supply it only
+  !!                  while MPI is active for the whole call. Omit it for local objective evaluation.
+  !!
+  !!                  Shuffled Complex Evolution method for global optimization -- version 2.1\n
   !!                  \n
   !!                  by Qingyun Duan\n
   !!                  Department of Hydrology & Water Resources\n
@@ -82,87 +85,85 @@ MODULE mo_sce
   !!              Effective and Efficient Global Optimization for Conceptual Rainfall-runoff Models
   !!              Water Resources Research, Vol 28(4), pp.1015-1031, 1992.
   !!
-  !>        \param[in] "real(dp) :: pini(:)"                 inital value of decision variables
-  !>        \param[in] "real(dp) :: prange(size(pini),2)"    Min/max range of decision variables
+  !>        \param[in] pini                 inital value of decision variables
+  !>        \param[in] prange    Min/max range of decision variables
   !
   !     INTENT(INOUT)
-  !>        \param[inout] "class(optimizee) :: objective"               Objective to search the optimum
+  !>        \param[inout] objective               Objective to search the optimum
 
   !     INTENT(OUT)
   !         None
   !
   !     INTENT(IN), OPTIONAL
-  !>        \param[in] "integer(i8), optional :: mymaxn"    max no. of trials allowed before optimization is terminated\n
+  !>        \param[in] mymaxn    max no. of trials allowed before optimization is terminated\n
   !>                                                             DEFAULT: 1000_i8
-  !>        \param[in] "logical,     optional :: mymaxit"   maximization (.true.) or minimization (.false.) of function\n
+  !>        \param[in] mymaxit   maximization (.true.) or minimization (.false.) of function\n
   !>                                                             DEFAULT: false
-  !>        \param[in] "integer(i4), optional :: mykstop"   number of shuffling loops in which the criterion value must
+  !>        \param[in] mykstop   number of shuffling loops in which the criterion value must
   !>                                                             change by given percentage before optimiz. is terminated\n
   !>                                                             DEFAULT: 10_i4
-  !>        \param[in] "real(dp),    optional :: mypcento"  percentage by which the criterion value must change in
+  !>        \param[in] mypcento  percentage by which the criterion value must change in
   !>                                                             given number of shuffling loops\n
   !>                                                             DEFAULT: 0.0001_dp
-  !>        \param[in] "real(dp),    optional :: mypeps"    optimization is terminated if volume of complex has
+  !>        \param[in] mypeps    optimization is terminated if volume of complex has
   !>                                                             converged to given percentage of feasible space\n
   !>                                                             DEFAULT: 0.001_dp
-  !>        \param[in] "integer(i8), optional :: myseed"    initial random seed\n
+  !>        \param[in] myseed    initial random seed\n
   !>                                                             DEFAULT: get_timeseed
-  !>        \param[in] "integer(i4), optional :: myngs"     number of complexes in the initial population\n
+  !>        \param[in] myngs     number of complexes in the initial population\n
   !>                                                             DEFAULT: 2_i4
-  !>        \param[in] "integer(i4), optional :: mynpg"     number of points in each complex\n
+  !>        \param[in] mynpg     number of points in each complex\n
   !>                                                             DEFAULT: 2*n+1
-  !>        \param[in] "integer(i4), optional :: mynps"     number of points in a sub-complex\n
+  !>        \param[in] mynps     number of points in a sub-complex\n
   !>                                                             DEFAULT: n+1
-  !>        \param[in] "integer(i4), optional :: mynspl"    number of evolution steps allowed for each complex before
+  !>        \param[in] mynspl    number of evolution steps allowed for each complex before
   !>                                                             complex shuffling\n
   !>                                                             DEFAULT: 2*n+1
-  !>        \param[in] "integer(i4), optional :: mymings"   minimum number of complexes required, if the number of
+  !>        \param[in] mymings   minimum number of complexes required, if the number of
   !>                                                             complexes is allowed to reduce as the
   !>                                                             optimization proceeds\n
   !>                                                             DEFAULT: ngs = number of complexes in initial population
-  !>        \param[in] "integer(i4), optional :: myiniflg"  flag on whether to include the initial point in population\n
+  !>        \param[in] myiniflg  flag on whether to include the initial point in population\n
   !>                                                             0, not included\n
   !>                                                             1, included (DEFAULT)
-  !>        \param[in] "integer(i4), optional :: myprint"   flag for controlling print-out after each shuffling loop\n
+  !>        \param[in] myprint   flag for controlling print-out after each shuffling loop\n
   !>                                                             0, print information on the best point of the population\n
   !>                                                             1, print information on every point of the population\n
   !>                                                             2, no printing (DEFAULT)
   !>                                                             3, same as 0 but print progress '.' on every function call
   !>                                                             4, same as 1 but print progress '.' on every function call
-  !>        \param[in] "logical, optional       :: mymask(size(pini))"
+  !>        \param[in] mymask
   !>                                                        parameter included in optimization (true) or discarded (false)
   !>                                                             DEFAULT: .true.
-  !>        \param[in] "real(dp),    optional :: myalpha"   parameter for reflection  of points in complex\n
+  !>        \param[in] myalpha   parameter for reflection  of points in complex\n
   !>                                                             DEFAULT: 0.8_dp
-  !>        \param[in] "real(dp),    optional :: mybeta"    parameter for contraction of points in complex\n
+  !>        \param[in] mybeta    parameter for contraction of points in complex\n
   !>                                                             DEFAULT: 0.45_dp
-  !>        \param[in]  "character(len=*), optional  :: tmp_file" if given: write results after each evolution loop
+  !>        \param[in]  tmp_file if given: write results after each evolution loop
   !>                                                              to temporal output file of that name\n
   !>                                                              \# of headlines: 7\n
   !>                                                              format: '\# nloop   icall   ngs1   bestf   worstf ... \n
   !>                                                                         ... gnrng   (bestx(j),j=1,nn)'
-  !>        \param[in]  "character(len=*), optional  :: popul_file" if given: write whole population to file of that name\n
+  !>        \param[in]  popul_file if given: write whole population to file of that name\n
   !>                                                                \# of headlines: 1 \n
   !>                                                                format: \#_evolution_loop, xf(i), (x(i,j),j=1,nn)\n
   !>                                                                total number of lines written <= neval <= mymaxn\n
-  !>        \param[in]  "logical, optional  :: popul_file_append"   if true, append to existing population file (default: false)\n
-  !>        \param[in]  "logical, optional  :: parallel"    sce runs in parallel (true) or not (false)
+  !>        \param[in]  popul_file_append   if true, append to existing population file (default: false)\n
+  !>        \param[in]  parallel    sce runs in parallel (true) or not (false)
   !>                                                             parallel sce should only be used if model/ objective
   !>                                                             is not parallel
   !>                                                             DEFAULT: .false.
-  !>        \param[in]  "logical, optional  :: restart"                  if .true.: restart former sce run from restart_file
-  !>        \param[in]  "character(len=*), optional  :: restart_file"    file name for read/write of restart file
+  !>        \param[in]  restart                  if .true.: restart former sce run from restart_file
+  !>        \param[in]  restart_file    file name for read/write of restart file
   !>                                                                     (default: mo_sce.restart)
-  !>        \param[in] "type(MPI_Comm), optional :: comm" MPI worker communicator in MPI builds.
-  !!                  Omit it for local objective evaluation. A supplied communicator requires caller-managed active MPI.
   !
   !     INTENT(INOUT), OPTIONAL
   !         None
   !
   !     INTENT(OUT), OPTIONAL
-  !>        \param[out] "real(dp),    optional              :: bestf"       the best value of the function.
-  !>        \param[out] "integer(i8), optional              :: neval"       number of function evaluations needed.
-  !>        \param[out] "real(dp),    optional, allocatable :: history(:)"  the history of best function values,
+  !>        \param[out] bestf       the best value of the function.
+  !>        \param[out] neval       number of function evaluations needed.
+  !>        \param[out] history  the history of best function values,
   !>                                                                        history(neval)=bestf
   !
   !     RETURN
@@ -301,7 +302,7 @@ CONTAINS
     logical, optional, intent(in) :: restart     ! if .true., start from restart file
     character(len = *), optional, intent(in) :: restart_file ! restart file name (default: mo_sce.restart)
 #ifdef MPI
-    type(MPI_Comm), optional, intent(in) :: comm !< MPI worker communicator, valid during this call
+    type(MPI_Comm), optional, intent(in) :: comm !< Worker communicator. The caller must keep MPI active during this call.
 #endif
     real(dp), optional, intent(out) :: bestf       ! function value of bestx(.)
     integer(i8), optional, intent(out) :: neval       ! number of function evaluations
@@ -1456,11 +1457,13 @@ CONTAINS
 #endif
   contains
 
+    !> \brief Report the current best solution and its objective value.
+    !> \private
     subroutine write_best_intermediate(to_file)
 
       implicit none
 
-      logical, intent(in) :: to_file
+      logical, intent(in) :: to_file !< True to append to the progress file, false to report through messaging.
       character(len=32000) :: diagnostic_text ! Local reusable diagnostic formatting buffer
       integer(i4) :: ll
 

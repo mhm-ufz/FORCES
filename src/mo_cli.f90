@@ -1,5 +1,5 @@
 !> \file    mo_cli.f90
-!> \copydoc mo_cli
+!> \copybrief mo_cli
 
 !> \brief   Module to parse command line arguments.
 !> \version 0.1
@@ -73,7 +73,6 @@ module mo_cli
 
   private
 
-  !> \class   option
   !> \brief   This is a container for a single command line option.
   type, public :: option
     character(:), allocatable :: help !< description of the option
@@ -99,7 +98,6 @@ module mo_cli
     procedure new_option
   end interface option
 
-  !> \class   cli_parser
   !> \brief   This is a parser for command line arguments.
   !> \details \copydetails mo_cli
   type, public :: cli_parser
