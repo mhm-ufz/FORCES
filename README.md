@@ -81,4 +81,6 @@ normal library builds do not require pFUnit.
 
 ## License <!--! {#license-overview} -->
 
-LGPLv3 (c) 2005-2026 CHS-Developers. See [LICENSE.md](LICENSE.md).
+Copyright (c) 2005-2026 CHS-Developers. FORCES is licensed under
+`LGPL-3.0-or-later`. The FORCES logo is available under CC BY 4.0.
+See the [license overview](LICENSE.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

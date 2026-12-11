@@ -12,6 +12,7 @@
     <tab type="usergroup" visible="yes" title="About" url="[none]">
       <tab type="user" title="Changelog" url="@ref changelog"/>
       <tab type="user" title="License" url="@ref license"/>
+      <tab type="user" title="Third-party notices" url="@ref third_party_notices"/>
       <tab type="user" title="Repository instructions" url="@ref repository_instructions"/>
     </tab>
     <tab type="topics" visible="yes" title="Library sections" intro="Browse FORCES modules by functionality."/>

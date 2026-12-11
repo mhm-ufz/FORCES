@@ -2,12 +2,40 @@
 !> \copybrief mo_opt_functions
 
 !> \brief Added for testing purposes of test_mo_sce, test_mo_dds, test_mo_mcmc
+!> \details Implements standard optimization test functions. See the routine
+!!          documentation for literature references and the \ref third_party_notices
+!!          "third-party notices" for implementation credits and terms.
 !> \author Matthias Cuntz
 !> \date Jul 2012
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_optimization
 MODULE mo_opt_functions
+
+  ! Upstream notice for Song Lin's NGPM v1.4.
+  ! Copyright (c) 2011, Song Lin
+  ! All rights reserved.
+  !
+  ! Redistribution and use in source and binary forms, with or without
+  ! modification, are permitted provided that the following conditions are met:
+  !
+  ! * Redistributions of source code must retain the above copyright notice,
+  !   this list of conditions and the following disclaimer.
+  ! * Redistributions in binary form must reproduce the above copyright notice,
+  !   this list of conditions and the following disclaimer in the documentation
+  !   and/or other materials provided with the distribution
+  !
+  ! THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  ! AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  ! IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+  ! DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE
+  ! FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+  ! DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+  ! SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+  ! CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+  ! OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+  ! OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
   use mo_forces_message, only: error_message, message
 
   use mo_kind, only: i4, dp

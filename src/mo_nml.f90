@@ -1,278 +1,176 @@
 !> \file mo_nml.f90
 !> \copybrief mo_nml
 
-!> \brief Deal with namelist files.
-!> \details This module provides routines to open, close and position namelist files.
-!! - Adapted from Echam5, (C) MPI-MET, Hamburg, Germany
-!> \author L. Kornblueh, MPI, March 2001, original source
+!> \brief Open, close and position namelist files.
+!> \details The file search uses the formatted record scan from nml-tools.
+!! It supports caller-supplied units and can start at the current file position.
 !> \changelog
-!! - Jan 2011, Matthias Cuntz
-!!   - compatible with gfortran <= version 4.3
-!!   - all integer(i4)
-!!   - quiet
-!! - Jan 2013, Matthias Cuntz
-!!   - close_nml with unit, open_nml quiet=.true. default position_nml swap first and status
+!! - Jan 2011, Matthias Cuntz adapted the original ECHAM5 code for gfortran and i4.
+!!   Original ECHAM5 code by L. Kornblueh, MPI-MET, Hamburg, March 2001.
+!! - Dec 2011, the histories of open_nml, close_nml and position_nml credit
+!!   Matthias Cuntz for their ECHAM5 adaptations.
+!! - Jan 2013, Matthias Cuntz added an explicit unit for close_nml and reordered
+!!   the first and status arguments of position_nml.
+!! - Nov 2013, Luis Samaniego updated the comparison syntax in open_nml.
+!! - Dec 2026, replaced the former ECHAM5 implementation using nml-tools
+!!   (https://github.com/MuellerSeb/nml-tools) as the reference.
 !> \authors Matthias Cuntz
 !> \date Jan 2011
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
+!! See the \ref third_party_notices "nml-tools MIT notice" for the adapted code.
 !> \ingroup f_io
-MODULE mo_nml
+module mo_nml
+
+  ! Upstream notice for nml-tools.
+  ! MIT License
+  !
+  ! Copyright (c) 2026 Sebastian Müller
+  !
+  ! Permission is hereby granted, free of charge, to any person obtaining a copy
+  ! of this software and associated documentation files (the "Software"), to deal
+  ! in the Software without restriction, including without limitation the rights
+  ! to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  ! copies of the Software, and to permit persons to whom the Software is
+  ! furnished to do so, subject to the following conditions:
+  !
+  ! The above copyright notice and this permission notice shall be included in all
+  ! copies or substantial portions of the Software.
+  !
+  ! THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  ! IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  ! FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  ! AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  ! LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  ! OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  ! SOFTWARE.
+
+  use, intrinsic :: iso_fortran_env, only: iostat_end, iostat_eor
   use mo_forces_message, only: error_message, message
+  use mo_kind, only: i4
+  use mo_string_utils, only: tolower
 
-  USE mo_kind, ONLY : i4
-  USE mo_string_utils, ONLY : tolower
+  implicit none
+  private
+  public :: open_nml, close_nml, position_nml, nunitnml
+  public :: POSITIONED, MISSING, LENGTH_ERROR, READ_ERROR
 
-  IMPLICIT NONE
+  integer(i4), parameter :: POSITIONED = 0_i4 !< Positioned at the named group.
+  integer(i4), parameter :: MISSING = 1_i4 !< The named group was not found.
+  integer(i4), parameter :: LENGTH_ERROR = 2_i4 !< The requested group name exceeds the supported length.
+  integer(i4), parameter :: READ_ERROR = 3_i4 !< The file could not be read or repositioned.
+  integer, parameter :: max_name_length = 256
+  character(len=*), parameter :: blanks = ' ' // achar(9)
+  character(len=*), parameter :: name_chars = 'abcdefghijklmnopqrstuvwxyz0123456789_'
 
-  PRIVATE
+  !> Default unit remembered by open_nml and reset by close_nml without an explicit unit.
+  integer, save :: nunitnml = -1
 
-  PUBLIC :: open_nml                                      ! open namelist file
-  PUBLIC :: close_nml                                     ! close namelist file
-  PUBLIC :: position_nml                                  ! position namelist file
-  PUBLIC :: nunitnml                                      ! namelist unit
-  PUBLIC :: POSITIONED, MISSING, LENGTH_ERROR, READ_ERROR ! return values from position_nml
+contains
 
-  ! return values in optinal status of function 'position_nml'
-  !> Information: file pointer set to namelist group
-  INTEGER(i4), PARAMETER :: POSITIONED = 0
-  !> Error: namelist group is missing
-  INTEGER(i4), PARAMETER :: MISSING = 1
-  !> Error: namelist group name too long
-  INTEGER(i4), PARAMETER :: LENGTH_ERROR = 2
-  !> Error occured during read of namelist file
-  INTEGER(i4), PARAMETER :: READ_ERROR = 3
+  !> \brief Open a namelist file on the caller's unit and remember that unit as the default.
+  subroutine open_nml(file, unit, quiet)
+    character(len=*), intent(in) :: file !< Namelist file path.
+    integer, intent(in) :: unit !< Caller-supplied Fortran unit.
+    logical, optional, intent(in) :: quiet !< Suppress the opening message if true. Defaults to false.
 
-  !> default namelist unit
-  INTEGER, SAVE :: nunitnml = -1
+    integer :: io_status
+    logical :: suppress_message
 
-  ! ------------------------------------------------------------------
+    suppress_message = .false.
+    if (present(quiet)) suppress_message = quiet
+    if (.not. suppress_message) call message('    This is namelist ', trim(file))
 
-CONTAINS
-
-  ! ------------------------------------------------------------------
-
-  !>    \brief Open a namelist file.
-
-  !>    \details Open a namelist file.
-  !!
-  !!    \b Example
-  !!
-  !!    \code{.f90}
-  !!    call open_nml('namelist.txt',nnml)
-  !!    \endcode
-  !!    See also example in test directory
-
-  !>        \param[in] file   namelist filename
-  !>        \param[in] unit   namelist unit
-  !>       \param[in] quiet   Be verbose or not (default: .true.)\n
-  !!                                                            .true.:  no messages\n
-  !!                                                            .false.: write out messages
-
-  !>    \author Matthias Cuntz
-  !>    \date Dec 2011
-  !!        - modified from Echam5, (C) MPI-MET, Hamburg, Germany
-  !>    \date Jan 2013
-  !!        - quiet=.true. default
-  !>    \author Luis Samaniego
-  !>    \date Nov 2013
-  !!        - comparison statements == -> .eq., etc
-
-  SUBROUTINE open_nml(file, unit, quiet)
-
-    IMPLICIT NONE
-
-    CHARACTER(len = *), INTENT(IN) :: file
-    INTEGER, INTENT(IN) :: unit
-    LOGICAL, INTENT(IN), OPTIONAL :: quiet
-    INTEGER :: istat
-    LOGICAL :: iquiet
-
-    iquiet = .false.
-    if (present(quiet)) iquiet = quiet
-
+    open(unit=unit, file=file, iostat=io_status, status='old', action='read', delim='apostrophe')
+    if (io_status /= 0) call error_message('OPEN_NML: Could not open namelist file ', trim(file))
     nunitnml = unit
-    if (.not. iquiet) &
-      CALL message('    This is namelist ', trim(file))
-    OPEN (nunitnml, file = file, iostat = istat, status = 'old', action = 'read', delim = 'apostrophe')
+  end subroutine open_nml
 
-    IF (istat .ne. 0) &
-      CALL error_message('OPEN_NML: Could not open namelist file ', trim(file))
+  !> \brief Close the specified unit or close and forget the default unit.
+  subroutine close_nml(unit)
+    integer, optional, intent(in) :: unit !< Fortran unit to close. When absent, uses nunitnml.
 
-  END SUBROUTINE open_nml
+    integer :: close_unit, io_status
 
-  ! ------------------------------------------------------------------
+    close_unit = nunitnml
+    if (present(unit)) close_unit = unit
+    if (close_unit < 0) call error_message('CLOSE_NML: No namelist file opened.')
 
-  !>    \brief Close a namelist file.
-
-  !>    \details Close a namelist file.
-  !!
-  !!    \b Example
-  !!
-  !!    \code{.f90}
-  !!    call close_nml()
-  !!    ! or
-  !!    call close_nml(unml)
-  !!    \endcode
-  !!    See also example in test directory
-
-  !>    \param[in] unit   namelist unit
-
-  !>    \note
-  !!    open_nml remembers the namelist unit in the public, save variable nunitnml.\n
-  !!    close_nml uses nunitnml if unit is not given.
-
-  !>    \author Matthias Cuntz
-  !>    \date Dec 2011
-  !!        - modified from Echam5, (C) MPI-MET, Hamburg, Germany
-  !>    \date Jan 2013
-  !!        - unit
-  SUBROUTINE close_nml(unit)
-
-    IMPLICIT NONE
-
-    INTEGER, INTENT(IN), OPTIONAL :: unit
-
-    INTEGER :: istat, nnml
-
-    nnml = nunitnml
-    if (present(unit)) nnml = unit
-
-    IF (nnml .lt. 0) &
-      CALL error_message('CLOSE_NML: No namelist file opened.')
-
-    CLOSE(nnml, IOSTAT = istat)
-
-    IF (istat .ne. 0) &
-      CALL error_message('CLOSE_NML: Could not close namelist file.')
-
+    close(unit=close_unit, iostat=io_status)
+    if (io_status /= 0) call error_message('CLOSE_NML: Could not close namelist file.')
     if (.not. present(unit)) nunitnml = -1
+  end subroutine close_nml
 
-  END SUBROUTINE close_nml
+  !> \brief Leave the matching namelist group ready for the next read.
+  !! A missing group returns MISSING when status is supplied and raises an error otherwise.
+  !! Invalid lengths and I/O failures raise an error.
+  subroutine position_nml(name, unit, status, first)
+    character(len=*), intent(in) :: name !< Case-insensitive group name, without the leading ampersand.
+    integer, optional, intent(in) :: unit !< Fortran unit to search. When absent, uses nunitnml.
+    integer(i4), optional, intent(out) :: status !< POSITIONED, MISSING, LENGTH_ERROR, or READ_ERROR.
+    logical, optional, intent(in) :: first !< Rewind before searching if true. Defaults to true.
 
-  ! ------------------------------------------------------------------
+    integer :: search_unit, io_status, nread, start, last, after_name
+    logical :: from_start
+    character(len=512) :: chunk
+    character(len=:), allocatable :: group, prefix
 
-  !>    \brief Position a namlist file.
+    if (len_trim(name) > max_name_length) then
+      if (present(status)) status = LENGTH_ERROR
+      call error_message('POSITION_NML: namelist /', trim(name), '/ LENGTH_ERROR')
+      return
+    end if
 
-  !>    \details Position namelist file pointer for reading a new namelist next.\n
-  !!    It positions the namelist file at the correct place for reading\n
-  !!    namelist /name/ (case independent).
-  !!
-  !!    \b Example
-  !!
-  !!    \code{.f90}
-  !!    call position_nml('myname',nnml)
-  !!    \endcode
+    search_unit = nunitnml
+    if (present(unit)) search_unit = unit
+    from_start = .true.
+    if (present(first)) from_start = first
+    io_status = 0
+    if (from_start) rewind(unit=search_unit, iostat=io_status)
 
-  !>    \param[in] name     namelist name (case independent)
-  !>    \param[in] unit    namelist unit (default: nunitnml)
-  !>    \param[in] first   start search at beginning,
-  !!                                              i.e. rewind the namelist first (default: .true.)\n
-  !!                                              .true.:  rewind\n
-  !!                                              .false.: continue search from current file pointer
-  !>    \param[out] status   Set on output to either of\n
-  !!                                                    POSITIONED (0)   - correct\n
-  !!                                                    MISSING (1)      - name not found\n
-  !!                                                    LENGTH_ERROR (2) - namelist length longer then 256 characters\n
-  !!                                                    READ_ERROR (3)   - error while reading namelist file
+    group = '&' // tolower(name)
+    after_name = len(group) + 1
+    if (io_status == 0) then
+      do
+        prefix = ''
+        do
+          read(search_unit, '(a)', advance='no', pad='yes', size=nread, iostat=io_status) chunk
+          if (io_status /= 0 .and. io_status /= iostat_eor) exit
+          ! Keep only the group name and delimiter, even for long input records.
+          if (len(prefix) < after_name) then
+            start = 1
+            if (len(prefix) == 0) start = verify(chunk(:nread), blanks)
+            if (start > 0) then
+              last = min(nread, start + after_name - len(prefix) - 1)
+              prefix = prefix // chunk(start:last)
+            end if
+          end if
+          if (io_status == iostat_eor) exit
+        end do
+        if (io_status /= iostat_eor) exit
+        if (len(prefix) < len(group)) cycle
+        if (tolower(prefix(:len(group))) /= group) cycle
+        if (len(prefix) == after_name) then
+          if (scan(tolower(prefix(after_name:)), name_chars) /= 0) cycle
+        end if
 
-  !>    \author Matthias Cuntz
-  !>    \date Dec 2011
-  !!        - modified from Echam5, (C) MPI-MET, Hamburg, Germany
-  !>    \date Jan 2013
-  !!        - swap first and status in call list
-  SUBROUTINE position_nml(name, unit, status, first)
+        backspace(unit=search_unit, iostat=io_status)
+        if (io_status /= 0) exit
+        if (present(status)) status = POSITIONED
+        return
+      end do
+    end if
 
-    IMPLICIT NONE
+    if (io_status == iostat_end) then
+      if (present(status)) then
+        status = MISSING
+        return
+      end if
+      call error_message('POSITION_NML: namelist /', trim(name), '/ MISSING')
+    else
+      if (present(status)) status = READ_ERROR
+      call error_message('POSITION_NML: namelist /', trim(name), '/ READ_ERROR')
+    end if
+  end subroutine position_nml
 
-    CHARACTER(len = *), INTENT(in) :: name   ! namelist group name
-    INTEGER, INTENT(in), OPTIONAL :: unit   ! file unit number
-    INTEGER(i4), INTENT(out), OPTIONAL :: status ! error return value
-    LOGICAL, INTENT(in), OPTIONAL :: first  ! default: true
-
-    CHARACTER(len = 256) :: yline    ! line read
-    CHARACTER(len = 256) :: test     ! uppercase namelist group name
-    INTEGER(i4) :: stat     ! local copy of status variable
-    INTEGER :: ios      ! status variable from read operation
-    LOGICAL :: lrew     ! local copy of rewind flag
-    INTEGER(i4) :: iunit    ! local copy of unit number
-    INTEGER(i4) :: len_name ! length of requested namelist group name
-    CHARACTER :: ytest    ! character to test for delimiter
-    CHARACTER(len = 12) :: code     ! error code printed
-    INTEGER(i4) :: ind      ! index from index routine
-    INTEGER(i4) :: indc     ! index of comment character (!)
-
-    lrew = .TRUE.
-    IF (PRESENT(first)) lrew = first
-    iunit = nunitnml
-    IF (PRESENT(unit)) iunit = unit
-    stat = MISSING
-    code = 'MISSING'
-
-    len_name = LEN_TRIM(name)
-
-    IF (len_name .gt. LEN(test)) THEN
-      stat = LENGTH_ERROR
-      code = 'LENGTH_ERROR'
-    END IF
-
-    !test = '&'//tolower(name)
-    write(test, '(A,A)') '&', tolower(name)
-
-    ! Reposition file at beginning:
-    IF (lrew) REWIND(iunit)
-
-    ! Search start of namelist
-    DO
-      IF (stat .ne. MISSING) EXIT
-
-      yline = ' '
-
-      READ (iunit, *, IOSTAT = ios) yline
-      IF (ios .lt. 0) THEN
-        EXIT  ! MISSING
-      ELSE IF (ios .gt. 0) THEN
-        stat = READ_ERROR
-        code = 'READ_ERROR'
-        EXIT
-      END IF
-
-      yline = tolower(yline)
-
-      ind = INDEX(yline, TRIM(test))
-
-      IF (ind .eq. 0) CYCLE
-
-      indc = INDEX(yline, '!')
-
-      IF (indc .gt. 0 .AND. indc .lt. ind) CYCLE
-
-      ! test for delimiter
-      ytest = yline(ind + len_name + 1 : ind + len_name + 1)
-
-      IF ((LGE(ytest, '0') .AND. LLE(ytest, '9')) .OR. &
-              (LGE(ytest, 'a') .AND. LLE(ytest, 'z')) .OR. &
-              ytest .eq. '_'                         .OR. &
-              (LGE(ytest, 'A') .AND. LLE(ytest, 'Z'))) THEN
-        CYCLE
-      ELSE
-        stat = POSITIONED
-        BACKSPACE(iunit)
-        EXIT
-      END IF
-    END DO
-
-    IF (PRESENT(status)) status = stat
-    SELECT CASE (stat)
-    CASE (POSITIONED)
-      RETURN
-    CASE (MISSING)
-      IF (PRESENT(status)) RETURN
-    END SELECT
-
-    ! Error if it reaches here
-    CALL error_message('POSITION_NML: namelist /', trim(name) , '/ ', trim(code))
-
-  END SUBROUTINE position_nml
-
-END MODULE mo_nml
+end module mo_nml

@@ -69,16 +69,15 @@ MODULE mo_linfit
   !         ytmp = linfit(x, y, a=inter, b=slope, model2=.true.)
 
   !     LITERATURE
-  !     Model I follows closely
-  !         Press WH, Teukolsky SA, Vetterling WT, & Flannery BP - Numerical Recipes in Fortran 90 -
-  !             The Art of Parallel Scientific Computing, 2nd Edition, Volume 2 of Fortran Numerical Recipes,
-  !             Cambridge University Press, UK, 1996
+  !     Model I follows the straight-line formulas in the NIST/SEMATECH e-Handbook
+  !     of Statistical Methods, section 4.4.3.1, Least Squares.
+  !     https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd431.htm
   !     For Model II (geometric mean regression)
   !         Robert R. Sokal and F. James Rohlf, Biometry: the principle and practice of statistics
   !             in biological research, Freeman & Co., ISBN 0-7167-2411-1
 
   !     HISTORY
-  !         Written Matthias Cuntz, March 2011 - following closely the routine fit of Numerical Recipes
+  !         Written Matthias Cuntz, March 2011 - original Model I based on Numerical Recipes fit
   !                                            - linfit Model II: geometric mean regression
   !         Modified Matthias Cuntz, Nov 2011  - sp, dp
   !                                            - documentation
@@ -105,9 +104,9 @@ CONTAINS
     LOGICAL, OPTIONAL, INTENT(IN) :: model2
     REAL(dp), DIMENSION(:), allocatable :: linfit_dp
 
-    REAL(dp) :: sigdat, nx, sx, sxoss, sy, st2
+    REAL(dp) :: nx, residual_ss, residual_sd, x_spread
     REAL(dp), DIMENSION(size(x)), TARGET :: t
-    REAL(dp) :: aa, bb, cchi2
+    REAL(dp) :: aa, bb
     LOGICAL :: mod2
     REAL(dp) :: mx, my, sx2, sy2, sxy, sxy2, syx2, ssigb
     !REAL(dp) :: r
@@ -156,31 +155,25 @@ CONTAINS
       end if
     else
       nx = real(size(x), dp)
-      sx = sum(x)
-      sy = sum(y)
-      sxoss = sx / nx
-      t(:) = x(:) - sxoss
-      bb = dot_product(t, y)
-      st2 = dot_product(t, t)
-      bb = bb / st2
-      aa = (sy - sx * bb) / nx
-      linfit_dp(:) = aa + bb * x(:)
+      mx = sum(x) / nx
+      my = sum(y) / nx
+      t = x - mx
+      sx2 = dot_product(t, t)
+      bb = dot_product(t, y - my) / sx2
+      aa = my - bb * mx
+      linfit_dp(:) = aa + bb * x
       if (present(a)) a = aa
       if (present(b)) b = bb
+
       if (present(chi2) .or. present(siga) .or. present(sigb)) then
-        t(:) = y(:) - linfit_dp(:)
-        cchi2 = dot_product(t, t)
-        if (present(chi2)) chi2 = cchi2
+        t = y - linfit_dp
+        residual_ss = dot_product(t, t)
+        if (present(chi2)) chi2 = residual_ss
         if (present(siga) .or. present(sigb)) then
-          sigdat = sqrt(cchi2 / (size(x) - 2))
-          if (present(siga)) then
-            siga = sqrt((1.0_dp + sx * sx / (nx * st2)) / nx)
-            siga = siga * sigdat
-          end if
-          if (present(sigb)) then
-            sigb = sqrt(1.0_dp / st2)
-            sigb = sigb * sigdat
-          end if
+          residual_sd = sqrt(residual_ss / real(size(x) - 2, dp))
+          x_spread = sqrt(sx2)
+          if (present(siga)) siga = residual_sd * sqrt(1.0_dp / nx + (mx / x_spread)**2)
+          if (present(sigb)) sigb = residual_sd / x_spread
         end if
       end if
     end if
@@ -197,9 +190,9 @@ CONTAINS
     LOGICAL, OPTIONAL, INTENT(IN) :: model2
     REAL(sp), DIMENSION(:), allocatable :: linfit_sp
 
-    REAL(sp) :: sigdat, nx, sx, sxoss, sy, st2
+    REAL(sp) :: nx, residual_ss, residual_sd, x_spread
     REAL(sp), DIMENSION(size(x)), TARGET :: t
-    REAL(sp) :: aa, bb, cchi2
+    REAL(sp) :: aa, bb
     LOGICAL :: mod2
     REAL(sp) :: mx, my, sx2, sy2, sxy, sxy2, syx2, ssigb
     !REAL(sp) :: r
@@ -248,31 +241,25 @@ CONTAINS
       end if
     else
       nx = real(size(x), sp)
-      sx = sum(x)
-      sy = sum(y)
-      sxoss = sx / nx
-      t(:) = x(:) - sxoss
-      bb = dot_product(t, y)
-      st2 = dot_product(t, t)
-      bb = bb / st2
-      aa = (sy - sx * bb) / nx
-      linfit_sp(:) = aa + bb * x(:)
+      mx = sum(x) / nx
+      my = sum(y) / nx
+      t = x - mx
+      sx2 = dot_product(t, t)
+      bb = dot_product(t, y - my) / sx2
+      aa = my - bb * mx
+      linfit_sp(:) = aa + bb * x
       if (present(a)) a = aa
       if (present(b)) b = bb
+
       if (present(chi2) .or. present(siga) .or. present(sigb)) then
-        t(:) = y(:) - linfit_sp(:)
-        cchi2 = dot_product(t, t)
-        if (present(chi2)) chi2 = cchi2
+        t = y - linfit_sp
+        residual_ss = dot_product(t, t)
+        if (present(chi2)) chi2 = residual_ss
         if (present(siga) .or. present(sigb)) then
-          sigdat = sqrt(cchi2 / (size(x) - 2))
-          if (present(siga)) then
-            siga = sqrt((1.0_sp + sx * sx / (nx * st2)) / nx)
-            siga = siga * sigdat
-          end if
-          if (present(sigb)) then
-            sigb = sqrt(1.0_sp / st2)
-            sigb = sigb * sigdat
-          end if
+          residual_sd = sqrt(residual_ss / real(size(x) - 2, sp))
+          x_spread = sqrt(sx2)
+          if (present(siga)) siga = residual_sd * sqrt(1.0_sp / nx + (mx / x_spread)**2)
+          if (present(sigb)) sigb = residual_sd / x_spread
         end if
       end if
     end if

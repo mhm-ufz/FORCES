@@ -6,6 +6,8 @@
 !!          with the Applied Statistics algorithms No. 047.
 !!          Original FORTRAN77 version by R ONeill.
 !!          FORTRAN90 version by John Burkardt.
+!!          The simplex search follows ASA047, available in Burkardt's MIT-licensed Fortran 77 listing.
+!!          See the \ref third_party_notices "third-party notices" for the upstream reference.
 !> \author Matthias Cuntz
 !> \date 2012
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.

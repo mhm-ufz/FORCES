@@ -2,8 +2,7 @@ module test_mo_nml
   
   use funit
   use mo_kind, only: i4
-  use mo_nml,  only: open_nml, close_nml, position_nml
-  use mo_message, only: error_message
+  use mo_nml, only: open_nml, close_nml, position_nml, nunitnml, POSITIONED, MISSING
 
   implicit none
   
@@ -23,8 +22,40 @@ contains
     !call position_nml('kkkk', unit=nnml)
     @assertEqual(stat, 0)
     call position_nml('name3', unit=nnml, first=.true., status=stat)
+    @assertEqual(POSITIONED, stat)
     call close_nml()
+    @assertEqual(-1, nunitnml)
 
   end subroutine test_nml
+
+  @test
+  subroutine test_position_nml_records()
+    integer :: unit, value
+    integer(i4) :: result
+    namelist /mixed/ value
+
+    open(newunit=unit, status='scratch', form='formatted')
+    write(unit, '(a)') '! &mixed value=90 /', '&mixed_extra value=91 /', '&mixed2 value=92 /'
+    write(unit, '(a)') repeat(' ', 512) // '&MiXeD value=11 / ! first group'
+    write(unit, '(a)') repeat(' ', 510) // '&MIXED value=22 /'
+
+    call position_nml('mIxEd', unit=unit, status=result)
+    @assertEqual(POSITIONED, result)
+    read(unit, nml=mixed)
+    @assertEqual(11, value)
+
+    call position_nml('mixed', unit=unit, status=result, first=.false.)
+    @assertEqual(POSITIONED, result)
+    read(unit, nml=mixed)
+    @assertEqual(22, value)
+
+    call position_nml('mixed', unit=unit, status=result, first=.false.)
+    @assertEqual(MISSING, result)
+    call position_nml('mixed', unit=unit, status=result, first=.true.)
+    @assertEqual(POSITIONED, result)
+    read(unit, nml=mixed)
+    @assertEqual(11, value)
+    close(unit)
+  end subroutine test_position_nml_records
   
 end module test_mo_nml

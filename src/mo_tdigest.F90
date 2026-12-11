@@ -4,7 +4,9 @@
 !> \brief Weighted streaming distributions using the merging t-digest and Crick's K_1 scale.
 !> \details Prepare a digest after adding or merging samples. Prepared queries can share a digest
 !!          across threads. Updates and merges require an exclusive destination and a stable source.
-!!          The merging t-digest algorithm is adapted from the Apache-2.0 reference in info/t-digest.
+!!          The merging implementation adapts Ted Dunning's Apache-2.0 t-digest reference
+!!          (https://github.com/tdunning/t-digest). FORCES changes include weighted streaming updates,
+!!          prepared queries, and checkpointing. See the \ref third_party_notices "upstream notices and license".
 !!          The \ref mo_tdigest::write_tdigests and \ref mo_tdigest::read_tdigests
 !!          checkpoint routines require `FORCES_WITH_NETCDF=ON`.
 !! \par Example

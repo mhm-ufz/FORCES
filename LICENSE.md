@@ -21,20 +21,26 @@ The code is a property of:
 
 The chronological list of FORCES developers is provided in the AUTHORS file.
 
-The UFZ (CHS) FORCES code is free software. You can
-redistribute it and/or modify it under the terms of the GNU General
-Public License as published by the free Software Foundation either
-version 3 of the License, or (at your option) any later version.
+FORCES is free software. You may redistribute it and/or modify it under
+the GNU Lesser General Public License as published by the Free Software
+Foundation, either version 3 or, at your option, any later version
+(`LGPL-3.0-or-later`).
 
 This program is distributed in the hope that it will be useful, but
 WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 See the GNU General Public License for more details.
 
-You received a copy of the GNU Lesser General Public License along
-with the UFZ CHS FORCES code. It can be found
-in the files `COPYING` and `COPYING.LESSER` provided with this software.
-The complete GNU license text can also be found at <http://www.gnu.org/licenses/>.
+The source distribution includes the [GNU LGPL v3](COPYING.LESSER) and the
+[GNU GPL v3](COPYING), whose terms the LGPL incorporates.
+
+
+## FORCES logo
+
+The [FORCES logo](doc/figures/Forces.png) is available under the
+[Creative Commons Attribution 4.0 International license](https://creativecommons.org/licenses/by/4.0/)
+(CC BY 4.0). When sharing the logo or an adaptation, credit FORCES (UFZ),
+link to the license, and indicate any changes.
 
 
 ## Contact
@@ -154,6 +160,9 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Used and included libraries
 
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for donor notices,
+license texts and source provenance.
+
 - `doxygen-awesome-css` (`doc/doxygen-awesome-css/`)
   - purpose: documentation formatting
   - sources: https://github.com/jothepro/doxygen-awesome-css
@@ -172,7 +181,7 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   - authors: CHS Developers
   - license: MIT License (included)
 
-- `flogging` (`src/mo_logging.F90`)
+- `flogging` (`src/mo_logging.F90`, `include/logging.h`)
   - purpose: basis for the logging module
   - sources: https://github.com/DaanVanVugt/flogging
   - authors: Daan van Vugt
@@ -183,6 +192,10 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   - sources: https://prng.di.unimi.it/xoshiro256starstar.c
   - authors: David Blackman, Sebastiano Vigna
   - license: CC0 1.0 public-domain dedication (included in source)
+
+- [SplitMix64](https://prng.di.unimi.it/splitmix64.c) seeds the generator in
+  `src/mo_rng.f90`. Sebastiano Vigna published the reference under a
+  public-domain dedication with permission and warranty terms.
 
 - `daglib` (`src/mo_dag.f90`)
   - purpose: A directed acyclic graph implementation.
@@ -201,6 +214,32 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   - sources: https://github.com/mcuntz/jams_fortran
   - authors: Matthias Cuntz, Juliane Mai, Stephan Thober
   - license: MIT License
+
+- [Fortran stdlib](https://github.com/fortran-lang/stdlib) supplies MIT-licensed
+  code used in `src/mo_io.f90` and `src/common.fypp`.
+
+- [PNPOLY](https://wrfranklin.org/Research/Short_Notes/pnpoly.html) by
+  W. Randolph Franklin is used by `inpoly` in `src/mo_poly.fypp` and `src/mo_poly.f90`
+  under Franklin's published terms.
+
+- [t-digest](https://github.com/tdunning/t-digest) by Ted Dunning and contributors
+  provides the Apache-2.0 merging reference adapted in `src/mo_tdigest.F90`.
+
+- [nml-tools](https://github.com/MuellerSeb/nml-tools) by Sebastian Müller
+  provides MIT-licensed code adapted in `src/mo_nml.f90`.
+
+- `src/mo_opt_functions.f90` implements standard optimization test functions.
+  The routine documentation cites the literature and the donor notices record
+  implementation credits and license terms.
+
+- Michel Olagnon's ORDERPACK 2.0 provides routines in `src/mo_orderpack.f90`.
+  The QuickBeam guide describes the upstream library as public-domain Fortran utilities.
+
+- `src/mo_sce.F90` implements the SCE-UA algorithm described by
+  [Duan, Sorooshian and Gupta (1992)](https://doi.org/10.1029/91WR02985).
+
+- The simplex search in `src/mo_nelmin.f90` follows R. O'Neill's ASA047.
+  [John Burkardt's MIT-licensed Fortran 77 listing](https://people.sc.fsu.edu/~jburkardt/f77_src/asa047/asa047.f)
 
 Note: FORCES includes an independent NetCDF wrapper built on `netcdf-c`. It preserves parts of the familiar
 `nf90`-style behavior associated with Unidata's `netcdf-fortran`, but does not bundle, link against, or depend on
