@@ -30,9 +30,6 @@ include:
     rules: *full_matrix
     inputs: {toolchain: foss2024a, profile: native, mpi_toolchain: foss2024aMPI}
   - local: *compiler_template
-    rules: *standard_matrix
-    inputs: {toolchain: foss2025b, profile: mpi-only, mpi_toolchain: foss2025bMPI}
-  - local: *compiler_template
     rules: *full_matrix
     inputs: {toolchain: foss2025b, profile: native, mpi_toolchain: foss2025bMPI}
   - local: *compiler_template

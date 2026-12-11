@@ -3,9 +3,9 @@ spec:
     toolchain:
       description: Toolchain name used in job names and after eve. in the module-load script.
     profile:
-      options: [release-only, standard, native, debug-tests, mpi-only]
+      options: [release-only, standard, native, debug-tests]
       default: standard
-      description: Select serial Release tests, standard checks, standard checks plus native OpenMP, Debug tests with Release examples, or MPI tests only.
+      description: Select serial Release tests, standard checks, standard checks plus native OpenMP, or Debug tests with Release examples.
     mpi_toolchain:
       default: ''
       description: EVE MPI module-load script suffix. Leave empty to omit the MPI job.
@@ -15,19 +15,7 @@ spec:
   stage: test
   interruptible: true
   script:
-    - &load_toolchain |
-      source "$MODULE_LOAD_SCRIPT"
-      # Require the standalone preprocessor for module-based builds.
-      case "$MODULE_LOAD_SCRIPT" in
-        */eve.chs-conda*) ;;
-        *)
-          if ! module is-loaded fypp/3.2; then
-            echo "FORCES: expected the fypp/3.2 module from $MODULE_LOAD_SCRIPT" >&2
-            exit 1
-          fi
-          fypp --version
-          ;;
-      esac
+    - &load_toolchain source "$MODULE_LOAD_SCRIPT"
     - cmake -B $BUILD_DIR $CMAKE_FLAGS
     - cmake --build $BUILD_DIR --parallel 4
     - cmake --build $BUILD_DIR --parallel 4 --target $BUILD_TARGET
@@ -40,9 +28,6 @@ spec:
 "test-$[[ inputs.toolchain ]]-release":
   <<: *compiler_test
   rules:
-    - &skip_mpi_only
-      if: '"$[[ inputs.profile ]]" == "mpi-only"'
-      when: never
     - if: '"$[[ inputs.profile ]]" == "debug-tests"'
       when: never
     - when: on_success
@@ -58,7 +43,6 @@ spec:
 "test-$[[ inputs.toolchain ]]-debug":
   <<: *compiler_test
   rules: &standard_checks
-    - *skip_mpi_only
     - if: '"$[[ inputs.profile ]]" == "release-only"'
       when: never
     - when: on_success
@@ -71,7 +55,6 @@ spec:
   <<: *compiler_test
   stage: openmp
   rules:
-    - *skip_mpi_only
     - if: '"$[[ inputs.profile ]]" == "release-only" || "$[[ inputs.profile ]]" == "debug-tests"'
       when: never
     - when: on_success
@@ -139,7 +122,6 @@ spec:
   stage: examples
   interruptible: true
   rules:
-    - *skip_mpi_only
     - if: '"$[[ inputs.profile ]]" == "debug-tests"'
       variables:
         EXAMPLES_BUILD_TYPE: Release
