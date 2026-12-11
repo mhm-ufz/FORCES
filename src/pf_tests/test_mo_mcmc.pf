@@ -11,6 +11,8 @@ module test_mo_mcmc
 
   implicit none
 
+  character(len=*), parameter :: sampler_restart = 'mcmc_sampler.restart'
+
   ! for running mcmc
   procedure(eval_interface), pointer :: eval_func
   procedure(objective_interface), pointer :: likelihood
@@ -39,8 +41,7 @@ contains
 
     ! loading the data points observed
     call setmeas()
-    call cleanup_mcmc_chain_files('A_make_check_test_file', 5_i4)
-    call cleanup_file('restart_make_check_test_file')
+    call cleanup_file(sampler_restart)
 
     ! best parameter set found for dataset using e.g. Simlated Annealing or DDS
     parabest = (/ 0.9999815795293934_dp, 2.0035191695594499_dp, 2.8675479872139675_dp /)
@@ -69,9 +70,9 @@ contains
     !     (1) Burn-in will be performed to optimize settings for MCMC
     !     (2) posterior distribution of the parameters at the minimum (best parameterset)
     !         will be sampled by MCMC
+    ! The dedicated NetCDF suite checks temporary chain output.
     call mcmc(objective, parabest, rangePar, mcmc_paras, burnin_paras, &
-        ParaSelectMode_in=2_i4,tmp_file='A_make_check_test_file',              &
-        restart=.false., restart_file='restart_make_check_test_file', &
+        ParaSelectMode_in=2_i4, restart=.false., restart_file=sampler_restart, &
         seed_in=seed, loglike_in=.true., maskpara_in=maskpara, printflag_in=.true.)
 
     write(*,*)''
@@ -121,8 +122,7 @@ contains
     objective%eval_pointer => model_dp
     objective%obj_pointer => loglikelihood_dp
     call mcmc(objective, parabest, rangePar, mcmc_paras, burnin_paras, &
-        ParaSelectMode_in=2_i4,tmp_file='A_make_check_test_file',              &
-        restart=.true., restart_file='restart_make_check_test_file', &
+        ParaSelectMode_in=2_i4, restart=.true., restart_file=sampler_restart, &
         seed_in=seed, loglike_in=.true., maskpara_in=maskpara, printflag_in=.true.)
 
     write(*,*)''
@@ -152,14 +152,14 @@ contains
     @assertEqual(stddev(mcmc_paras(:,1)), 6.9728944572497402E-05_dp, tolerance = t)
     @assertEqual(stddev(mcmc_paras(:,2)), 7.3059605334823089E-03_dp, tolerance = t)
     @assertEqual(stddev(mcmc_paras(:,3)), 0.1592791307295330_dp, tolerance = t)
-    call cleanup_mcmc_chain_files('A_make_check_test_file', 5_i4)
-    call cleanup_file('restart_make_check_test_file')
+    call cleanup_file(sampler_restart)
 
   end subroutine test_mcmc_restart
 
   @test
   subroutine test_mcmc_stepsize_writes_restart()
 
+    character(len=*), parameter :: stepsize_restart = 'mcmc_stepsize.restart'
     type(eval_optimizee) :: local_objective
     real(dp), dimension(3) :: para, stepsize
     real(dp), dimension(3,2) :: range_par
@@ -167,7 +167,7 @@ contains
     logical :: exists
 
     call setmeas()
-    call cleanup_file('restart_stepsize_make_check_test_file')
+    call cleanup_file(stepsize_restart)
 
     local_objective%eval_pointer => model_dp
     local_objective%obj_pointer => loglikelihood_dp
@@ -178,24 +178,24 @@ contains
     stepsize = 1.0e-6_dp
 
     call mcmc(local_objective, para, range_par, local_mcmc_paras, local_burnin_paras, &
-        restart=.false., restart_file='restart_stepsize_make_check_test_file', &
+        restart=.false., restart_file=stepsize_restart, &
         seed_in=62001519_i8, loglike_in=.true., iter_mcmc_in=100_i4, chains_in=2_i4, &
         stepsize_in=stepsize)
 
     @assertTrue(allocated(local_mcmc_paras))
     @assertTrue(size(local_mcmc_paras, 1) > 0)
-    inquire(file='restart_stepsize_make_check_test_file', exist=exists)
+    inquire(file=stepsize_restart, exist=exists)
     @assertTrue(exists)
 
     call mcmc(local_objective, para, range_par, local_mcmc_paras, local_burnin_paras, &
-        restart=.true., restart_file='restart_stepsize_make_check_test_file', &
+        restart=.true., restart_file=stepsize_restart, &
         seed_in=62001519_i8, loglike_in=.true., iter_mcmc_in=100_i4, chains_in=2_i4, &
         stepsize_in=stepsize)
 
     @assertTrue(allocated(local_mcmc_paras))
     @assertTrue(size(local_mcmc_paras, 1) > 0)
 
-    call cleanup_file('restart_stepsize_make_check_test_file')
+    call cleanup_file(stepsize_restart)
 
   end subroutine test_mcmc_stepsize_writes_restart
 
@@ -216,7 +216,6 @@ contains
     write(*,*) ' (B) "faked" likelihood (sigma is computed by obs vs model_dp) --> e.g. loglikelihood_stddev of mo_likelihood'
     write(*,*) '---------------------------------------------------------------------------------------------'
     call setmeas()
-    call cleanup_mcmc_chain_files('B_make_check_test_file', 5_i4)
 
     parabest = (/ 0.9999815795293934_dp, 2.0035191695594499_dp, 2.8675479872139675_dp /)
 
@@ -245,7 +244,7 @@ contains
     !     (2) posterior distribution of the parameters at the minimum (best parameterset)
     !         will be sampled by MCMC
     call mcmc_stddev(objective, parabest, rangePar, mcmc_paras, burnin_paras, &
-        ParaSelectMode_in=2_i4,tmp_file='B_make_check_test_file',              &
+        ParaSelectMode_in=2_i4, &
         seed_in=seed, loglike_in=.true., maskpara_in=maskpara, printflag_in=.true.)
 
     write(*,*)''
@@ -276,26 +275,8 @@ contains
     !clean up
     deallocate(mcmc_paras)
     deallocate(burnin_paras)
-    call cleanup_mcmc_chain_files('B_make_check_test_file', 5_i4)
 
   end subroutine test_mcmc_stddev
-
-  subroutine cleanup_mcmc_chain_files(filename, chains)
-
-    character(len = *), intent(in) :: filename
-    integer(i4), intent(in) :: chains
-
-    character(len = 1024) :: chain_file
-    character(len = 32) :: chain_text
-    integer(i4) :: chain
-
-    do chain = 1_i4, chains
-      write(chain_text, '(I0)') chain
-      chain_file = trim(chain_text) // '_' // trim(filename)
-      call cleanup_file(trim(chain_file))
-    end do
-
-  end subroutine cleanup_mcmc_chain_files
 
   subroutine cleanup_file(filename)
 

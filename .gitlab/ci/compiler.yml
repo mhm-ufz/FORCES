@@ -3,9 +3,9 @@ spec:
     toolchain:
       description: Toolchain name used in job names and after eve. in the module-load script.
     profile:
-      options: [release-only, standard, native, debug-tests]
+      options: [release-only, standard, native, debug-tests, mpi-only]
       default: standard
-      description: Select serial Release tests, standard checks, standard checks plus native OpenMP, or Debug tests with Release examples.
+      description: Select serial Release tests, standard checks, standard checks plus native OpenMP, Debug tests with Release examples, or MPI tests only.
     mpi_toolchain:
       default: ''
       description: EVE MPI module-load script suffix. Leave empty to omit the MPI job.
@@ -13,6 +13,7 @@ spec:
 
 .compiler_test: &compiler_test
   stage: test
+  interruptible: true
   script:
     - &load_toolchain |
       source "$MODULE_LOAD_SCRIPT"
@@ -39,6 +40,9 @@ spec:
 "test-$[[ inputs.toolchain ]]-release":
   <<: *compiler_test
   rules:
+    - &skip_mpi_only
+      if: '"$[[ inputs.profile ]]" == "mpi-only"'
+      when: never
     - if: '"$[[ inputs.profile ]]" == "debug-tests"'
       when: never
     - when: on_success
@@ -47,12 +51,14 @@ spec:
       MODULE_LOAD_SCRIPT: &module_load_script hpc-module-loads/eve.$[[ inputs.toolchain ]]
       BUILD_TARGET: test
       ARTIFACT_PATH: Testing/Temporary
+      CTEST_PARALLEL_LEVEL: "2"
     BUILD_DIR: build_release
     CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release'
 
 "test-$[[ inputs.toolchain ]]-debug":
   <<: *compiler_test
   rules: &standard_checks
+    - *skip_mpi_only
     - if: '"$[[ inputs.profile ]]" == "release-only"'
       when: never
     - when: on_success
@@ -65,6 +71,7 @@ spec:
   <<: *compiler_test
   stage: openmp
   rules:
+    - *skip_mpi_only
     - if: '"$[[ inputs.profile ]]" == "release-only" || "$[[ inputs.profile ]]" == "debug-tests"'
       when: never
     - when: on_success
@@ -75,6 +82,7 @@ spec:
   variables:
     <<: &omp_variables
       <<: *test_variables
+      CTEST_PARALLEL_LEVEL: "1"
       OMP_NUM_THREADS: 4
     BUILD_DIR: build_omp_release
     CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release -DFORCES_WITH_OpenMP=ON'
@@ -103,6 +111,7 @@ spec:
 
 "test-$[[ inputs.toolchain ]]-debug-mpi":
   stage: mpi
+  interruptible: true
   rules:
     - if: '"$[[ inputs.mpi_toolchain ]]" != ""'
   needs: []
@@ -119,7 +128,7 @@ spec:
     # Single-rank Open MPI tests only need the loopback transport.
     - >-
       OMPI_MCA_pml=ob1 OMPI_MCA_btl=self
-      ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error
+      ctest --test-dir "$BUILD_DIR" --parallel 1 --output-on-failure --no-tests=error
       -R '^test_mo_(dds|sce|logging|message|forces_message)$'
   artifacts:
     when: always
@@ -128,7 +137,9 @@ spec:
 
 "examples-$[[ inputs.toolchain ]]":
   stage: examples
+  interruptible: true
   rules:
+    - *skip_mpi_only
     - if: '"$[[ inputs.profile ]]" == "debug-tests"'
       variables:
         EXAMPLES_BUILD_TYPE: Release

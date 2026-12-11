@@ -5,8 +5,8 @@
 ;
 [subrepo]
 	remote = https://git.ufz.de/chs/HPC-Fortran-module-loads.git
-	branch = eve-toolchain-updates
-	commit = e6171c771e5bf6386d7f11a9f47a22d8ffe8a65d
-	parent = ea673bcf7c33185c1e460afdf9804222a8da7ce5
+	branch = v3.0
+	commit = d98c0f1038de6eb9dff9769665d582adf0e30680
+	parent = 9271425c41c59231adcb0c33050da3b5e6cb8a91
 	method = merge
 	cmdver = 0.4.3

@@ -102,22 +102,22 @@ eve.foss2026b:
 eve.foss2026bMPI:
   extends: .common-test-job
 
-eve.intel2020b:
+eve.iomkl2020b:
   extends: .common-test-job
 
-eve.intel2020bMPI:
+eve.iomkl2020bMPI:
+  extends: .common-test-job
+
+eve.intel2023b:
+  extends: .common-test-job
+
+eve.intel2023bMPI:
   extends: .common-test-job
 
 eve.intel2023b-classic:
   extends: .common-test-job
 
 eve.intel2023bMPI-classic:
-  extends: .common-test-job
-
-eve.intel2023b-llvm:
-  extends: .common-test-job
-
-eve.intel2023bMPI-llvm:
   extends: .common-test-job
 
 eve.intel2026b:
