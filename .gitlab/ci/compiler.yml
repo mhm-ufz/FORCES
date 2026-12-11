@@ -3,9 +3,9 @@ spec:
     toolchain:
       description: Toolchain name used in job names and after eve. in the module-load script.
     profile:
-      options: [release-only, standard, native]
+      options: [release-only, standard, native, debug-tests]
       default: standard
-      description: Select serial Release and examples, standard checks, or standard checks plus native OpenMP.
+      description: Select serial Release tests, standard checks, standard checks plus native OpenMP, or Debug tests with Release examples.
     mpi_toolchain:
       default: ''
       description: EVE MPI module-load script suffix. Leave empty to omit the MPI job.
@@ -13,8 +13,9 @@ spec:
 
 .compiler_test: &compiler_test
   stage: test
+  interruptible: true
   script:
-    - source $MODULE_LOAD_SCRIPT
+    - &load_toolchain source "$MODULE_LOAD_SCRIPT"
     - cmake -B $BUILD_DIR $CMAKE_FLAGS
     - cmake --build $BUILD_DIR --parallel 4
     - cmake --build $BUILD_DIR --parallel 4 --target $BUILD_TARGET
@@ -26,11 +27,16 @@ spec:
 
 "test-$[[ inputs.toolchain ]]-release":
   <<: *compiler_test
+  rules:
+    - if: '"$[[ inputs.profile ]]" == "debug-tests"'
+      when: never
+    - when: on_success
   variables:
     <<: &test_variables
       MODULE_LOAD_SCRIPT: &module_load_script hpc-module-loads/eve.$[[ inputs.toolchain ]]
       BUILD_TARGET: test
       ARTIFACT_PATH: Testing/Temporary
+      CTEST_PARALLEL_LEVEL: "2"
     BUILD_DIR: build_release
     CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release'
 
@@ -48,7 +54,10 @@ spec:
 "test-$[[ inputs.toolchain ]]-release-omp": &release_omp
   <<: *compiler_test
   stage: openmp
-  rules: *standard_checks
+  rules:
+    - if: '"$[[ inputs.profile ]]" == "release-only" || "$[[ inputs.profile ]]" == "debug-tests"'
+      when: never
+    - when: on_success
   needs:
     - &release_test
       job: "test-$[[ inputs.toolchain ]]-release"
@@ -56,6 +65,7 @@ spec:
   variables:
     <<: &omp_variables
       <<: *test_variables
+      CTEST_PARALLEL_LEVEL: "1"
       OMP_NUM_THREADS: 4
     BUILD_DIR: build_omp_release
     CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release -DFORCES_WITH_OpenMP=ON'
@@ -84,6 +94,7 @@ spec:
 
 "test-$[[ inputs.toolchain ]]-debug-mpi":
   stage: mpi
+  interruptible: true
   rules:
     - if: '"$[[ inputs.mpi_toolchain ]]" != ""'
   needs: []
@@ -91,7 +102,7 @@ spec:
     BUILD_DIR: build_debug_mpi_$[[ inputs.toolchain ]]
     MODULE_LOAD_SCRIPT: hpc-module-loads/eve.$[[ inputs.mpi_toolchain ]]
   script:
-    - source "$MODULE_LOAD_SCRIPT"
+    - *load_toolchain
     - >-
       cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug
       -DFORCES_BUILD_TESTING=ON -DFORCES_WITH_MPI=ON
@@ -100,7 +111,7 @@ spec:
     # Single-rank Open MPI tests only need the loopback transport.
     - >-
       OMPI_MCA_pml=ob1 OMPI_MCA_btl=self
-      ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error
+      ctest --test-dir "$BUILD_DIR" --parallel 1 --output-on-failure --no-tests=error
       -R '^test_mo_(dds|sce|logging|message|forces_message)$'
   artifacts:
     when: always
@@ -109,17 +120,24 @@ spec:
 
 "examples-$[[ inputs.toolchain ]]":
   stage: examples
+  interruptible: true
+  rules:
+    - if: '"$[[ inputs.profile ]]" == "debug-tests"'
+      variables:
+        EXAMPLES_BUILD_TYPE: Release
+    - when: on_success
   needs:
-    - *release_test
-    # Release-only environments omit the Debug job.
+    # The release-only and debug-tests profiles each omit one test job.
+    - <<: *release_test
+      optional: true
     - <<: *debug_test
       optional: true
   variables:
     MODULE_LOAD_SCRIPT: *module_load_script
     BUILD_DIR: build_examples
-    CMAKE_FLAGS: '-DFORCES_BUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Debug'
+    EXAMPLES_BUILD_TYPE: Debug
   script:
-    - source $MODULE_LOAD_SCRIPT
+    - *load_toolchain
     - EXAMPLE_FILES="$(find examples -type f -name '*.f90' | sort)"
     - |
       if [ -z "$EXAMPLE_FILES" ]; then
@@ -129,7 +147,7 @@ spec:
     - |
       for example in $EXAMPLE_FILES; do
         echo "FORCES: building and running example ${example}"
-        cmake -B "$BUILD_DIR" $CMAKE_FLAGS -DFORCES_EXE="$example"
+        cmake -B "$BUILD_DIR" -DFORCES_BUILD_TESTING=OFF -DCMAKE_BUILD_TYPE="$EXAMPLES_BUILD_TYPE" -DFORCES_EXE="$example"
         cmake --build "$BUILD_DIR" --parallel 4
         ./$BUILD_DIR/main
       done

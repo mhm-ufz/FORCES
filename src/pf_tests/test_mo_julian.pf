@@ -24,6 +24,8 @@ module test_mo_julian
 
 contains
 
+  ! Exhaustive loops compare every result and call pFUnit only on a mismatch.
+
   ! Test julday, caldat
   @test
   subroutine test_julday_caldat()
@@ -33,6 +35,7 @@ contains
     do jj=1, 2524594 ! 01.01.2200
       call caldat(jj, dd, mm, yy)
       ss = julday(dd, mm, yy)
+      if (ss == jj) cycle
       @assertEqual(ss, jj)
     end do
     @assertEqual(julday(01, 01, 1900), 2415021)
@@ -52,6 +55,7 @@ contains
     do jj=0, 109573 ! 01.01.2200
       call ndyin(jj,dd,mm,yy)
       ss = ndays(dd,mm,yy)
+      if (ss == jj) cycle
       @assertEqual(ss, jj)
     end do
     @assertEqual(ndays(01, 01, 1900), 0)
@@ -89,6 +93,8 @@ contains
       call dec2date(rr,dd,mm,yy,hh,nn,ss)
       gg = date2dec(dd,mm,yy,hh,nn,ss)
       call dec2date(gg,dd2,mm2,yy2,hh2,nn2,ss2)
+      if (dd == dd2 .and. mm == mm2 .and. yy == yy2 .and. &
+          hh == hh2 .and. nn == nn2 .and. ss == ss2) cycle
       @assertEqual(dd, dd2)
       @assertEqual(mm, mm2)
       @assertEqual(yy, yy2)
@@ -139,6 +145,8 @@ contains
       call dec2date(rr1,dd1,mm1,yy1,hh1,nn1,ss1)
       gg1 = date2dec(dd1,mm1,yy1,hh1,nn1,ss1)
       call dec2date(gg1,dd12,mm12,yy12,hh12,nn12,ss12)
+      if (all(dd1 == dd12) .and. all(mm1 == mm12) .and. all(yy1 == yy12) .and. &
+          all(hh1 == hh12) .and. all(nn1 == nn12) .and. all(ss1 == ss12)) cycle
       @assertEqual(dd1, dd12)
       @assertEqual(mm1, mm12)
       @assertEqual(yy1, yy12)
@@ -170,6 +178,8 @@ contains
       call dec2date(rr1,dd1,mm1,yy1,hh1,nn1,ss1)
       gg1 = date2dec(dd1(1),mm1(1),yy1(1),hh1,nn1,ss1)
       call dec2date(gg1,dd12,mm12,yy12,hh12,nn12,ss12)
+      if (all(dd1(1) == dd12) .and. all(mm1(1) == mm12) .and. all(yy1(1) == yy12) .and. &
+          all(hh1 == hh12) .and. all(nn1 == nn12) .and. all(ss1 == ss12)) cycle
       @assertEqual(dd1(1), dd12)
       @assertEqual(mm1(1), mm12)
       @assertEqual(yy1(1), yy12)
@@ -203,6 +213,7 @@ contains
     do jj=1, 2524594 ! 01.01.2200
       call caldat(jj, dd, mm, yy)
       ss = int(date2dec(dd, mm, yy, 12, 0, 0), i4)
+      if (jj == ss) cycle
       @assertEqual(jj, ss)
     end do
 
@@ -222,6 +233,7 @@ contains
     do jj=0, 792000 ! 01.01.2200
       call caldat(jj, dd, mm, yy)
       ss = julday(dd, mm, yy)
+      if (jj == ss) cycle
       @assertEqual(jj, ss)
     end do
     @assertEqual(julday(01, 01, 1900), 684000)
@@ -254,6 +266,8 @@ contains
       call dec2date(rr,dd,mm,yy,hh,nn,ss)
       gg = date2dec(dd,mm,yy,hh,nn,ss)
       call dec2date(gg,dd2,mm2,yy2,hh2,nn2,ss2)
+      if (dd == dd2 .and. mm == mm2 .and. yy == yy2 .and. &
+          hh == hh2 .and. nn == nn2 .and. ss == ss2) cycle
       @assertEqual(dd, dd2)
       @assertEqual(mm, mm2)
       @assertEqual(yy, yy2)
@@ -305,6 +319,8 @@ contains
       call dec2date(rr1,dd1,mm1,yy1,hh1,nn1,ss1)
       gg1 = date2dec(dd1,mm1,yy1,hh1,nn1,ss1)
       call dec2date(gg1,dd12,mm12,yy12,hh12,nn12,ss12)
+      if (all(dd1 == dd12) .and. all(mm1 == mm12) .and. all(yy1 == yy12) .and. &
+          all(hh1 == hh12) .and. all(nn1 == nn12) .and. all(ss1 == ss12)) cycle
       @assertEqual(dd1, dd12)
       @assertEqual(mm1, mm12)
       @assertEqual(yy1, yy12)
@@ -336,6 +352,8 @@ contains
       call dec2date(rr1,dd1,mm1,yy1,hh1,nn1,ss1)
       gg1 = date2dec(dd1(1),mm1(1),yy1(1),hh1,nn1,ss1)
       call dec2date(gg1,dd12,mm12,yy12,hh12,nn12,ss12)
+      if (all(dd1(1) == dd12) .and. all(mm1(1) == mm12) .and. all(yy1(1) == yy12) .and. &
+          all(hh1 == hh12) .and. all(nn1 == nn12) .and. all(ss1 == ss12)) cycle
       @assertEqual(dd1(1), dd12)
       @assertEqual(mm1(1), mm12)
       @assertEqual(yy1(1), yy12)
@@ -369,6 +387,7 @@ contains
     do jj=1, 79200 ! 01.01.2200
       call caldat(jj, dd, mm, yy)
       ss = int(date2dec(dd, mm, yy, 12, 0, 0), i4)
+      if (jj == ss) cycle
       @assertEqual(jj, ss)
     end do
 
@@ -388,6 +407,7 @@ contains
     do jj=0, 803000 ! 01.01.2200
       call caldat(jj,dd,mm,yy)
       ss = julday(dd,mm,yy)
+      if (jj == ss) cycle
       @assertEqual(jj, ss)
     end do
     @assertEqual(julday(01, 01, 1900), 693500)
@@ -420,6 +440,8 @@ contains
       call dec2date(rr,dd,mm,yy,hh,nn,ss)
       gg = date2dec(dd,mm,yy,hh,nn,ss)
       call dec2date(gg,dd2,mm2,yy2,hh2,nn2,ss2)
+      if (dd == dd2 .and. mm == mm2 .and. yy == yy2 .and. &
+          hh == hh2 .and. nn == nn2 .and. ss == ss2) cycle
       @assertEqual(dd, dd2)
       @assertEqual(mm, mm2)
       @assertEqual(yy, yy2)
@@ -471,6 +493,8 @@ contains
       call dec2date(rr1,dd1,mm1,yy1,hh1,nn1,ss1)
       gg1 = date2dec(dd1,mm1,yy1,hh1,nn1,ss1)
       call dec2date(gg1,dd12,mm12,yy12,hh12,nn12,ss12)
+      if (all(dd1 == dd12) .and. all(mm1 == mm12) .and. all(yy1 == yy12) .and. &
+          all(hh1 == hh12) .and. all(nn1 == nn12) .and. all(ss1 == ss12)) cycle
       @assertEqual(dd1, dd12)
       @assertEqual(mm1, mm12)
       @assertEqual(yy1, yy12)
@@ -502,6 +526,8 @@ contains
       call dec2date(rr1,dd1,mm1,yy1,hh1,nn1,ss1)
       gg1 = date2dec(dd1(1),mm1(1),yy1(1),hh1,nn1,ss1)
       call dec2date(gg1,dd12,mm12,yy12,hh12,nn12,ss12)
+      if (all(dd1(1) == dd12) .and. all(mm1(1) == mm12) .and. all(yy1(1) == yy12) .and. &
+          all(hh1 == hh12) .and. all(nn1 == nn12) .and. all(ss1 == ss12)) cycle
       @assertEqual(dd1(1), dd12)
       @assertEqual(mm1(1), mm12)
       @assertEqual(yy1(1), yy12)
@@ -535,6 +561,7 @@ contains
     do jj=1, 803000 ! 01.01.2200
       call caldat(jj, dd, mm, yy)
       ss = int(date2dec(dd, mm, yy, 12, 0, 0), i4)
+      if (jj == ss) cycle
       @assertEqual(jj, ss)
     end do
 

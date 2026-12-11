@@ -2,64 +2,81 @@
 
 Module load scripts on HPC Clusters for Fortran Projects at CHS.
 
+[Changelog](CHANGELOG.md)
+
 ## Toolchains at EVE
 
 All these scripts will load:
 
 - the respective compilers and set `FC`, `F77`, `CC` and `CXX` env-var (optional MPI support)
-- netCDF-Fortran
+- the netCDF libraries for the selected toolchain (the `foss/2024a` and `foss/2025b` scripts load netCDF-C only)
 - CMake
-- the MPR Python Environment (_except chs-conda environment_)
+- standalone fypp 3.2 for the module-based toolchains
 - pFUnit - Fortran unit testing framework
 
 ### Usage
+
+Source one script for your toolchain. Choose an `MPI` variant to use MPI compiler wrappers.
+
 - Conda environment with GNU Compilers, Python and all dependencies for Documentation, Unit-Testing and Coverage:
   ```bash
   source eve.chs-conda01 # Python 3.10, GNU  9.4
   source eve.chs-conda02 # Python 3.11, GNU 12.3
   source eve.chs-conda03 # Python 3.12, GNU 13.3
   source eve.chs-conda04 # Python 3.13, GNU 14.2
+  source eve.chs-conda05 # Python 3.14, GNU 15
+  source eve.chs-conda06 # Python 3.15, GNU 16
   ```
-- GNU 10.2 compiler (`foss/2020b` Toolchain):
+- GNU compilers (`foss` toolchains)
   ```bash
-  source eve.gfortran102 # or
-  source eve.gfortran102MPI
+  source eve.foss2020b     # GNU 10.2
+  source eve.foss2020bMPI
+
+  source eve.foss2022b     # GNU 12.2
+  source eve.foss2022bMPI
+
+  source eve.foss2024a     # GNU 13.3
+  source eve.foss2024aMPI
+
+  source eve.foss2025b     # GNU 14.3
+  source eve.foss2025bMPI
+
+  source eve.foss2026b     # GNU 15.3
+  source eve.foss2026bMPI
   ```
-- GNU 12.2 compiler (`foss/2022b` Toolchain):
+- Intel compilers (`iomkl` and `intel` toolchains). Intel oneAPI is the default for `intel/2023b`.
   ```bash
-  source eve.gfortran122 # or
-  source eve.gfortran122MPI
-  ```
-- GNU 13.3 compiler (`foss/2024a` Toolchain):
-  ```bash
-  source eve.gfortran133 # or
-  source eve.gfortran133MPI
-  ```
-- Intel 19.1.3 compiler (`iomkl/2020b` Toolchain):
-  ```bash
-  source eve.intel2020b # or
-  source eve.intel2020bMPI
-  ```
-- Intel classic 2021.10.0 compiler (`intel/2023b` Toolchain):
-  ```bash
-  source eve.intel2023b-classic # or
+  source eve.iomkl2020b            # Intel 19.1.3
+  source eve.iomkl2020bMPI
+
+  source eve.intel2023b            # Intel oneAPI 2023.2.0
+  source eve.intel2023bMPI
+
+  source eve.intel2023b-classic    # Intel classic 2021.10.0
   source eve.intel2023bMPI-classic
-  ```
-- Intel oneAPI 2023.2.0 compiler (`intel/2023b` Toolchain):
-  ```bash
-  source eve.intel2023b-llvm # or
-  source eve.intel2023bMPI-llvm
+
+  source eve.intel2026b            # Intel oneAPI 2026.1
+  source eve.intel2026bMPI
   ```
 - NAG Fortran 7.2 compiler (`NAGfor/7.2` + `gompi/2024a` Toolchain):
   ```bash
-  source eve.nagfor72 # or
-  source eve.nagfor72-omp
+  source eve.nagfor72
   ```
 - LLVM 20.1.8 compiler (`lfoss/2025b` Toolchain):
   ```bash
   source eve.lfoss2025b # or
   source eve.lfoss2025bMPI
   ```
+
+### Intel 2026b and pFUnit
+
+The `intel/2026b` loaders provide Intel Fortran (`ifx`) 2026.1 and
+`pFUnit/4.23.0_intel2026b`. Upstream pFUnit reports an incompatibility
+between `ifx` 2026.1 and its gFTL dependency. [pFUnit 4.23.0 compiler support](https://github.com/Goddard-Fortran-Ecosystem/pFUnit/tree/v4.23.0#supported-compilers)
+
+Use `-DCMAKE_BUILD_TYPE=Debug` for pFUnit test builds on this stack to avoid
+issues in Release mode.
+
 ## Toolchains at Juwels
 
 All these scripts will load:

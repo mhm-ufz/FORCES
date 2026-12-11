@@ -1,9 +1,9 @@
 module purge
 module use /global/apps/modulefiles
-module load python_env_mpr
+module load fypp/3.2
 module load foss/2022b
-module load netCDF-Fortran
-module load CMake
+module load netCDF-Fortran/4.6.0
+module load CMake/3.24.3
 module load pFUnit/4.7.0_foss2022b
 export FC=gfortran
 export F77=gfortran

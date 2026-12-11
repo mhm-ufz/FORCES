@@ -1,3 +1,11 @@
+spec:
+  inputs:
+    matrix:
+      description: Compiler checks to run. Select full for release validation.
+      options: [standard, full]
+      default: standard
+---
+
 # to use the env-var "GIT_CLONE_PATH", set the following in
 # ./gitlab-runner/config.toml under [[runners]]:
 #   [runners.custom_build_dir]
@@ -9,26 +17,48 @@ include:
   - local: &compiler_template .gitlab/ci/compiler.yml
     inputs: {toolchain: chs-conda01, profile: release-only}
   - local: *compiler_template
-    inputs: {toolchain: chs-conda02, profile: release-only}
+    inputs: {toolchain: chs-conda06, profile: release-only}
   - local: *compiler_template
-    inputs: {toolchain: chs-conda03, profile: release-only}
+    rules: &standard_matrix
+      - if: '"$[[ inputs.matrix ]]" == "standard"'
+    inputs: {toolchain: foss2020b, profile: release-only}
   - local: *compiler_template
-    inputs: {toolchain: chs-conda04, profile: release-only}
+    rules: &full_matrix
+      - if: '"$[[ inputs.matrix ]]" == "full"'
+    inputs: {toolchain: foss2020b}
   - local: *compiler_template
-    inputs: {toolchain: gfortran102}
+    rules: *full_matrix
+    inputs: {toolchain: foss2024a, profile: native, mpi_toolchain: foss2024aMPI}
   - local: *compiler_template
-    inputs: {toolchain: gfortran122}
+    rules: *full_matrix
+    inputs: {toolchain: foss2025b, profile: native, mpi_toolchain: foss2025bMPI}
   - local: *compiler_template
-    inputs: {toolchain: gfortran133, profile: native, mpi_toolchain: gfortran133MPI}
+    inputs: {toolchain: foss2026b, profile: native, mpi_toolchain: foss2026bMPI}
   - local: *compiler_template
-    inputs: {toolchain: intel2020b}
+    rules: *full_matrix
+    inputs: {toolchain: iomkl2020b}
   - local: *compiler_template
+    rules: *standard_matrix
+    inputs: {toolchain: intel2023b-classic, profile: release-only}
+  - local: *compiler_template
+    rules: *full_matrix
     inputs: {toolchain: intel2023b-classic, profile: native}
   - local: *compiler_template
-    inputs: {toolchain: intel2023b-llvm, profile: native, mpi_toolchain: intel2023bMPI-llvm}
+    rules: *standard_matrix
+    inputs: {toolchain: intel2023b, profile: release-only}
+  - local: *compiler_template
+    rules: *full_matrix
+    inputs: {toolchain: intel2023b, profile: native, mpi_toolchain: intel2023bMPI}
+  - local: *compiler_template
+    # pFUnit documents a gFTL incompatibility with ifx 2026.1.
+    inputs: {toolchain: intel2026b, profile: debug-tests, mpi_toolchain: intel2026bMPI}
   - local: *compiler_template
     inputs: {toolchain: nagfor72}
   - local: *compiler_template
+    rules: *standard_matrix
+    inputs: {toolchain: lfoss2025b}
+  - local: *compiler_template
+    rules: *full_matrix
     inputs: {toolchain: lfoss2025b, profile: native}
 
 variables:
@@ -37,7 +67,6 @@ variables:
   MAKE_FLAGS: -j 4
 
 stages:
-  - info
   - test
   - openmp
   - mpi
@@ -46,31 +75,19 @@ stages:
   - deploy
 
 workflow:
+  name: 'FORCES $[[ inputs.matrix ]]'
+  auto_cancel:
+    on_new_commit: interruptible
   rules:
     - if: '$CI_COMMIT_REF_NAME =~ /-wip$/ || $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /-wip$/'
       when: never
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
+    - if: '"$[[ inputs.matrix ]]" == "full"'
+      auto_cancel:
+        on_new_commit: none
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - when: always
-
-#############
-### INFOS ###
-#############
-
-show-env-vars:
-  stage: info
-  variables:
-    SEP: "##################################################################"
-    S00: "commit date - "
-    S01: "project: ${CI_PROJECT_PATH}"
-    S02: "branch: ${CI_COMMIT_REF_NAME}"
-    S03: "commit: ${CI_COMMIT_SHA}"
-    S04: "commit msg: ${CI_COMMIT_MESSAGE}"
-    S05: "clone base path: "
-    S06: "runner token: ${CI_RUNNER_SHORT_TOKEN}"
-  script:
-    - echo -e "${SEP}\n${S00}$(date)\n${SEP}\n${S01}\n${S02}\n${S03}\n${S04}\n${SEP}\n${S05}${GIT_CLONE_PATH}\n${S06}\n${SEP}"
 
 ################
 ### COVERAGE ###

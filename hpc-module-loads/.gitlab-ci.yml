@@ -43,8 +43,16 @@ show-env-vars:
       fi
     - make --version
     - cmake --version
-    - python --version
-    - pip list
+    - |
+      case "$CI_JOB_NAME" in
+        eve.chs-conda*)
+          python --version
+          pip list
+          ;;
+        *)
+          fypp --version
+          ;;
+      esac
 
 eve.chs-conda01:
   extends: .common-test-job
@@ -58,28 +66,52 @@ eve.chs-conda03:
 eve.chs-conda04:
   extends: .common-test-job
 
-eve.gfortran102:
+eve.chs-conda05:
   extends: .common-test-job
 
-eve.gfortran102MPI:
+eve.chs-conda06:
   extends: .common-test-job
 
-eve.gfortran122:
+eve.foss2020b:
   extends: .common-test-job
 
-eve.gfortran122MPI:
+eve.foss2020bMPI:
   extends: .common-test-job
 
-eve.gfortran133:
+eve.foss2022b:
   extends: .common-test-job
 
-eve.gfortran133MPI:
+eve.foss2022bMPI:
   extends: .common-test-job
 
-eve.intel2020b:
+eve.foss2024a:
   extends: .common-test-job
 
-eve.intel2020bMPI:
+eve.foss2024aMPI:
+  extends: .common-test-job
+
+eve.foss2025b:
+  extends: .common-test-job
+
+eve.foss2025bMPI:
+  extends: .common-test-job
+
+eve.foss2026b:
+  extends: .common-test-job
+
+eve.foss2026bMPI:
+  extends: .common-test-job
+
+eve.iomkl2020b:
+  extends: .common-test-job
+
+eve.iomkl2020bMPI:
+  extends: .common-test-job
+
+eve.intel2023b:
+  extends: .common-test-job
+
+eve.intel2023bMPI:
   extends: .common-test-job
 
 eve.intel2023b-classic:
@@ -88,16 +120,13 @@ eve.intel2023b-classic:
 eve.intel2023bMPI-classic:
   extends: .common-test-job
 
-eve.intel2023b-llvm:
+eve.intel2026b:
   extends: .common-test-job
 
-eve.intel2023bMPI-llvm:
+eve.intel2026bMPI:
   extends: .common-test-job
 
 eve.nagfor72:
-  extends: .common-test-job
-
-eve.nagfor72-omp:
   extends: .common-test-job
 
 eve.lfoss2025b:
