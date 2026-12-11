@@ -45,7 +45,7 @@ module mo_nml
   ! OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   ! SOFTWARE.
 
-  use, intrinsic :: iso_fortran_env, only: iostat_end, iostat_eor
+  use, intrinsic :: iso_fortran_env, only: iostat_end
   use mo_forces_message, only: error_message, message
   use mo_kind, only: i4
   use mo_string_utils, only: tolower
@@ -60,6 +60,7 @@ module mo_nml
   integer(i4), parameter :: LENGTH_ERROR = 2_i4 !< The requested group name exceeds the supported length.
   integer(i4), parameter :: READ_ERROR = 3_i4 !< The file could not be read or repositioned.
   integer, parameter :: max_name_length = 256
+  integer, parameter :: record_prefix_length = 1024
   character(len=*), parameter :: blanks = ' ' // achar(9)
   character(len=*), parameter :: name_chars = 'abcdefghijklmnopqrstuvwxyz0123456789_'
 
@@ -102,6 +103,8 @@ contains
   end subroutine close_nml
 
   !> \brief Leave the matching namelist group ready for the next read.
+  !! The group header, including the character following the name, must fit in
+  !! the first 1024 characters of the record. Values may extend beyond that prefix.
   !! A missing group returns MISSING when status is supplied and raises an error otherwise.
   !! Invalid lengths and I/O failures raise an error.
   subroutine position_nml(name, unit, status, first)
@@ -110,10 +113,10 @@ contains
     integer(i4), optional, intent(out) :: status !< POSITIONED, MISSING, LENGTH_ERROR, or READ_ERROR.
     logical, optional, intent(in) :: first !< Rewind before searching if true. Defaults to true.
 
-    integer :: search_unit, io_status, nread, start, last, after_name
+    integer :: search_unit, io_status, start, after_name
     logical :: from_start
-    character(len=512) :: chunk
-    character(len=:), allocatable :: group, prefix
+    character(len=record_prefix_length) :: record
+    character(len=:), allocatable :: group
 
     if (len_trim(name) > max_name_length) then
       if (present(status)) status = LENGTH_ERROR
@@ -129,37 +132,18 @@ contains
     if (from_start) rewind(unit=search_unit, iostat=io_status)
 
     group = '&' // tolower(name)
-    after_name = len(group) + 1
     if (io_status == 0) then
       do
-        prefix = ''
-        do
-          read(search_unit, '(a)', advance='no', pad='yes', size=nread, iostat=io_status) chunk
-          if (io_status /= 0 .and. io_status /= iostat_eor) exit
-          ! Keep only the group name and delimiter, even for long input records.
-          if (len(prefix) < after_name) then
-            start = 1
-            if (len(prefix) == 0) start = verify(chunk(:nread), blanks)
-            if (start > 0) then
-              last = min(nread, start + after_name - len(prefix) - 1)
-              prefix = prefix // chunk(start:last)
-            end if
-          end if
-          if (io_status == iostat_eor) exit
-        end do
-        if (io_status /= iostat_eor) exit
-        if (len(prefix) < len(group)) cycle
-        if (tolower(prefix(:len(group))) /= group) cycle
-        if (len(prefix) == after_name) then
-          if (scan(tolower(prefix(after_name:)), name_chars) /= 0) cycle
-        end if
-
-        ! Intel 2023 can skip the matched record when backspacing after EOR.
-        ! Use an advancing read, then step back over the lookahead (or EOF) and the match.
-        read(search_unit, '(a)', pad='yes', iostat=io_status) chunk(1:1)
-        if (io_status /= 0 .and. io_status /= iostat_end) exit
-        backspace(unit=search_unit, iostat=io_status)
+        read(search_unit, '(a)', pad='yes', iostat=io_status) record
         if (io_status /= 0) exit
+
+        start = verify(record, blanks)
+        if (start == 0) cycle
+        after_name = start + len(group)
+        if (after_name > len(record)) cycle
+        if (tolower(record(start:after_name-1)) /= group) cycle
+        if (scan(tolower(record(after_name:after_name)), name_chars) /= 0) cycle
+
         backspace(unit=search_unit, iostat=io_status)
         if (io_status /= 0) exit
         if (present(status)) status = POSITIONED
