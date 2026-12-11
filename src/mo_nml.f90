@@ -154,6 +154,12 @@ contains
           if (scan(tolower(prefix(after_name:)), name_chars) /= 0) cycle
         end if
 
+        ! Intel 2023 can skip the matched record when backspacing after EOR.
+        ! Use an advancing read, then step back over the lookahead (or EOF) and the match.
+        read(search_unit, '(a)', pad='yes', iostat=io_status) chunk(1:1)
+        if (io_status /= 0 .and. io_status /= iostat_end) exit
+        backspace(unit=search_unit, iostat=io_status)
+        if (io_status /= 0) exit
         backspace(unit=search_unit, iostat=io_status)
         if (io_status /= 0) exit
         if (present(status)) status = POSITIONED
