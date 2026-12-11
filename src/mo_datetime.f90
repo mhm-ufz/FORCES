@@ -203,6 +203,7 @@ module mo_datetime
     procedure, public :: to_ordinal
     procedure, public :: str => d_str
     procedure, private :: d_write_formatted
+    !> \brief Write a date in YYYY-MM-DD format through a formatted write statement.
     generic, public :: write(formatted) => d_write_formatted
     procedure, public :: julian => d_julian
     procedure, public :: weekday => d_weekday
@@ -263,6 +264,7 @@ module mo_datetime
     procedure, public, pass(in_time) :: with_date => dt_from_date_time
     procedure, public :: str => t_str
     procedure, private :: t_write_formatted
+    !> \brief Write a time in HH:MM:SS format through a formatted write statement.
     generic, public :: write(formatted) => t_write_formatted
     procedure, public :: day_second => t_day_second
     procedure, public :: is_midnight => t_is_new_day
@@ -324,6 +326,7 @@ module mo_datetime
     procedure, public :: time => get_time
     procedure, public :: str => dt_str
     procedure, private :: dt_write_formatted
+    !> \brief Write a timestamp in YYYY-MM-DD HH:MM:SS format through a formatted write statement.
     generic, public :: write(formatted) => dt_write_formatted
     procedure, public :: julian => dt_julian
     procedure, public :: weekday => dt_weekday

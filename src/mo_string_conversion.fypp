@@ -9,7 +9,7 @@ ${indent}$  if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode
 ${indent}$end do
 #:enddef
 !> \file mo_string_conversion.f90
-!> \copydoc mo_string_conversion
+!> \copybrief mo_string_conversion
 
 !> \brief Checked conversions between default character and intrinsic scalar values.
 !> \details These subroutines always return a status and use optional caller-owned diagnostic buffers.

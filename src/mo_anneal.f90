@@ -288,11 +288,12 @@ MODULE mo_anneal
   PRIVATE
 
   abstract interface
+    !> \brief Compute the bounds of one parameter at the current point.
     subroutine parameter_range(paraset, iPar, rangePar)
       import :: dp, i4
       real(dp), intent(in) :: paraset(:) !< current parameter set
       integer(i4), intent(in) :: iPar !< index of the parameter
-      real(dp), intent(out) :: rangePar(2) !< lower and upper bound of the parameter
+      real(dp), intent(out) :: rangePar(2) !< Lower and upper bounds in that order.
     end subroutine parameter_range
   end interface
 

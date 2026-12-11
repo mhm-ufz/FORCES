@@ -1,5 +1,5 @@
 !> \file mo_rng.f90
-!> \copydoc mo_rng
+!> \copybrief mo_rng
 
 !> \brief Explicit-state pseudo-random number generation.
 !> \details Provides xoshiro256** uniform and Gaussian random numbers for
@@ -38,9 +38,10 @@ module mo_rng
       -7995527694508729151_i8, -4689498862643123097_i8, &
       -534904783426661026_i8, 8196980753821780235_i8, 0_i8, 0_i8]
 
-  !> \class rng_t
   !> \brief One explicit, independently restartable random-number stream.
-  !> \details A default-constructed stream starts at seed 1.
+  !> \details Each instance owns its state. A default-constructed stream starts at seed 1.
+  !! Drawing a value advances that instance. To resume the same stream, save and restore
+  !! all \ref mo_rng::rng_state_size "rng_state_size" words, including the cached Gaussian draw.
   type, public :: rng_t
     private
     integer(i8) :: state(rng_state_size) = default_state
@@ -216,11 +217,11 @@ contains
 
   end subroutine rng_set_state
 
-  !> Return the next raw xoshiro256** word and advance its four-word state.
+  !> \brief Return the next raw xoshiro256** word and advance its four-word state.
   pure subroutine xoshiro256ss_next(state, value)
 
-    integer(i8), intent(inout) :: state(4)
-    integer(i8), intent(out) :: value
+    integer(i8), intent(inout) :: state(4) !< Generator state.
+    integer(i8), intent(out) :: value !< Generated word.
 
     integer(i8) :: scaled, temporary
 
@@ -238,11 +239,11 @@ contains
 
   end subroutine xoshiro256ss_next
 
-  !> Expand a seed using SplitMix64 without relying on signed integer overflow.
+  !> \brief Expand a seed using SplitMix64 with modular arithmetic.
   pure subroutine splitmix64_next(state, value)
 
-    integer(i8), intent(inout) :: state
-    integer(i8), intent(out) :: value
+    integer(i8), intent(inout) :: state !< SplitMix64 state, initially the stream seed.
+    integer(i8), intent(out) :: value !< Generated word.
 
     integer(i8) :: mixed
 
@@ -255,10 +256,11 @@ contains
 
   end subroutine splitmix64_next
 
-  !> Add two 64-bit bit patterns modulo 2**64 using safe 32-bit limbs.
+  !> \brief Add two 64-bit bit patterns modulo 2**64 using 32-bit limbs.
   pure function add_modulo_2_64(left, right) result(sum_value)
 
-    integer(i8), intent(in) :: left, right
+    integer(i8), intent(in) :: left !< First addend.
+    integer(i8), intent(in) :: right !< Second addend.
     integer(i8) :: sum_value
 
     integer(i8) :: carry, high, low
@@ -270,10 +272,11 @@ contains
 
   end function add_modulo_2_64
 
-  !> Multiply two 64-bit bit patterns modulo 2**64 by shift-and-add.
+  !> \brief Multiply two 64-bit bit patterns modulo 2**64 by shift-and-add.
   pure function multiply_modulo_2_64(left, right) result(product)
 
-    integer(i8), intent(in) :: left, right
+    integer(i8), intent(in) :: left !< Multiplicand.
+    integer(i8), intent(in) :: right !< Multiplier.
     integer(i8) :: product
 
     integer(i8) :: addend
@@ -288,11 +291,11 @@ contains
 
   end function multiply_modulo_2_64
 
-  !> Rotate a 64-bit bit pattern left.
+  !> \brief Rotate a 64-bit bit pattern left.
   pure function rotate_left(value, shift) result(rotated)
 
-    integer(i8), intent(in) :: value
-    integer(i4), intent(in) :: shift
+    integer(i8), intent(in) :: value !< Bit pattern to rotate.
+    integer(i4), intent(in) :: shift !< Number of bits to rotate.
     integer(i8) :: rotated
 
     rotated = ior(shiftl(value, shift), shiftr(value, 64_i4 - shift))

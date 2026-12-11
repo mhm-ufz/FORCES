@@ -1,5 +1,5 @@
 !> \file mo_string.f90
-!> \copydoc mo_string
+!> \copybrief mo_string
 
 !> \brief Variable-length strings with value semantics and checked typed conversions.
 !> \details A default-declared or cleared string has length zero. Character content is
@@ -11,6 +11,14 @@
 !! and FORCES `puredate`, `puretime`, and `datetime` values. Real and logical conversion follows mo_string_conversion.
 !! Use `write(unit, '(DT)') value` to write the exact text. List-directed output
 !! uses character formatting. Namelist output and DT options report an I/O error.
+!! \par Public re-exports
+!! - \ref mo_string_conversion::string_ok "STRING_OK"
+!! - \ref mo_string_conversion::string_err_syntax "STRING_ERR_SYNTAX"
+!! - \ref mo_string_conversion::string_err_range "STRING_ERR_RANGE"
+!! - \ref mo_string_conversion::string_err_format "STRING_ERR_FORMAT"
+!! - \ref mo_string_conversion::string_err_alloc "STRING_ERR_ALLOC"
+!! \par Example
+!! \ref 04_utils/02_strings.f90 "Store variable-length labels and convert text to integers"
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_core
@@ -28,7 +36,6 @@ module mo_string
 
   public :: string, STRING_OK, STRING_ERR_SYNTAX, STRING_ERR_RANGE, STRING_ERR_FORMAT, STRING_ERR_ALLOC
 
-  !> \class string
   !> \brief Owns an exact-length character value.
   !> \details Checked typed getters and setters accept optional stat and errmsg outputs.
   !! Either output enables recovery. On success stat is zero and errmsg is blank.
@@ -65,43 +72,58 @@ module mo_string
     procedure, private :: string_get_puredate, string_set_puredate
     procedure, private :: string_get_puretime, string_set_puretime
     procedure, private :: string_get_datetime, string_set_datetime
+    !> \brief Copy the exact text or convert it to the type and kind of the supplied result.
     generic, public :: get => string_get_char, string_get_i1, string_get_i2, string_get_i4, string_get_i8, &
       string_get_sp, string_get_dp, string_get_lgt, string_get_puredate, string_get_puretime, string_get_datetime
+    !> \brief Replace the text with exact character input or the formatted value of a typed input.
     generic, public :: set => string_set_char, string_set_i1, string_set_i2, string_set_i4, string_set_i8, &
       string_set_sp, string_set_dp, string_set_lgt, string_set_puredate, string_set_puretime, string_set_datetime
+    !> \brief Assign exact default-character text to a string.
     generic, public :: assignment(=) => string_set_char
 
     procedure, private :: string_write_formatted
+    !> \brief Write the string using a DT edit descriptor or list-directed output.
     generic, public :: write(formatted) => string_write_formatted
 
     procedure, private :: string_equals_char, string_equals_string
+    !> \brief Compare with character text or another string, optionally including trailing blanks.
     generic, public :: equals => string_equals_char, string_equals_string
     procedure, private :: string_index_char, string_index_string
+    !> \brief Find the position of a substring.
     generic, public :: index => string_index_char, string_index_string
     procedure, private :: string_scan_char, string_scan_string
+    !> \brief Find a character from the supplied set.
     generic, public :: scan => string_scan_char, string_scan_string
     procedure, private :: string_verify_char, string_verify_string
+    !> \brief Find a character outside the supplied set.
     generic, public :: verify => string_verify_char, string_verify_string
     procedure, private :: string_eq_string_string, string_eq_string_char
     procedure, private, pass(rhs) :: string_eq_char_string
+    !> \brief Compare text with at least one string operand using intrinsic character comparison rules.
     generic, public :: operator(==) => string_eq_string_string, string_eq_string_char, string_eq_char_string
     procedure, private :: string_ne_string_string, string_ne_string_char
     procedure, private, pass(rhs) :: string_ne_char_string
+    !> \brief Compare text with at least one string operand using intrinsic character comparison rules.
     generic, public :: operator(/=) => string_ne_string_string, string_ne_string_char, string_ne_char_string
     procedure, private :: string_lt_string_string, string_lt_string_char
     procedure, private, pass(rhs) :: string_lt_char_string
+    !> \brief Compare text with at least one string operand using intrinsic character comparison rules.
     generic, public :: operator(<) => string_lt_string_string, string_lt_string_char, string_lt_char_string
     procedure, private :: string_le_string_string, string_le_string_char
     procedure, private, pass(rhs) :: string_le_char_string
+    !> \brief Compare text with at least one string operand using intrinsic character comparison rules.
     generic, public :: operator(<=) => string_le_string_string, string_le_string_char, string_le_char_string
     procedure, private :: string_gt_string_string, string_gt_string_char
     procedure, private, pass(rhs) :: string_gt_char_string
+    !> \brief Compare text with at least one string operand using intrinsic character comparison rules.
     generic, public :: operator(>) => string_gt_string_string, string_gt_string_char, string_gt_char_string
     procedure, private :: string_ge_string_string, string_ge_string_char
     procedure, private, pass(rhs) :: string_ge_char_string
+    !> \brief Compare text with at least one string operand using intrinsic character comparison rules.
     generic, public :: operator(>=) => string_ge_string_string, string_ge_string_char, string_ge_char_string
     procedure, private :: string_concat_string_string, string_concat_string_char
     procedure, private, pass(rhs) :: string_concat_char_string
+    !> \brief Concatenate text with at least one string operand.
     generic, public :: operator(//) => string_concat_string_string, string_concat_string_char, string_concat_char_string
   end type string
 

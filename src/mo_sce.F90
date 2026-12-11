@@ -28,7 +28,10 @@ MODULE mo_sce
   !     PURPOSE
   !>        \brief Shuffled Complex Evolution (SCE) algorithm for global optimization.
   !
-  !>        \details  Shuffled Complex Evolution method for global optimization -- version 2.1\n
+  !>        \details MPI builds accept an optional worker communicator, `comm`. Supply it only
+  !!                  while MPI is active for the whole call. Omit it for local objective evaluation.
+  !!
+  !!                  Shuffled Complex Evolution method for global optimization -- version 2.1\n
   !!                  \n
   !!                  by Qingyun Duan\n
   !!                  Department of Hydrology & Water Resources\n
@@ -153,8 +156,6 @@ MODULE mo_sce
   !>        \param[in]  restart                  if .true.: restart former sce run from restart_file
   !>        \param[in]  restart_file    file name for read/write of restart file
   !>                                                                     (default: mo_sce.restart)
-  !>        \param[in] "type(MPI_Comm), optional :: comm" MPI worker communicator in MPI builds.
-  !!                  Omit it for local objective evaluation. A supplied communicator requires caller-managed active MPI.
   !
   !     INTENT(INOUT), OPTIONAL
   !         None
@@ -301,7 +302,7 @@ CONTAINS
     logical, optional, intent(in) :: restart     ! if .true., start from restart file
     character(len = *), optional, intent(in) :: restart_file ! restart file name (default: mo_sce.restart)
 #ifdef MPI
-    type(MPI_Comm), optional, intent(in) :: comm !< MPI worker communicator, valid during this call
+    type(MPI_Comm), optional, intent(in) :: comm !< Worker communicator. The caller must keep MPI active during this call.
 #endif
     real(dp), optional, intent(out) :: bestf       ! function value of bestx(.)
     integer(i8), optional, intent(out) :: neval       ! number of function evaluations
@@ -1456,11 +1457,13 @@ CONTAINS
 #endif
   contains
 
+    !> \brief Report the current best solution and its objective value.
+    !> \private
     subroutine write_best_intermediate(to_file)
 
       implicit none
 
-      logical, intent(in) :: to_file
+      logical, intent(in) :: to_file !< True to append to the progress file, false to report through messaging.
       character(len=32000) :: diagnostic_text ! Local reusable diagnostic formatting buffer
       integer(i4) :: ll
 

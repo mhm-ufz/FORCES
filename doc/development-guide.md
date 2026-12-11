@@ -30,12 +30,12 @@ Topics organize the modules by functionality while sources remain together in
 
 | Topic | Useful starting points |
 | --- | --- |
-| [Core utilities and data structures](@ref f_core) | `mo_kind`, `mo_utils`, `mo_dag`, `mo_cli`, `mo_logging`. |
-| [Spatial data and regridding](@ref f_spatial) | `mo_grid`, `mo_grid_scaler`, `mo_points`, `mo_spatial_index`. |
+| [Core utilities and data structures](@ref f_core) | `mo_kind`, `mo_utils`, `mo_dag`, `mo_cli`, `mo_logging`, `mo_string`. |
+| [Spatial data and regridding](@ref f_spatial) | `mo_grid`, `mo_grid_scaler`, `mo_points`, `mo_spatial_index`, `mo_tdigest_grid`. |
 | [Dates and time series](@ref f_time) | `mo_datetime`, `mo_timeseries`, `mo_temporal_aggregation`. |
-| [File I/O and operating system support](@ref f_io) | `mo_io`, `mo_netcdf`, `mo_grid_io`, `mo_points_io`, `mo_os`. |
-| [Statistics and numerical methods](@ref f_statistics) | `mo_moment`, `mo_errormeasures`, `mo_kernel`, `mo_polynomial`. |
-| [Optimization and sampling](@ref f_optimization) | `mo_optimizee`, `mo_opt_eval_utils`, `mo_sce`, `mo_mcmc`. |
+| [File I/O and operating system support](@ref f_io) | `mo_io`, `mo_csv`, `mo_netcdf`, `mo_grid_io`, `mo_points_io`, `mo_os`. |
+| [Statistics and numerical methods](@ref f_statistics) | `mo_moment`, `mo_errormeasures`, `mo_kernel`, `mo_polynomial`, `mo_rng`, `mo_tdigest`. |
+| [Optimization and sampling](@ref f_optimization) | `mo_optimizee`, `mo_opt_eval_utils`, `mo_sce`, `mo_mcmc`, `mo_padds`, `mo_sensitivity`. |
 
 Read the affected module, its callers, its tests, and a related example before
 choosing a signature. `mo_grid_helper.F90` shows stateless helpers;
@@ -367,6 +367,11 @@ Define topic and directory descriptions in `doc/directories.dox`. Keep the six
 functional topics independent of the physical source layout. Attach C helpers
 and headers to the relevant topic, and preserve public module memberships in
 generated fallbacks as well as their templates.
+
+Document a Fortran derived type with a `\brief` block immediately above
+its declaration. Doxygen infers the type and its module from the declaration.
+An explicit `\class` command can cause a derived type to be exported as a
+module in the tag file.
 
 When a module makes a name imported with `use` public, list it in a
 `\par Public re-exports` section on that module's page. Doxygen indexes the

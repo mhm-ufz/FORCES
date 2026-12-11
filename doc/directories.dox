@@ -34,6 +34,7 @@ spatial patterns. Dataset readers and writers are collected in \ref f_io.
 - \ref 01_grids/04_nc_nearest.f90 demonstrates nearest-neighbor grid mapping.
 - \ref 01_grids/05_grid_fill_border.f90 fills missing DEM cells from its border.
 - \ref 05_points/02_points_nearest.f90 maps the nearest gauge onto a grid.
+- \ref 06_tdigest/01_quantile_mapping.f90 applies quantile mapping to packed grid cells.
 */
 
 /**
@@ -67,18 +68,23 @@ locate files and directories.
 \defgroup f_statistics Statistics and numerical methods
 \brief Descriptive statistics, transformations, regression, errors, and integration.
 \details Statistical routines provide moments, percentiles, histograms,
-autocorrelation, normalization, outlier detection, and random number generation.
+autocorrelation, normalization, outlier detection, explicit-state random number
+generation, and weighted streaming distributions.
 Numerical tools cover polynomial operations and integration, linear and kernel
 regression, density estimation, and error measures. Parameter optimization and
 posterior sampling are collected in \ref f_optimization.
+\par Example
+\ref 06_tdigest/01_quantile_mapping.f90 queries a weighted t-digest and applies quantile mapping.
 */
 
 /**
 \defgroup f_optimization Optimization and sampling
 \brief Parameter search algorithms, objective interfaces, and posterior sampling.
 \details Simulated annealing, Dynamically Dimensioned Search, Nelder-Mead, and
-Shuffled Complex Evolution minimize objective functions. Markov chain Monte
-Carlo samples posterior distributions. Shared objective types, evaluation
+Shuffled Complex Evolution minimize objective functions. Pareto Archived
+Dynamically Dimensioned Search approximates a multi-objective Pareto front,
+and one-at-a-time finite differences estimate local parameter sensitivity.
+Markov chain Monte Carlo samples posterior distributions. Shared objective types, evaluation
 helpers, and benchmark cost and likelihood functions support these algorithms.
 */
 
@@ -99,7 +105,8 @@ PDF styles, figures, release history, and Read the Docs build support.
 \dir examples
 \brief Standalone programs demonstrating the FORCES library.
 \details Examples cover structured grids, directed acyclic graphs, logging,
-array utilities, and point time series. Build and run a program from the
+array and string utilities, CSV, point time series, and quantile mapping.
+Build and run a program from the
 repository root, for example:
 \code{.sh}
 cmake -S . -B build_example -DFORCES_EXE=examples/04_utils/01_prefix_sum.f90
@@ -141,11 +148,13 @@ The uppercase \c .F90 extension enables preprocessing of the logging macros.
 
 /**
 \dir examples/04_utils
-\brief Array and string utility examples.
+\brief Array, string, and CSV utility examples.
 \details \ref 04_utils/01_prefix_sum.f90 compares mo_utils prefix sums and
 cumulative sums, including shifted output and a starting offset. With OpenMP
 enabled, it also reports timings for larger arrays. \ref 04_utils/02_strings.f90
 demonstrates heterogeneous string lengths and per-element conversion diagnostics.
+\ref 04_utils/03_csv.f90 reads typed columns from a soil lookup table. Run it from
+the repository root to resolve \c examples/04_utils/data/soil.csv.
 */
 
 /**
@@ -160,4 +169,12 @@ demonstrates heterogeneous string lengths and per-element conversion diagnostics
   to hourly values and writes the resulting point time series.
 These examples read gauge coordinates from \c src/pf_tests/files/scc_gauges.nc
 and require NetCDF support.
+*/
+
+/**
+\dir examples/06_tdigest
+\brief Weighted t-digests and grid quantile mapping.
+\details \ref 06_tdigest/01_quantile_mapping.f90 evaluates a weighted CDF
+and maps model values through reference quantiles in packed cell order.
+The example uses in-memory samples and writes to standard output.
 */

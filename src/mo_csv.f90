@@ -1,5 +1,5 @@
 !> \file mo_csv.f90
-!> \copydoc mo_csv
+!> \copybrief mo_csv
 
 !> \brief Read and write rectangular CSV tables as arrays of strings.
 !> \details Reading uses the first retained record as the header by default. Pass
@@ -20,7 +20,7 @@
 !!
 !! Checked operations accept a default-integer scalar stat and an assumed-length scalar
 !! character errmsg. Either output enables recovery without logging. On success they
-!! return \ref CSV_OK and blanks, respectively. If both are omitted, failures terminate via the
+!! return \ref mo_csv::csv_ok "CSV_OK" and blanks, respectively. If both are omitted, failures terminate via the
 !! FORCES error handler. Diagnostic buffers are padded or truncated by character assignment
 !! and must already be allocated when passed as deferred-length allocatable character.
 !!
@@ -57,14 +57,12 @@ module mo_csv
   character, parameter :: lf = achar(10), cr = achar(13), tab = achar(9)
   character(*), parameter :: bom = char(239) // char(187) // char(191)
 
-  !> \class csv_dialect
   !> \brief Distinct printable ASCII delimiter and quote characters. The delimiter can also be tab.
   type :: csv_dialect
     character :: delimiter = ',' !< Separates fields outside quotes.
     character :: quotechar = '"' !< Delimits quoted fields and is doubled to escape itself.
   end type csv_dialect
 
-  !> \class csv_table
   !> \brief Owns decoded CSV data and an optional separate header.
   !> \details Both arrays are public and can be sliced, allocated, or assigned directly.
   !! For example, assign `string(['clay', 'sand'])` to the header to allocate it with two names.
@@ -93,7 +91,6 @@ module mo_csv
       csv_table_col_indices_char, csv_table_col_indices_string
   end type csv_table
 
-  !> \class csv_failure
   !> \brief Internal status and optional detail for a single operation.
   type :: csv_failure
     integer :: code = CSV_OK
@@ -101,7 +98,6 @@ module mo_csv
     character(1024) :: detail = ''
   end type csv_failure
 
-  !> \class csv_record
   !> \brief Owns decoded fields while a record is being assembled.
   type :: csv_record
     type(string), allocatable :: cells(:)

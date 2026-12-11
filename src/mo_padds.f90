@@ -1,5 +1,5 @@
 !> \file mo_padds.f90
-!> \copydoc mo_padds
+!> \copybrief mo_padds
 
 !> \brief Pareto Archived Dynamically Dimensioned Search (PA-DDS)
 !> \details This module provides the multi-objective extension of DDS (\ref mo_dds::dds),
@@ -27,6 +27,8 @@
 !!   is the initial parameter set;
 !! - each call owns separate \ref mo_rng::rng_t streams for uniform and normal draws.
 !!   The search and objective callbacks can draw from their own streams independently.
+!!
+!! This module requires `FORCES_WITH_OPTIMIZATION=ON`.
 !!
 !! \b Literature
 !! 1. Asadzadeh, M., and B. A. Tolson (2013),
@@ -86,7 +88,6 @@ contains
   ! ------------------------------------------------------------------
 
   !> \brief Pareto Archived Dynamically Dimensioned Search (PA-DDS)
-
   !> \details Approximates the Pareto front of a vector of objectives (all minimized).
   !!
   !! The objective is the first argument and must extend \ref mo_optimizee::multi_optimizee :
@@ -422,9 +423,10 @@ contains
 
   contains
 
-    !> header lines naming the objectives: # f(k) = name
+    !> \brief Write one header line per named objective.
+    !> \private
     subroutine write_objective_names(u)
-      integer(i4), intent(in) :: u
+      integer(i4), intent(in) :: u !< Open output unit.
       integer(i4) :: o
       character(len = 16) :: cnum
 
@@ -435,10 +437,10 @@ contains
       end do
     end subroutine write_objective_names
 
-    !> evaluate x, store it and update the archive (initial phase)
+    !> \brief Evaluate and store an initial parameter set and update the archive.
     subroutine evaluate_and_store(x, is_entered)
-      real(dp), dimension(:), intent(in) :: x
-      logical, intent(out) :: is_entered
+      real(dp), dimension(:), intent(in) :: x !< Parameter set to evaluate.
+      logical, intent(out) :: is_entered !< Whether the result entered the archive.
       real(dp), dimension(nobj) :: f
 
       call objective%evaluate_multi(x, f)
@@ -454,10 +456,10 @@ contains
       call write_tmp(neval, is_entered)
     end subroutine evaluate_and_store
 
-    !> append one evaluation to the temporary file
+    !> \brief Append one evaluation to the progress file if requested.
     subroutine write_tmp(ie, is_entered)
-      integer(i4), intent(in) :: ie
-      logical, intent(in) :: is_entered
+      integer(i4), intent(in) :: ie !< Evaluation index.
+      logical, intent(in) :: is_entered !< Whether the result entered the archive.
       integer(i4) :: u, inflag
 
       if (.not. present(tmp_file)) return
@@ -468,10 +470,10 @@ contains
       close(u)
     end subroutine write_tmp
 
-    !> add solution ie to the archive. Returns .true. if it entered the archive (non-dominated and not
-    !> a duplicate of an archive member). Archive members dominated by the new solution are removed.
+    !> \brief Insert a distinct, non-dominated solution and remove members it dominates.
+    !! Returns true if the solution entered the archive.
     function update_archive(ie) result(is_nondom)
-      integer(i4), intent(in) :: ie
+      integer(i4), intent(in) :: ie !< Evaluation index of the candidate solution.
       logical :: is_nondom
       integer(i4) :: m, nkeep
 
@@ -502,7 +504,7 @@ contains
       end if
     end function update_archive
 
-    !> calculate the selection metric Z of the non-dominated archive
+    !> \brief Calculate the selection metric for the non-dominated archive.
     subroutine calc_z()
       select case (imetric)
       case (padds_select_random)
@@ -516,10 +518,10 @@ contains
       end select
     end subroutine calc_z
 
-    !> crowding distance (Deb et al. 2002): sum over objectives of the normalized distance between the
-    !> two neighbours. Objectives with zero range are skipped. For each objective separately, the two
-    !> boundary solutions (infinite distance in NSGA-II) get the largest interior distance of this objective,
-    !> so that they are preferred without excluding the other members from the roulette wheel.
+    !> \brief Compute crowding distances using normalized distances between neighbours.
+    !! Objectives with zero range are skipped. For each objective, the two
+    !! boundary solutions (infinite distance in NSGA-II) get the largest interior distance,
+    !! so that they are preferred without excluding the other members from the roulette wheel.
     subroutine calc_z_crowding()
       integer(i4), dimension(nnd) :: idx
       real(dp), dimension(nnd) :: dist
@@ -550,9 +552,9 @@ contains
       end do
     end subroutine calc_z_crowding
 
-    !> Monte-Carlo estimate of the hypervolume contributions (Bader and Zitzler 2011):
-    !> uniform samples in the box between the ideal and the reference point; a sample dominated by exactly
-    !> one archive member counts for this member; the counts are the selection weights.
+    !> \brief Estimate hypervolume contributions by Monte Carlo sampling (Bader and Zitzler 2011).
+    !! Draw uniform samples between the ideal and reference points. Count each sample
+    !! dominated by exactly one archive member towards that member's selection weight.
     subroutine calc_z_hvc_estimate()
       real(dp), dimension(nobj) :: ref, flow, sample
       integer(i4) :: m, d, o, ndom, jj
@@ -579,7 +581,7 @@ contains
       ! it could underflow or overflow for finite objective values)
     end subroutine calc_z_hvc_estimate
 
-    !> exact hypervolume contributions (exclusive hypervolume of each archive member)
+    !> \brief Compute the exact exclusive hypervolume of each archive member.
     subroutine calc_z_hvc_exact()
       real(dp), dimension(nobj) :: ref, flow
       real(dp), dimension(:, :), allocatable :: pts, sub
@@ -621,13 +623,13 @@ contains
       deallocate(pts)
     end subroutine calc_z_hvc_exact
 
-    !> successful evaluation: all objective values finite (used for initial and main-loop evaluations)
+    !> \brief Check whether an evaluation returned finite values for every objective.
     logical function valid_objectives(f)
-      real(dp), dimension(:), intent(in) :: f
+      real(dp), dimension(:), intent(in) :: f !< Objective values from one evaluation.
       valid_objectives = all(ieee_is_finite(f))
     end function valid_objectives
 
-    !> roulette-wheel selection proportional to Z; uniform if all Z are zero
+    !> \brief Select an archive member with probability proportional to its metric, or uniformly if all are zero.
     function select_from_archive() result(isel_out)
       integer(i4) :: isel_out
       real(dp) :: zsum, t, zcum
@@ -658,7 +660,8 @@ contains
   !> \brief Weak Pareto dominance between two objective vectors (minimization)
   !> \return 1: f1 weakly dominates f2 (f1 <= f2), 2: f2 weakly dominates f1, 0: mutually non-dominated
   pure function dominion_status(f1, f2) result(ds)
-    real(dp), dimension(:), intent(in) :: f1, f2
+    real(dp), dimension(:), intent(in) :: f1 !< First objective vector.
+    real(dp), dimension(:), intent(in) :: f2 !< Second objective vector, of the same size as f1.
     integer(i4) :: ds
 
     if (all(f1 <= f2)) then
@@ -790,10 +793,10 @@ contains
     hv = wfg(nondominated_unique(pts), ref)
   end function padds_hypervolume
 
-  !> WFG recursion: sum of exclusive hypervolumes
+  !> \brief Sum exclusive hypervolumes using WFG recursion.
   recursive function wfg(pts, ref) result(hv)
     real(dp), dimension(:, :), intent(in) :: pts !< non-dominated points inside ref (nobj, n)
-    real(dp), dimension(:), intent(in) :: ref
+    real(dp), dimension(:), intent(in) :: ref !< Reference point in objective order.
     real(dp) :: hv
     real(dp), dimension(:, :), allocatable :: srt, lim
     integer(i4), dimension(size(pts, 2)) :: idx
@@ -831,10 +834,10 @@ contains
     end do
   end function wfg
 
-  !> hypervolume for two objectives by a sweep over f1
+  !> \brief Compute the two-objective hypervolume by sweeping over the first objective.
   function hv2d(pts, ref) result(hv)
-    real(dp), dimension(:, :), intent(in) :: pts
-    real(dp), dimension(:), intent(in) :: ref
+    real(dp), dimension(:, :), intent(in) :: pts !< Objective values in (2, n) order.
+    real(dp), dimension(:), intent(in) :: ref !< Reference point in objective order.
     real(dp) :: hv
     integer(i4), dimension(size(pts, 2)) :: idx
     integer(i4) :: i
@@ -854,9 +857,9 @@ contains
     end do
   end function hv2d
 
-  !> strictly non-dominated, duplicate-free subset of a point set
+  !> \brief Return the non-dominated points, keeping only the first copy of each duplicate.
   function nondominated_unique(pts) result(out)
-    real(dp), dimension(:, :), intent(in) :: pts
+    real(dp), dimension(:, :), intent(in) :: pts !< Candidate points in (objective, point) order.
     real(dp), dimension(:, :), allocatable :: out
     logical, dimension(size(pts, 2)) :: keep
     integer(i4) :: i, j, n
@@ -885,10 +888,10 @@ contains
     end do
   end function nondominated_unique
 
-  !> stable insertion sort of an index array by key(idx) ascending
+  !> \brief Sort indices by ascending key with stable ordering for ties.
   subroutine sort_index_by(key, idx)
-    real(dp), dimension(:), intent(in) :: key
-    integer(i4), dimension(:), intent(inout) :: idx
+    real(dp), dimension(:), intent(in) :: key !< Value for each index.
+    integer(i4), dimension(:), intent(inout) :: idx !< Indices to reorder.
     integer(i4) :: i, j, tmp
 
     do i = 2, size(idx)

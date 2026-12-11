@@ -1,5 +1,5 @@
 !> \file mo_string_conversion.f90
-!> \copydoc mo_string_conversion
+!> \copybrief mo_string_conversion
 
 !> \brief Checked conversions between default character and intrinsic scalar values.
 !> \details These subroutines always return a status and use optional caller-owned diagnostic buffers.

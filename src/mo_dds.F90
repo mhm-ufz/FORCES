@@ -37,6 +37,9 @@ CONTAINS
   !!        It is coded as a minimizer but one can give maxit=True in a maximization problem,
   !!        so that the algorithm minimizes the negative of the objective function F=(-1*F).
   !!
+  !!        MPI builds accept an optional worker communicator, `comm`. Supply it only
+  !!        while MPI is active for the whole call. Omit it for local objective evaluation.
+  !!
   !!        The function to be minimized is the first argument of DDS and must be defined as \n
   !!        \code{.f90}
   !!        use mo_optimizee, only: optimizee
@@ -134,7 +137,7 @@ CONTAINS
     logical, dimension(:), optional, intent(in) :: mask     ! parameter to be optimized (true or false)
     character(len = *), optional, intent(in) :: tmp_file    ! file for temporal output
 #ifdef MPI
-    type(MPI_Comm), optional, intent(in) :: comm !< Optional MPI worker communicator. The caller must keep MPI active during this call.
+    type(MPI_Comm), optional, intent(in) :: comm !< Worker communicator. The caller must keep MPI active during this call.
 #endif
     real(dp), optional, intent(out) :: funcbest ! Best value of the function.
     real(dp), dimension(:), optional, intent(out), &
