@@ -16,7 +16,7 @@ It is a lightweight fork of the `jams_fortran` library maintained by Matthias Cu
 
 The `jams_fortran` library was formerly developed at the CHS department at the UFZ and is now released under the [MIT license](https://github.com/mcuntz/jams_fortran/blob/master/LICENSE).
 
-[TOC]
+<!--! \tableofcontents -->
 
 ## Quick start
 
@@ -56,7 +56,7 @@ This is working!
 
 `FORCES_EXE` selects a local program to link against the `forces` library target;
 the resulting executable is named `main`. You can also select a program from
-`examples/`, for example
+the [examples directory](examples/README.md), for example
 `-DFORCES_EXE=examples/01_grids/01_regridding.f90`. Run fixture-based examples
 from the repository root so relative input paths resolve.
 
@@ -79,6 +79,6 @@ Repository workflows and coding conventions are recorded in
 [AGENTS.md](AGENTS.md). Development and test commands live in the developer guide;
 normal library builds do not require pFUnit.
 
-## License {#license-overview}
+## License <!--! {#license-overview} -->
 
 LGPLv3 (c) 2005-2026 CHS-Developers. See [LICENSE.md](LICENSE.md).

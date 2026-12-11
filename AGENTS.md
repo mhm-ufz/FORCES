@@ -1,4 +1,4 @@
-# FORCES repository instructions {#repository_instructions}
+# FORCES repository instructions <!--! {#repository_instructions} -->
 
 These rules apply throughout the repository to new or touched code. Read the
 [developer guide](doc/development-guide.md) for module relationships and extension
@@ -130,8 +130,9 @@ The [README](README.md) provides the quick start.
   each with `\copydoc` pointing to the program's documented name. Document input
   files, outputs, and optional dependencies; run fixture-based examples from the
   repository root.
-- Keep the Examples index automatic. Customize its introduction in
-  `doc/doxygen-layout.xml`; do not replace it with a manually maintained catalogue.
+- Keep the Program index automatic. The Examples navigation entry links to the
+  grouped overview in `examples/README.md`, which reuses the example lists in
+  `doc/directories.dox`.
 - Keep documentation generation rooted at the repository top. Use the pinned
   Doxygen environment and HTML/PDF commands in the
   [documentation guide](doc/documentation-guide.md). Preserve figures,

@@ -1,8 +1,9 @@
 !> \file    04_utils/02_strings.f90
 !> \copydoc string_values
+!> \sa \ref 04_utils/02_strings.f90 "Full example with source code"
 
 !> \example 04_utils/02_strings.f90
-!> \copydoc string_values
+!> \details \copydoc string_values
 
 !> \brief Store variable-length labels and convert text to integers.
 !> \details Creates labels and numeric text in memory and prints each label and its

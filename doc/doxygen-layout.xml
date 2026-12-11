@@ -16,7 +16,7 @@
     </tab>
     <tab type="topics" visible="yes" title="Library sections" intro="Browse FORCES modules by functionality."/>
     <tab type="usergroup" visible="yes" title="API reference" url="[none]">
-      <tab type="namespaces" visible="yes" title="Fortran modules">
+      <tab type="usergroup" visible="yes" title="Fortran modules" url="[none]">
         <tab type="namespacelist" visible="yes" title="Module list" intro=""/>
         <tab type="namespacemembers" visible="yes" title="Procedures and variables" intro=""/>
       </tab>
@@ -30,9 +30,10 @@
         <tab type="filelist" visible="yes" title="File list" intro=""/>
         <tab type="globals" visible="yes" title="File members" intro=""/>
       </tab>
+      <tab type="examples" visible="yes" title="Program index"
+           intro="Each entry opens the program's description and complete source listing."/>
     </tab>
-    <tab type="examples" visible="yes" title="Examples"
-         intro="Standalone programs demonstrating how to combine FORCES modules in an application. Each entry opens the example's description and complete source listing. Select a program with CMake's FORCES_EXE option and run the resulting main executable from the repository root so that relative input paths resolve. NetCDF examples require FORCES_WITH_NETCDF=ON."/>
+    <tab type="user" visible="yes" title="Examples" url="@ref forces_examples"/>
   </navindex>
 
   <!-- Explicit member declarations keep Doxygen from merging default

@@ -1,14 +1,14 @@
-# Developing FORCES {#forces_development}
+# Developing FORCES <!--! {#forces_development} -->
 
 FORCES provides reusable Fortran modules for environmental applications, with C
 backends for operating system operations and NetCDF interoperability. Development
 centres on small public APIs, explicit data ownership, and portable builds. This
 guide explains where to extend the library and how to check a change. The root
-[repository instructions](@ref repository_instructions) define the coding and workflow rules;
+[repository instructions](../AGENTS.md) define the coding and workflow rules;
 the [user guide](user-guide.md) covers installation and build options, and the
 [documentation guide](documentation-guide.md) covers HTML/PDF generation and publishing.
 
-[TOC]
+<!--! \tableofcontents -->
 
 ## Find the relevant modules
 
@@ -30,12 +30,12 @@ Topics organize the modules by functionality while sources remain together in
 
 | Topic | Useful starting points |
 | --- | --- |
-| [Core utilities and data structures](@ref f_core) | `mo_kind`, `mo_utils`, `mo_dag`, `mo_cli`, `mo_logging`, `mo_string`. |
-| [Spatial data and regridding](@ref f_spatial) | `mo_grid`, `mo_grid_scaler`, `mo_points`, `mo_spatial_index`, `mo_tdigest_grid`. |
-| [Dates and time series](@ref f_time) | `mo_datetime`, `mo_timeseries`, `mo_temporal_aggregation`. |
-| [File I/O and operating system support](@ref f_io) | `mo_io`, `mo_csv`, `mo_netcdf`, `mo_grid_io`, `mo_points_io`, `mo_os`. |
-| [Statistics and numerical methods](@ref f_statistics) | `mo_moment`, `mo_errormeasures`, `mo_kernel`, `mo_polynomial`, `mo_rng`, `mo_tdigest`. |
-| [Optimization and sampling](@ref f_optimization) | `mo_optimizee`, `mo_opt_eval_utils`, `mo_sce`, `mo_mcmc`, `mo_padds`, `mo_sensitivity`. |
+| Core utilities and data structures <!--! (\ref f_core "API reference") --> | `mo_kind`, `mo_utils`, `mo_dag`, `mo_cli`, `mo_logging`, `mo_string`. |
+| Spatial data and regridding <!--! (\ref f_spatial "API reference") --> | `mo_grid`, `mo_grid_scaler`, `mo_points`, `mo_spatial_index`, `mo_tdigest_grid`. |
+| Dates and time series <!--! (\ref f_time "API reference") --> | `mo_datetime`, `mo_timeseries`, `mo_temporal_aggregation`. |
+| File I/O and operating system support <!--! (\ref f_io "API reference") --> | `mo_io`, `mo_csv`, `mo_netcdf`, `mo_grid_io`, `mo_points_io`, `mo_os`. |
+| Statistics and numerical methods <!--! (\ref f_statistics "API reference") --> | `mo_moment`, `mo_errormeasures`, `mo_kernel`, `mo_polynomial`, `mo_rng`, `mo_tdigest`. |
+| Optimization and sampling <!--! (\ref f_optimization "API reference") --> | `mo_optimizee`, `mo_opt_eval_utils`, `mo_sce`, `mo_mcmc`, `mo_padds`, `mo_sensitivity`. |
 
 Read the affected module, its callers, its tests, and a related example before
 choosing a signature. `mo_grid_helper.F90` shows stateless helpers;
@@ -395,20 +395,27 @@ copy the program's documentation, while the program block describes what it does
 ```fortran
 !> \file    02_dag/02_branching.f90
 !> \copydoc dag_branching
+!> \sa \ref 02_dag/02_branching.f90 "Full example with source code"
 
 !> \example 02_dag/02_branching.f90
-!> \copydoc dag_branching
+!> \details \copydoc dag_branching
 
 !> \brief Demonstrate level sorting of a branching graph.
 program dag_branching
 ```
 
-Use paths relative to `examples/` and exact filename case. Describe input files,
-outputs, and optional dependencies. `FORCES_EXE` selects the source to build as
-`main`; examples using fixtures expect the repository root as working directory.
-The Examples index is populated automatically from `\example` entries; its
-introduction is customized in `doc/doxygen-layout.xml`. Keep that index automatic
-as examples are added. Topic pages can highlight relevant examples.
+Use `\details \copydoc` in the `\example` block so the combined page renders
+the copied brief once. Use paths relative to `examples/` and exact filename
+case. Describe input files, outputs, and optional dependencies. `FORCES_EXE`
+selects the source to build as `main`. Run examples that read fixtures from the
+repository root.
+Use the combined example page for links from guides and directory descriptions.
+The [Examples overview](../examples/README.md) describes the folders and how to
+build and run a program. The Examples page in Doxygen displays one program list
+per folder. Update the lists in `doc/directories.dox` when adding an example so
+the overview and directory references share the same links. Doxygen generates
+the Program index from `\example` entries. Topic pages can highlight relevant
+examples.
 
 Use the [documentation guide](documentation-guide.md) for the pinned Doxygen
 environment, HTML/PDF commands, system TeX dependencies and publishing workflows.

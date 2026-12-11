@@ -1,8 +1,9 @@
 !> \file 04_utils/03_csv.f90
 !> \copydoc csv_soil_columns
+!> \sa \ref 04_utils/03_csv.f90 "Full example with source code"
 
 !> \example 04_utils/03_csv.f90
-!> \copydoc csv_soil_columns
+!> \details \copydoc csv_soil_columns
 
 !> \brief Read typed columns from a CSV lookup table.
 !> \details Run from the repository root. Reads examples/04_utils/data/soil.csv

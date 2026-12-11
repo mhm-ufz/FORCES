@@ -1,8 +1,9 @@
 !> \file    01_grids/05_grid_fill_border.f90
 !> \copydoc grid_fill_border
+!> \sa \ref 01_grids/05_grid_fill_border.f90 "Full example with source code"
 
 !> \example 01_grids/05_grid_fill_border.f90
-!> \copydoc grid_fill_border
+!> \details \copydoc grid_fill_border
 
 !> \brief   Write DEM border cells and nearest-filled DEM to NetCDF.
 program grid_fill_border

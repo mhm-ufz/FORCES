@@ -1,8 +1,9 @@
 !> \file    05_points/04_points_timeseries_resample.f90
 !> \copydoc points_timeseries_resample_example
+!> \sa \ref 05_points/04_points_timeseries_resample.f90 "Full example with source code"
 
 !> \example 05_points/04_points_timeseries_resample.f90
-!> \copydoc points_timeseries_resample_example
+!> \details \copydoc points_timeseries_resample_example
 
 !> \brief   Points time-series resampling example.
 !> \details This program creates synthetic daily interval-mean discharge data

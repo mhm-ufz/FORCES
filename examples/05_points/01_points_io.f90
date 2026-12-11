@@ -1,8 +1,9 @@
 !> \file    05_points/01_points_io.f90
 !> \copydoc points_io_example
+!> \sa \ref 05_points/01_points_io.f90 "Full example with source code"
 
 !> \example 05_points/01_points_io.f90
-!> \copydoc points_io_example
+!> \details \copydoc points_io_example
 
 !> \brief   Points NetCDF I/O example.
 !> \details This program reads SCC gauge coordinates from

@@ -1,8 +1,9 @@
 !> \file    01_grids/01_regridding.f90
 !> \copydoc regrid
+!> \sa \ref 01_grids/01_regridding.f90 "Full example with source code"
 
 !> \example 01_grids/01_regridding.f90
-!> \copydoc regrid
+!> \details \copydoc regrid
 
 !> \brief   Regridding example for a DEM.
 !> \details This program demonstrates regridding of a DEM read from an ascii file and saving the result to a NetCDF file.

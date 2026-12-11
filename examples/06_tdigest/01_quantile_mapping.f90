@@ -1,8 +1,9 @@
 !> \file    06_tdigest/01_quantile_mapping.f90
 !> \copydoc tdigest_quantile_mapping
+!> \sa \ref 06_tdigest/01_quantile_mapping.f90 "Full example with source code"
 
 !> \example 06_tdigest/01_quantile_mapping.f90
-!> \copydoc tdigest_quantile_mapping
+!> \details \copydoc tdigest_quantile_mapping
 
 !> \brief   Evaluate a weighted t-digest and apply quantile mapping on a 2-by-3 grid.
 !> \details Uses in-memory samples to print a midpoint CDF at a tied value,

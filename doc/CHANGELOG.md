@@ -1,6 +1,6 @@
-# Changelog {#changelog}
+# Changelog <!--! {#changelog} -->
 
-[TOC]
+<!--! \tableofcontents -->
 
 All notable changes to **FORCES** will be documented in this file.
 

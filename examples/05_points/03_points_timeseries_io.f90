@@ -1,8 +1,9 @@
 !> \file    05_points/03_points_timeseries_io.f90
 !> \copydoc points_timeseries_io_example
+!> \sa \ref 05_points/03_points_timeseries_io.f90 "Full example with source code"
 
 !> \example 05_points/03_points_timeseries_io.f90
-!> \copydoc points_timeseries_io_example
+!> \details \copydoc points_timeseries_io_example
 
 !> \brief   Points time-series NetCDF I/O example.
 !> \details This program reads SCC gauge coordinates and IDs from

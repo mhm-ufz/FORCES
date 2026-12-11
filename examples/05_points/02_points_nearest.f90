@@ -1,8 +1,9 @@
 !> \file    05_points/02_points_nearest.f90
 !> \copydoc points_nearest_example
+!> \sa \ref 05_points/02_points_nearest.f90 "Full example with source code"
 
 !> \example 05_points/02_points_nearest.f90
-!> \copydoc points_nearest_example
+!> \details \copydoc points_nearest_example
 
 !> \brief   Points nearest-neighbor regridding example.
 !> \details This program reads SCC gauge coordinates from
