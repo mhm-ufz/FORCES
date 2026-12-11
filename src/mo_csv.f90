@@ -106,6 +106,7 @@ module mo_csv
 contains
 
   !> \brief Release the current CSV data and header.
+  !! \private
   subroutine csv_table_clear(this)
     class(csv_table), intent(inout) :: this
 
