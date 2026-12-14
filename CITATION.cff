@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use FORCES, please cite it using the metadata from this file."
+message: "If you use FORCES in your work, please cite the version you used, using its release DOI when available."
 type: software
 title: "FORCES library"
 authors:

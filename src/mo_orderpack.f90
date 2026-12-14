@@ -8,7 +8,9 @@
 !! FORCES is released under the LGPLv3+ license \license_note
 !!
 !> \details
-!! This module is the Orderpack 2.0 from Michel Olagnon.
+!! This module uses Michel Olagnon's ORDERPACK 2.0. Appendix C of the
+!! <a href="https://vandenheever.atmos.colostate.edu/vdhpage/rams/docs/Quickbeam-Userguide.pdf#page=19">QuickBeam User's Guide</a>
+!! describes ORDERPACK as public-domain Fortran utilities.
 !! It provides order and unconditional, unique, and partial
 !! ranking, sorting, and permutation.
 !!

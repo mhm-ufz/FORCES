@@ -24,6 +24,8 @@ module mo_rng
   ! is distributed without any warranty under CC0 1.0:
   ! https://creativecommons.org/publicdomain/zero/1.0/
   ! Source: https://prng.di.unimi.it/xoshiro256starstar.c
+  ! Seed expansion follows Sebastiano Vigna's SplitMix64 reference, dedicated to the public domain.
+  ! Source: https://prng.di.unimi.it/splitmix64.c
 
   !> Number of integer(i8) words used to checkpoint one random stream.
   integer(i4), parameter, public :: rng_state_size = 6_i4

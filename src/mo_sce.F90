@@ -4,10 +4,14 @@
 !> \brief Shuffled Complex Evolution optimization algorithm.
 !> \details Optimization algorithm using Shuffled Complex Evolution strategy.
 !!          Original version 2.1 of Qingyun Duan (1992) rewritten in Fortran 90.
+!!          The primary algorithm reference is Qingyun Duan, Soroosh Sorooshian and Vijai K. Gupta (1992),
+!!          Effective and efficient global optimization for conceptual rainfall-runoff models,
+!!          Water Resources Research 28(4), 1015–1031, https://doi.org/10.1029/91WR02985.
 !> \authors Juliane Mai
 !> \date Feb 2013
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
+!! See the \ref third_party_notices "third-party notices" for the SCE-UA source attribution.
 !> \ingroup f_optimization
 MODULE mo_sce
   use mo_forces_message, only: error_message, message, warn_message
