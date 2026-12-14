@@ -4,81 +4,95 @@
 
 All notable changes to **FORCES** will be documented in this file.
 
-## Unreleased
+## v0.12.0 - 2026-12
+- See the git [diff](https://git.ufz.de/chs/forces/-/compare/v0.11.3...v0.12.0) for details.
 
 ### Enhancements and Changes
 
-* Removed the unused quad-precision kind exports `qp` and `qpc` from `mo_kind`.
+* `mo_grid`, `mo_grid_scaler` ([186](https://git.ufz.de/chs/forces/-/merge_requests/186), [187](https://git.ufz.de/chs/forces/-/merge_requests/187))
+  * added `get_offset` and support for signed integer fine-cell offsets when scaling aligned grids
+  * added `llcorner` and `dims` to grid derivation for explicit cropping and inactive padding, plus `mask_extent` to size a derived grid from active cells
+  * validated alignment, source coverage, and periodic longitude bounds for shifted and derived grids
+  * improved equal-resolution copies between grids with different masks, extents, offsets, or y orientations by gathering directly from packed source data
 
-* DDS, MDDS, simulated annealing, MCMC and SCE now use explicit `rng_t`
-  streams from `mo_rng`. Fixed seeds produce new optimization trajectories.
-  Move `get_timeseed` imports from the removed `mo_xor4096` module to `mo_rng`.
-  Replace direct `xor4096` and `xor4096g` calls with `rng_t%uniform` and
-  `rng_t%normal` after initializing a stream. SCE and MCMC checkpoints that
-  contain XOR4096 state require the FORCES version that wrote them.
+* `mo_tdigest`, `mo_tdigest_grid` ([184](https://git.ufz.de/chs/forces/-/merge_requests/184))
+  * added mergeable weighted t-digests for streaming CDF and quantile estimates, with scalar and batch queries
+  * added grid-backed collections with independent or shared digests, packed and full-grid operations, and OpenMP support for bulk queries and one-to-one updates
+  * added optional NetCDF checkpoints and a grid quantile-mapping example
 
-* Multi-objective optimization:
-  * Added `mo_padds::padds`, the Pareto Archived Dynamically Dimensioned Search (PA-DDS) of
-    Asadzadeh & Tolson (2013). Selection metrics:
-    random, crowding distance, Monte-Carlo and exact hypervolume contribution (default).
-    Returns the non-dominated archive and a compromise solution; optional per-evaluation and
-    Pareto output files.
-  * Added `mo_padds::padds_hypervolume` (exact WFG hypervolume), `padds_nondominated` and
-    `padds_compromise` helpers.
-  * Added the abstract `mo_optimizee::multi_optimizee` type (vector of minimized objectives)
-    and the reference implementation `multi_function_optimizee`.
+* `mo_string`, `mo_string_conversion`, `mo_kind` ([195](https://git.ufz.de/chs/forces/-/merge_requests/195))
+  * added variable-length strings with elemental array operations, formatted output, and allocation transfer
+  * added checked conversions for intrinsic values and date/time types, with per-value status and diagnostics
+  * added portable kind molds for use with generic interfaces
 
-* Local sensitivity analysis:
-  * Added `mo_sensitivity::oat_jacobian`, one-at-a-time Jacobian of one or several objectives by
-    forward (PEST `always_2`) or central (PEST `always_3`) finite differences with relative, absolute
-    or range increments (`oat_increment`); bounds are respected (backward or one-sided differences).
-  * Added `composite_sensitivity` (composite scaled sensitivity, Hill & Tiedeman 2007),
-    `composite_sensitivity_pest` (composite sensitivity as in the PEST `*.sen` file) and
-    `sensitivity_rank`.
+* `mo_csv` ([196](https://git.ufz.de/chs/forces/-/merge_requests/196))
+  * added string-backed CSV tables with named-column lookup, configurable dialects, and support for quoted fields, embedded line endings, and empty fields
+  * retained table contents on failed reads and validated table shape before replacing output files
 
-* Scoped diagnostics and logging:
-  * Added `mo_message::def_log_scope` and optional `scope=` arguments, with root
-    defaults for applications and `[scope]` prefixes in plain output.
-  * Added `mo_forces_message` wrappers; internal diagnostics import them once at
-    module level and default to `forces` independently of application settings.
-  * Logging remains opt-in, now formats `[scope][LEVEL]`, and enables all scopes
-    by default. Explicit root/named/glob filters remain available. FATAL bypasses
-    scope filters but respects quiet levels, rank selection and explicit `show=`.
-  * Global show flags apply only to plain output; explicit `show=` is honored in
-    both modes independently of logger settings. Nonterminating errors
-    use ERROR, and terminating warnings/errors use FATAL. Logging still ignores
-    message `uni=` and `advance=` in favor of its configured output units/records.
-  * Removed higher-level logger dependencies and kept CLI help/version on plain
-    stdout independently of diagnostic configuration.
-  * CLI logger options now enable message logging after successful parsing and include
-    `--log-file path`, which overwrites the file after successful parsing.
-    Help/version leave the file untouched; opening failures retain stdout/stderr
-    fallback. Logger file opens now specify `recl=65536_i4` for long records.
-  * Migrated console diagnostics and diagnostic STOP strings to the FORCES
-    wrappers. Fatal failures use `ERROR STOP 1` in both modes, including legacy cases that
-    could previously report success. Scientific/history/restart files are unchanged.
+* `mo_rng` and optimization ([193](https://git.ufz.de/chs/forces/-/merge_requests/193))
+  * added caller-owned xoshiro256** streams with deterministic seeding, uniform and Gaussian draws, and serializable state
+  * migrated DDS, MDDS, simulated annealing, MCMC, and SCE to explicit streams
 
-* `mo_grid_scaler`: equal-resolution scalers now assign the target as `fine_grid`
-  and the source as `coarse_grid`, retaining `no_scaling`. `id_map(target_id)`
-  contains a source packed ID, with one entry per active target cell and
-  `nodata_i8` for a missing source match. Filling still copies completed target
-  results and does not replace missing map entries. `execute` results and
-  unequal-resolution scaling retain their existing behavior.
-  * This changes public field/helper contracts: `coarse_ij` maps target indices
-    to source indices; `coarse_bounds` returns target bounds for a source cell;
-    `offset` is the source origin relative to the target in cell counts; and
-    source-sized `n_subcells` counts active target cells per source cell (zero
-    or one), including zero outside the target extent.
-  * Reverse maps must be obtained explicitly. `grid_t%gen_id_map` retains its
-    separate source-to-target contract for coincident geometry and zero sentinel.
+* multi-objective optimization ([191](https://git.ufz.de/chs/forces/-/merge_requests/191))
+  * added `mo_padds::padds`, the Pareto Archived Dynamically Dimensioned Search of Asadzadeh & Tolson (2013), with random, crowding-distance, Monte Carlo hypervolume, and exact hypervolume selection (default)
+  * returned the non-dominated archive and a compromise solution, with optional evaluation history and Pareto output
+  * added hypervolume, non-dominance, and compromise helpers plus the `multi_optimizee` and `multi_function_optimizee` types
+
+* `mo_sensitivity` ([199](https://git.ufz.de/chs/forces/-/merge_requests/199))
+  * added `oat_jacobian` for one-at-a-time sensitivity analysis of one or several objectives using bound-aware forward or central differences and relative, absolute, or range-based increments
+  * added composite scaled sensitivity, PEST-compatible composite sensitivity, and sensitivity ranking
+
+* scoped diagnostics and logging ([188](https://git.ufz.de/chs/forces/-/merge_requests/188))
+  * added `mo_message::def_log_scope` and `scope=` for `[scope]` plain diagnostics, plus `mo_forces_message` wrappers that default library diagnostics to `forces`
+  * formatted opt-in logging as `[scope][LEVEL]`, made all scopes visible by default, and let FATAL bypass scope filters while honoring quiet levels, rank selection, and explicit `show=`
+  * applied global show flags only to plain output, honored explicit `show=` in both modes, and routed logged messages through the logger's units and advancing records
+  * enabled message logging after successful CLI parsing and added `--log-file path` to overwrite a log file, with longer record support and stdout/stderr fallback on open failure
+  * kept CLI help and version on plain stdout and standardized fatal diagnostics on `ERROR STOP 1`
+
+* documentation and coverage reporting ([185](https://git.ufz.de/chs/forces/-/merge_requests/185), [192](https://git.ufz.de/chs/forces/-/merge_requests/192))
+  * added versioned Read the Docs HTML and PDF builds with hosted search and published `forces.tag` for downstream Doxygen cross-references
+  * organized modules into functional topics, expanded API and example documentation, and improved overload navigation, source links, and dark-mode styling
+  * moved GitLab Pages documentation to the `main` site root, retained coverage as CI artifacts, and added normalized LCOV/Cobertura and GitHub/Coveralls reporting
+  * documented development workflows and required pFUnit for coverage builds
+
+* CI and EVE toolchains ([194](https://git.ufz.de/chs/forces/-/merge_requests/194), [200](https://git.ufz.de/chs/forces/-/merge_requests/200))
+  * grouped compiler, OpenMP, and example jobs by toolchain, and preferred merge-request pipelines for branches with an open merge request
+  * updated EVE module loads and split compiler checks into a default `standard` matrix and a `full` release-validation matrix
+
+* licensing and attribution ([201](https://git.ufz.de/chs/forces/-/merge_requests/201))
+  * clarified `LGPL-3.0-or-later` for FORCES and CC BY 4.0 for the logo, collected donor notices, and updated citation guidance
+  * rederived Model I linear regression from the NIST least-squares formulas and documented the provenance of the namelist scanner
 
 ### Fixes
 
-* Simulated annealing (`mo_anneal`, [#67](https://git.ufz.de/chs/forces/-/work_items/67))
-  counts all objective calls toward `nITERmax`. A chain that improves the best
-  cost at the budget boundary can extend the target once by 10%, rounded up.
-  The convergence check can stop the search early, and history reports the
-  evaluation count at the end of each chain, including a partial final chain.
+* `mo_anneal` ([190](https://git.ufz.de/chs/forces/-/merge_requests/190))
+  * counted every objective call toward `nITERmax`, with one extension of 10% of the original target, rounded up, if the best cost improves in the chain that reaches it
+  * restored early convergence with reheating disabled and reported evaluation counts for completed and partial chains
+
+* `mo_dds`, `mo_sce`, `mo_mcmc` ([193](https://git.ufz.de/chs/forces/-/merge_requests/193), [198](https://git.ufz.de/chs/forces/-/merge_requests/198))
+  * evaluated DDS and SCE objectives locally when `comm` is omitted in MPI-enabled builds and added focused MPI CI checks
+  * corrected SCE checkpoint and history handling and fixed races in MCMC diagnostics under OpenMP
+
+* `mo_nml` ([201](https://git.ufz.de/chs/forces/-/merge_requests/201))
+  * fixed Intel Fortran namelist positioning with advancing reads and documented that the group header must fit in the first 1024 characters of a record
+
+* Fortran tooling and compiler checks ([188](https://git.ufz.de/chs/forces/-/merge_requests/188), [197](https://git.ufz.de/chs/forces/-/merge_requests/197))
+  * corrected `mo_utils` generic interface declarations for `fortls`
+  * enabled full IEEE mode for NAG test executables and generated pFUnit drivers
+
+### Compatibility Notes
+
+* equal-resolution `mo_grid_scaler` ([187](https://git.ufz.de/chs/forces/-/merge_requests/187))
+  * `fine_grid` is now the target and `coarse_grid` is the source. `id_map(target_id)` returns a source packed ID, with `nodata_i8` for a missing match even when filling supplies a target value.
+  * `coarse_ij` maps target indices to the source, `coarse_bounds` returns target bounds for a source cell, `offset` is the source origin relative to the target in cells, and `n_subcells` is source-sized with counts of zero or one.
+  * For the reverse direction on coincident grids, `grid_t%gen_id_map` maps source IDs to target IDs with a zero sentinel.
+
+* random streams ([193](https://git.ufz.de/chs/forces/-/merge_requests/193))
+  * fixed seeds produce new optimization trajectories. SCE and MCMC checkpoints containing XOR4096 state require the FORCES version that wrote them.
+  * move `get_timeseed` imports from the removed `mo_xor4096` module to `mo_rng` and replace direct `xor4096` and `xor4096g` calls with `rng_t%uniform` and `rng_t%normal` after initializing a stream.
+
+* `mo_kind` ([195](https://git.ufz.de/chs/forces/-/merge_requests/195))
+  * removed the unused quad-precision exports `qp` and `qpc`
 
 ## v0.11.3 - 2026-09
 - See the git [diff](https://git.ufz.de/chs/forces/-/compare/v0.11.2...v0.11.3) for details.
