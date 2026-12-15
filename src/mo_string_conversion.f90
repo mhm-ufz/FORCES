@@ -8,15 +8,13 @@
 !! The largest finite magnitude is formatted toward zero to stay within range. A nonzero
 !! input rounded to zero yields a range error. Subnormals are retained when supported
 !! under the caller's underflow mode. Negative zero is written as `-0` and reads back with its sign.
-!! Real conversions temporarily suspend IEEE traps
-!! and restore the caller's floating-point status. The integer and logical specifics are pure.
+!! Real conversions use the caller's floating-point environment. Enabled traps can
+!! interrupt a conversion before it returns a status. The integer and logical specifics are pure.
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_core
 module mo_string_conversion
-  use, intrinsic :: ieee_arithmetic, only: ieee_class, ieee_is_finite, ieee_negative_zero, ieee_value, operator(==)
-  use, intrinsic :: ieee_exceptions, only: ieee_all, ieee_get_status, ieee_set_status, ieee_status_type, &
-    ieee_set_halting_mode, ieee_support_halting
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_is_negative, ieee_negative_zero, ieee_value
   use mo_kind, only: i1, i2, i4, i8, sp, dp, lgt
   use mo_string_utils, only: tolower
 
@@ -308,20 +306,14 @@ contains
     integer, intent(out) :: stat !< Conversion status.
     character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
     integer :: first, last
-    integer :: start, io_stat, flag
+    integer :: start, io_stat
     logical :: valid, nonzero
-    type(ieee_status_type) :: state
 
     call ascii_token_bounds(text, first, last)
     stat = STRING_ERR_SYNTAX
     call real_syntax(text(first:last), valid, nonzero)
     if (valid) then
       if (nonzero) then
-        ! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
-        call ieee_get_status(state)
-        do flag = 1, size(ieee_all)
-          if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
-        end do
         read(text(first:last), *, iostat=io_stat, decimal='point', round='nearest') value
         stat = STRING_ERR_RANGE
         if (io_stat == 0) then
@@ -329,7 +321,6 @@ contains
             if (value /= 0.0_sp) stat = STRING_OK
           end if
         end if
-        call ieee_set_status(state)
       else
         ! A zero significand stays zero even if the exponent is outside the runtime's integer range.
         value = 0.0_sp
@@ -354,30 +345,24 @@ contains
     character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
     character(32) :: scratch
     integer :: io_stat
-    integer :: flag
-    type(ieee_status_type) :: state
     character(7) :: rounding
 
-    ! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
-    call ieee_get_status(state)
-    do flag = 1, size(ieee_all)
-      if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
-    end do
     stat = STRING_ERR_RANGE
-    if (ieee_class(value) == ieee_negative_zero) then
-      ! Some formatted I/O implementations omit the sign of a negative zero.
-      call copy_text('-0', text, stat)
-    else if (ieee_is_finite(value)) then
-      rounding = 'nearest'
-      ! Some readers reject decimal magnitudes above HUGE before rounding.
-      if (abs(value) == huge(value)) rounding = 'zero'
-      write(scratch, '(es16.8e2)', iostat=io_stat, decimal='point', round=rounding) value
-      stat = STRING_ERR_FORMAT
-      if (io_stat == 0) then
-        if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
+    if (ieee_is_finite(value)) then
+      if (value == 0.0_sp .and. ieee_is_negative(value)) then
+        ! Some formatted I/O implementations omit the sign of a negative zero.
+        call copy_text('-0', text, stat)
+      else
+        rounding = 'nearest'
+        ! Some readers reject decimal magnitudes above HUGE before rounding.
+        if (abs(value) == huge(value)) rounding = 'zero'
+        write(scratch, '(es16.8e2)', iostat=io_stat, decimal='point', round=rounding) value
+        stat = STRING_ERR_FORMAT
+        if (io_stat == 0) then
+          if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
+        end if
       end if
     end if
-    call ieee_set_status(state)
     if (present(errmsg)) errmsg = string_status_message(stat)
   end subroutine format_value_sp
 
@@ -388,20 +373,14 @@ contains
     integer, intent(out) :: stat !< Conversion status.
     character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
     integer :: first, last
-    integer :: start, io_stat, flag
+    integer :: start, io_stat
     logical :: valid, nonzero
-    type(ieee_status_type) :: state
 
     call ascii_token_bounds(text, first, last)
     stat = STRING_ERR_SYNTAX
     call real_syntax(text(first:last), valid, nonzero)
     if (valid) then
       if (nonzero) then
-        ! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
-        call ieee_get_status(state)
-        do flag = 1, size(ieee_all)
-          if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
-        end do
         read(text(first:last), *, iostat=io_stat, decimal='point', round='nearest') value
         stat = STRING_ERR_RANGE
         if (io_stat == 0) then
@@ -409,7 +388,6 @@ contains
             if (value /= 0.0_dp) stat = STRING_OK
           end if
         end if
-        call ieee_set_status(state)
       else
         ! A zero significand stays zero even if the exponent is outside the runtime's integer range.
         value = 0.0_dp
@@ -434,30 +412,24 @@ contains
     character(*), optional, intent(out) :: errmsg !< Caller diagnostic buffer, blank on success.
     character(32) :: scratch
     integer :: io_stat
-    integer :: flag
-    type(ieee_status_type) :: state
     character(7) :: rounding
 
-    ! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
-    call ieee_get_status(state)
-    do flag = 1, size(ieee_all)
-      if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
-    end do
     stat = STRING_ERR_RANGE
-    if (ieee_class(value) == ieee_negative_zero) then
-      ! Some formatted I/O implementations omit the sign of a negative zero.
-      call copy_text('-0', text, stat)
-    else if (ieee_is_finite(value)) then
-      rounding = 'nearest'
-      ! Some readers reject decimal magnitudes above HUGE before rounding.
-      if (abs(value) == huge(value)) rounding = 'zero'
-      write(scratch, '(es24.16e3)', iostat=io_stat, decimal='point', round=rounding) value
-      stat = STRING_ERR_FORMAT
-      if (io_stat == 0) then
-        if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
+    if (ieee_is_finite(value)) then
+      if (value == 0.0_dp .and. ieee_is_negative(value)) then
+        ! Some formatted I/O implementations omit the sign of a negative zero.
+        call copy_text('-0', text, stat)
+      else
+        rounding = 'nearest'
+        ! Some readers reject decimal magnitudes above HUGE before rounding.
+        if (abs(value) == huge(value)) rounding = 'zero'
+        write(scratch, '(es24.16e3)', iostat=io_stat, decimal='point', round=rounding) value
+        stat = STRING_ERR_FORMAT
+        if (io_stat == 0) then
+          if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
+        end if
       end if
     end if
-    call ieee_set_status(state)
     if (present(errmsg)) errmsg = string_status_message(stat)
   end subroutine format_value_dp
 

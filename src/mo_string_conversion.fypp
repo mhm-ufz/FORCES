@@ -1,13 +1,5 @@
 #:include "common.fypp"
 #:set VALUE_KINDS_TYPES = INT_KINDS_TYPES + REAL_KINDS_TYPES + [('lgt', 'logical(lgt)')]
-#:def suspend_real_traps(width)
-#:set indent = ' ' * int(width)
-${indent}$! Change halting modes in the I/O procedure itself. A procedure's modes are restored on return.
-${indent}$call ieee_get_status(state)
-${indent}$do flag = 1, size(ieee_all)
-${indent}$  if (ieee_support_halting(ieee_all(flag))) call ieee_set_halting_mode(ieee_all(flag), .false.)
-${indent}$end do
-#:enddef
 !> \file mo_string_conversion.f90
 !> \copybrief mo_string_conversion
 
@@ -18,15 +10,13 @@ ${indent}$end do
 !! The largest finite magnitude is formatted toward zero to stay within range. A nonzero
 !! input rounded to zero yields a range error. Subnormals are retained when supported
 !! under the caller's underflow mode. Negative zero is written as `-0` and reads back with its sign.
-!! Real conversions temporarily suspend IEEE traps
-!! and restore the caller's floating-point status. The integer and logical specifics are pure.
+!! Real conversions use the caller's floating-point environment. Enabled traps can
+!! interrupt a conversion before it returns a status. The integer and logical specifics are pure.
 !> \copyright Copyright 2005-\today, the CHS Developers, Sabine Attinger: All rights reserved.
 !! FORCES is released under the LGPLv3+ license \license_note
 !> \ingroup f_core
 module mo_string_conversion
-  use, intrinsic :: ieee_arithmetic, only: ieee_class, ieee_is_finite, ieee_negative_zero, ieee_value, operator(==)
-  use, intrinsic :: ieee_exceptions, only: ieee_all, ieee_get_status, ieee_set_status, ieee_status_type, &
-    ieee_set_halting_mode, ieee_support_halting
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_is_negative, ieee_negative_zero, ieee_value
   use mo_kind, only: i1, i2, i4, i8, sp, dp, lgt
   use mo_string_utils, only: tolower
 
@@ -171,9 +161,8 @@ contains
     #:if kind in INT_KINDS
     integer :: start, next, io_stat
     #:elif kind in REAL_KINDS
-    integer :: start, io_stat, flag
+    integer :: start, io_stat
     logical :: valid, nonzero
-    type(ieee_status_type) :: state
     #:endif
 
     call ascii_token_bounds(text, first, last)
@@ -190,7 +179,6 @@ contains
     call real_syntax(text(first:last), valid, nonzero)
     if (valid) then
       if (nonzero) then
-@:suspend_real_traps(8)
         read(text(first:last), *, iostat=io_stat, decimal='point', round='nearest') value
         stat = STRING_ERR_RANGE
         if (io_stat == 0) then
@@ -198,7 +186,6 @@ contains
             if (value /= 0.0_${kind}$) stat = STRING_OK
           end if
         end if
-        call ieee_set_status(state)
       else
         ! A zero significand stays zero even if the exponent is outside the runtime's integer range.
         value = 0.0_${kind}$
@@ -236,8 +223,6 @@ contains
     integer :: io_stat
     #:endif
     #:if kind in REAL_KINDS
-    integer :: flag
-    type(ieee_status_type) :: state
     character(7) :: rounding
     #:set real_format = {'sp': 'es16.8e2', 'dp': 'es24.16e3'}[kind]
     #:endif
@@ -247,22 +232,22 @@ contains
     stat = STRING_ERR_FORMAT
     if (io_stat == 0) call copy_text(trim(scratch), text, stat)
     #:elif kind in REAL_KINDS
-@:suspend_real_traps(4)
     stat = STRING_ERR_RANGE
-    if (ieee_class(value) == ieee_negative_zero) then
-      ! Some formatted I/O implementations omit the sign of a negative zero.
-      call copy_text('-0', text, stat)
-    else if (ieee_is_finite(value)) then
-      rounding = 'nearest'
-      ! Some readers reject decimal magnitudes above HUGE before rounding.
-      if (abs(value) == huge(value)) rounding = 'zero'
-      write(scratch, '(${real_format}$)', iostat=io_stat, decimal='point', round=rounding) value
-      stat = STRING_ERR_FORMAT
-      if (io_stat == 0) then
-        if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
+    if (ieee_is_finite(value)) then
+      if (value == 0.0_${kind}$ .and. ieee_is_negative(value)) then
+        ! Some formatted I/O implementations omit the sign of a negative zero.
+        call copy_text('-0', text, stat)
+      else
+        rounding = 'nearest'
+        ! Some readers reject decimal magnitudes above HUGE before rounding.
+        if (abs(value) == huge(value)) rounding = 'zero'
+        write(scratch, '(${real_format}$)', iostat=io_stat, decimal='point', round=rounding) value
+        stat = STRING_ERR_FORMAT
+        if (io_stat == 0) then
+          if (index(scratch, '*') == 0) call copy_text(trim(adjustl(scratch)), text, stat)
+        end if
       end if
     end if
-    call ieee_set_status(state)
     #:else
     if (value) then
       call copy_text('true', text, stat)
