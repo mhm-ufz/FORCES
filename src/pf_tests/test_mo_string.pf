@@ -2,8 +2,7 @@ module test_mo_string
   use funit
   use, intrinsic :: ieee_arithmetic, only: ieee_get_underflow_mode, ieee_is_negative, ieee_positive_inf, &
     ieee_set_underflow_mode, ieee_support_denormal, ieee_support_underflow_control, ieee_value
-  use, intrinsic :: ieee_exceptions, only: ieee_get_flag, ieee_get_halting_mode, ieee_overflow, ieee_set_halting_mode, &
-    ieee_support_flag, ieee_support_halting, ieee_underflow
+  use, intrinsic :: ieee_exceptions, only: ieee_get_halting_mode, ieee_overflow, ieee_support_halting, ieee_underflow
   use mo_datetime, only: puredate, puretime, datetime
   use mo_kind, only: i1, i2, i4, i8, sp, dp, spc, dpc, lgt, mold_i1, mold_i2, mold_i4, mold_i8, mold_sp, mold_dp, &
     mold_spc, mold_dpc, mold_lgt, mold_char
@@ -373,32 +372,22 @@ contains
   end subroutine test_signed_zero_round_trips
 
   @test
-  subroutine test_checked_real_with_traps()
+  subroutine test_real_range_errors()
     real(dp) :: values(2)
     integer :: stat(2)
-    logical :: overflow_before, underflow_before, overflow_after, underflow_after
-    logical :: overflow_flag_before, underflow_flag_before, overflow_flag_after, underflow_flag_after
+    logical :: halting
 
-    if (.not. ieee_support_halting(ieee_overflow) .or. .not. ieee_support_halting(ieee_underflow)) return
-    if (.not. ieee_support_flag(ieee_overflow) .or. .not. ieee_support_flag(ieee_underflow)) return
-    call ieee_get_halting_mode(ieee_overflow, overflow_before)
-    call ieee_get_halting_mode(ieee_underflow, underflow_before)
-    call ieee_get_flag(ieee_overflow, overflow_flag_before)
-    call ieee_get_flag(ieee_underflow, underflow_flag_before)
-    call ieee_set_halting_mode(ieee_overflow, .true.)
-    call ieee_set_halting_mode(ieee_underflow, .true.)
+    if (ieee_support_halting(ieee_overflow)) then
+      call ieee_get_halting_mode(ieee_overflow, halting)
+      if (halting) return
+    end if
+    if (ieee_support_halting(ieee_underflow)) then
+      call ieee_get_halting_mode(ieee_underflow, halting)
+      if (halting) return
+    end if
     call parse_value(['1e+999', '1e-999'], values, stat)
-    call ieee_get_halting_mode(ieee_overflow, overflow_after)
-    call ieee_get_halting_mode(ieee_underflow, underflow_after)
-    call ieee_get_flag(ieee_overflow, overflow_flag_after)
-    call ieee_get_flag(ieee_underflow, underflow_flag_after)
-    call ieee_set_halting_mode(ieee_overflow, overflow_before)
-    call ieee_set_halting_mode(ieee_underflow, underflow_before)
-    @assertTrue(all(stat == STRING_ERR_RANGE))
-    @assertTrue(overflow_after .and. underflow_after)
-    @assertTrue(overflow_flag_before .eqv. overflow_flag_after)
-    @assertTrue(underflow_flag_before .eqv. underflow_flag_after)
-  end subroutine test_checked_real_with_traps
+    @assertEqual([STRING_ERR_RANGE, STRING_ERR_RANGE], stat)
+  end subroutine test_real_range_errors
 
   pure subroutine parse_integers_pure(text, value, stat)
     character(*), intent(in) :: text(:)

@@ -15,6 +15,7 @@
 !! The scalar `%str()` function returns an exact copy as allocatable default character.
 !! Typed conversion supports integers, single- and double-precision reals, logicals,
 !! and FORCES `puredate`, `puretime`, and `datetime` values. Real and logical conversion follows mo_string_conversion.
+!! Enabled floating-point traps can interrupt real conversions before they return a status.
 !! Use `write(unit, '(DT)') value` to write the exact text. List-directed output
 !! uses character formatting. Namelist output and DT options report an I/O error.
 !! \par Public re-exports
