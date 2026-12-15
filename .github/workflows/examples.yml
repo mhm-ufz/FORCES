@@ -68,16 +68,30 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y "$CC" "$FC" libnetcdf-dev ninja-build
 
-      - name: Install macOS build dependencies
+      - name: Install macOS NetCDF-C
         if: runner.os == 'macOS'
+        id: macos-dependencies
+        uses: mamba-org/setup-micromamba@v3
+        timeout-minutes: 10
+        with:
+          environment-name: forces-examples
+          create-args: >-
+            --override-channels -c conda-forge
+            libnetcdf=4.10.1=nompi_* ninja
+          init-shell: none
+          generate-run-shell: false
+
+      - name: Install R-macOS GNU Fortran 14.2
+        if: runner.os == 'macOS'
+        timeout-minutes: 10
         run: |
           set -euo pipefail
-          brew install netcdf ninja
           archive="$RUNNER_TEMP/gfortran.tar.xz"
           curl -fsSL --retry 3 -o "$archive" https://github.com/R-macos/gcc-14-branch/releases/download/gcc-14.2-darwin-r2.1/gfortran-14.2-darwin20-r2-universal.tar.xz
           echo "adf14be50fa59e8cdd3d67ee727556e6b7559949101065d8218628c46e896903  $archive" | shasum -a 256 -c -
           sudo tar -xJf "$archive" -C /
           sudo ln -sfn "$(xcrun --sdk macosx --show-sdk-path)" /opt/gfortran/SDK
+          /opt/gfortran/bin/gfortran --version
 
       - name: Set up MSYS2 ${{ matrix.msystem }}
         if: runner.os == 'Windows'
@@ -94,6 +108,8 @@ jobs:
 
       - &run_examples
         name: Build and run the FORCES examples
+        env:
+          MACOS_DEPS_PREFIX: ${{ steps.macos-dependencies.outputs.environment-path }}
         run: |
           set -euo pipefail
 
@@ -101,7 +117,10 @@ jobs:
           executable=./build-examples/main
           case "$RUNNER_OS" in
             macOS)
-              cmake_args+=("-DCMAKE_PREFIX_PATH=$(brew --prefix)")
+              cmake_args+=(
+                "-DCMAKE_PREFIX_PATH=${MACOS_DEPS_PREFIX:?}"
+                "-DCMAKE_MAKE_PROGRAM=$MACOS_DEPS_PREFIX/bin/ninja"
+              )
               ;;
             Windows)
               cmake_args+=("-DCMAKE_PREFIX_PATH=$(cygpath -m "$MINGW_PREFIX")")

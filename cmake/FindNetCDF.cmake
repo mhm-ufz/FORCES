@@ -205,7 +205,8 @@ if(netCDF_FOUND)
   endif()
 endif()
 
-if(NOT NetCDF_C_LIBRARY)
+# The library path can be cached even when this configure has not found NetCDF-C yet.
+if(NOT NetCDF_C_FOUND)
   search_netcdf_c()
   if(NetCDF_C_LIBRARY)
     set(NetCDF_C_LIBRARIES "${NetCDF_C_LIBRARY}")
