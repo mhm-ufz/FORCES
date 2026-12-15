@@ -135,8 +135,7 @@ jobs:
           while IFS= read -r -d '' example; do
             found_example=true
             echo "Building and running $example"
-            # Run NetCDF discovery again when the installed package has no CMake config.
-            cmake -S . -B build-examples -U NetCDF_C_LIBRARY "${cmake_args[@]}" -DFORCES_EXE="$example"
+            cmake -S . -B build-examples "${cmake_args[@]}" -DFORCES_EXE="$example"
             cmake --build build-examples --parallel 4
             "$executable"
           done < <(find examples -type f -iname '*.f90' -print0)
