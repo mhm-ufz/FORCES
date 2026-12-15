@@ -141,7 +141,7 @@ if(DEFINED ENV{NetCDF_ROOT} AND NOT DEFINED ENV{netCDF_ROOT})
   set(ENV{netCDF_ROOT} "$ENV{NetCDF_ROOT}")
 endif()
 
-# try CMake built-in finder for NetCDF-c.
+# Try the NetCDF-C package config.
 set(_NetCDF_C_CONFIG_TARGET "")
 
 find_package(netCDF CONFIG QUIET)
@@ -205,20 +205,17 @@ if(netCDF_FOUND)
   endif()
 endif()
 
-if(NOT NetCDF_C_LIBRARY)
+if(NOT NetCDF_C_FOUND)
   search_netcdf_c()
-  if(NetCDF_C_LIBRARY)
+  if(NetCDF_C_FOUND)
     set(NetCDF_C_LIBRARIES "${NetCDF_C_LIBRARY}")
     set(NetCDF_C_INCLUDE_DIRS "${NetCDF_C_INCLUDE_DIR}")
   endif()
 endif()
 
-set(_nc_req_vars ${NetCDF_C_LIBRARY})
-
 # search for netcdf-fortran if wanted
 if(Fortran IN_LIST NetCDF_FIND_COMPONENTS)
   search_netcdf_fortran()
-  list(APPEND _nc_req_vars ${NetCDF_Fortran_LIBRARY})
 endif()
 
 # hide the cached variables from cmake GUI
@@ -232,7 +229,7 @@ mark_as_advanced(
 # check the requirements
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(NetCDF
-  REQUIRED_VARS _nc_req_vars
+  REQUIRED_VARS NetCDF_C_FOUND
   HANDLE_COMPONENTS
 )
 
