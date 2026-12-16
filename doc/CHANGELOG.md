@@ -4,6 +4,21 @@
 
 All notable changes to **FORCES** will be documented in this file.
 
+## v0.12.1 - 2026-12
+- See the git [diff](https://git.ufz.de/chs/forces/-/compare/v0.12.0...v0.12.1) for details.
+
+### Enhancements and Changes
+
+* Added a GitHub Actions workflow that builds and runs the FORCES examples on Linux,
+  manylinux, macOS, and Windows. [!204](https://git.ufz.de/chs/forces/-/merge_requests/204)
+
+### Fixes
+
+* Fixed real string conversion builds with GNU Fortran 11 and LLVM Flang on Windows ARM64.
+  Formatted reads use the caller’s floating-point trap settings. [!203](https://git.ufz.de/chs/forces/-/merge_requests/203)
+* Updated the bundled CMake scripts to v3.1, which fixes NetCDF-C discovery on repeated
+  configuration when the NetCDF-C package config is unavailable. [!204](https://git.ufz.de/chs/forces/-/merge_requests/204)
+
 ## v0.12.0 - 2026-12
 - See the git [diff](https://git.ufz.de/chs/forces/-/compare/v0.11.3...v0.12.0) for details.
 
