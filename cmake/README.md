@@ -51,7 +51,7 @@ target_sources(my_target PRIVATE
 
 ### `CodeCoverage.cmake`
 
-Copied from: https://github.com/bilke/cmake-modules/blob/master/CodeCoverage.cmake (Copyright Lars Bilke, BSL 1.0 license, see file)
+Copied from: https://github.com/bilke/cmake-modules/blob/a4486bd/CodeCoverage.cmake (Copyright Lars Bilke, BSD 3-Clause license, see file)
 
 Can be included and set up with:
 ```cmake
@@ -107,7 +107,7 @@ or set environment variable `YAC_ROOT=/path/to/yac`.
 
 ### `FindESMF.cmake`
 
-Copied from: https://github.com/esmf-org/esmf/blob/v8.5.0/cmake/FindESMF.cmake (Copyright (c) 2002-2023 University Corporation for Atmospheric Research, Massachusetts Institute of Technology, Geophysical Fluid Dynamics Laboratory, University of Michigan, National Centers for Environmental Prediction, Los Alamos National Laboratory, Argonne National Laboratory, NASA Goddard Space Flight Center. All rights reserved., NCSA license, see file)
+Copied from: https://github.com/esmf-org/esmf/blob/v8.9.1/cmake/FindESMF.cmake (Copyright (c) 2002-2023 University Corporation for Atmospheric Research, Massachusetts Institute of Technology, Geophysical Fluid Dynamics Laboratory, University of Michigan, National Centers for Environmental Prediction, Los Alamos National Laboratory, Argonne National Laboratory, NASA Goddard Space Flight Center. All rights reserved., NCSA license, see file)
 
 Uses `ESMFMKFILE` to find the filepath of `esmf.mk`. If this is NOT set, then this
 module will attempt to find `esmf.mk`. If `ESMFMKFILE` exists, then
@@ -153,9 +153,9 @@ If there is no `version_date.txt` file or a development version was found, the s
 `PROJECT_VER` will hold the simple version to be used with cmakes `project` command (e.g. `1.0.0`).
 A prefixed `v` in the version will be ignored.
 
-### `CPM.cmake` (v0.40.2)
+### `CPM.cmake` (v0.43.2)
 
-Copied from: https://github.com/cpm-cmake/CPM.cmake (Copyright Lars Melchior and contributors, MIT license, see file)
+Copied from the [v0.43.2 release](https://github.com/cpm-cmake/CPM.cmake/releases/tag/v0.43.2) (Copyright Lars Melchior and contributors, MIT license, see file)
 
 CPM.cmake is a CMake script that adds dependency management capabilities to CMake.
 It's built as a thin wrapper around CMake's [FetchContent](https://cmake.org/cmake/help/latest/module/FetchContent.html)

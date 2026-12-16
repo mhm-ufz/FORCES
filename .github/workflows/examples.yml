@@ -1,0 +1,177 @@
+name: Examples
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  examples:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64 GNU Fortran 11
+            os: ubuntu-22.04
+            shell: bash
+            cc: gcc-11
+            fc: gfortran-11
+          - name: Linux AArch64 GNU Fortran 13
+            os: ubuntu-24.04-arm
+            shell: bash
+            cc: gcc-13
+            fc: gfortran-13
+          - name: macOS ARM64 GNU Fortran 14.2
+            os: macos-15
+            shell: bash
+            cc: clang
+            fc: /opt/gfortran/bin/gfortran
+          - name: macOS Intel GNU Fortran 14.2
+            os: macos-15-intel
+            shell: bash
+            cc: clang
+            fc: /opt/gfortran/bin/gfortran
+          - name: Windows AMD64 GNU Fortran
+            os: windows-2025
+            shell: msys2 {0}
+            cc: gcc
+            fc: gfortran
+            msystem: UCRT64
+            compilers: gcc:p gcc-fortran:p
+          - name: Windows ARM64 Flang
+            os: windows-11-arm
+            shell: msys2 {0}
+            cc: clang
+            fc: flang
+            msystem: CLANGARM64
+            compilers: clang:p flang:p
+    env:
+      CC: ${{ matrix.cc }}
+      FC: ${{ matrix.fc }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "$CC" "$FC" libnetcdf-dev ninja-build
+
+      - name: Install macOS NetCDF-C
+        if: runner.os == 'macOS'
+        id: macos-dependencies
+        uses: mamba-org/setup-micromamba@v3
+        timeout-minutes: 10
+        with:
+          environment-name: forces-examples
+          create-args: >-
+            --override-channels -c conda-forge
+            libnetcdf=4.10.1=nompi_* ninja
+          init-shell: none
+          generate-run-shell: false
+
+      - name: Install R-macOS GNU Fortran 14.2
+        if: runner.os == 'macOS'
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gfortran.tar.xz"
+          curl -fsSL --retry 3 -o "$archive" https://github.com/R-macos/gcc-14-branch/releases/download/gcc-14.2-darwin-r2.1/gfortran-14.2-darwin20-r2-universal.tar.xz
+          echo "adf14be50fa59e8cdd3d67ee727556e6b7559949101065d8218628c46e896903  $archive" | shasum -a 256 -c -
+          sudo tar -xJf "$archive" -C /
+          sudo ln -sfn "$(xcrun --sdk macosx --show-sdk-path)" /opt/gfortran/SDK
+          /opt/gfortran/bin/gfortran --version
+
+      - name: Set up MSYS2 ${{ matrix.msystem }}
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          pacboy: >-
+            ${{ matrix.compilers }}
+            cmake:p
+            ninja:p
+            netcdf:p
+            pkgconf:p
+
+      - &run_examples
+        name: Build and run the FORCES examples
+        env:
+          MACOS_DEPS_PREFIX: ${{ steps.macos-dependencies.outputs.environment-path }}
+        run: |
+          set -euo pipefail
+
+          cmake_args=(-G "${CMAKE_GENERATOR:-Ninja}" -DCMAKE_BUILD_TYPE=Release -DFORCES_BUILD_TESTING=OFF)
+          executable=./build-examples/main
+          case "$RUNNER_OS" in
+            macOS)
+              cmake_args+=(
+                "-DCMAKE_PREFIX_PATH=${MACOS_DEPS_PREFIX:?}"
+                "-DCMAKE_MAKE_PROGRAM=$MACOS_DEPS_PREFIX/bin/ninja"
+              )
+              ;;
+            Windows)
+              cmake_args+=("-DCMAKE_PREFIX_PATH=$(cygpath -m "$MINGW_PREFIX")")
+              executable+=.exe
+              ;;
+          esac
+          if [[ "$FC" == flang ]]; then
+            cmake_args+=(-DFORCES_ENABLE_HEAP_ARRAYS=ON)
+          fi
+
+          found_example=false
+          while IFS= read -r -d '' example; do
+            found_example=true
+            echo "Building and running $example"
+            cmake -S . -B build-examples "${cmake_args[@]}" -DFORCES_EXE="$example"
+            cmake --build build-examples --parallel 4
+            "$executable"
+          done < <(find examples -type f -iname '*.f90' -print0)
+          if [[ "$found_example" == false ]]; then
+            echo 'FORCES: no Fortran examples found under examples/' >&2
+            exit 1
+          fi
+
+  examples_manylinux:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    container:
+      image: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Match the Linux images pinned by mHM's cibuildwheel v4.1.0.
+        include:
+          - name: manylinux x86_64 GNU Fortran 14
+            os: ubuntu-24.04
+            image: quay.io/pypa/manylinux_2_28_x86_64:2026.06.04-1
+          - name: manylinux AArch64 GNU Fortran 14
+            os: ubuntu-24.04-arm
+            image: quay.io/pypa/manylinux_2_28_aarch64:2026.06.04-1
+    env:
+      CC: gcc
+      FC: gfortran
+      CMAKE_GENERATOR: Unix Makefiles
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install NetCDF-C
+        run: dnf install -y netcdf-devel
+
+      - *run_examples
